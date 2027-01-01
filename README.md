@@ -52,6 +52,8 @@ Karlı bir dağ oteli: lobi, restoran, balo salonu, odalar ve şarap mahzeni. Hi
 [Mezbaha, yurt ve otelden daha fazla görüntü](gorseller/mezbaha-okul-otel.jpg)
 
 ## Kurulan sistemler
+**Bütün sistemlerin tam listesi ve açıklamaları: [docs/SISTEMLER.md](docs/SISTEMLER.md)** (99 dosya grubu, 14 başlık). Başlıcaları:
+
 | Sistem | Kod (`Source/MyProject2/`) |
 |---|---|
 | Co-op: etkileşim kararları sunucuda, Steam oturumu, lobi | `EtkilesimSunucu`, `MahzenOturum`, `LobiDurumu` |
