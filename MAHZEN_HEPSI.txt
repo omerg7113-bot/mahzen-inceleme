@@ -1,0 +1,483 @@
+MAHZEN: oyunla ilgili her şey tek dosyada. Unreal Engine 5.6, C++, 1-4 kişilik co-op korku oyunu, öğrenci projesi. Başka bir bağlantıyı açmana gerek yok.
+
+Bölümler: 1) PROJE, 2) HİKÂYE (sürpriz bozar), 3) MAHZEN, 4) KARAKOL VE 21 KASET, 5) YURT, MEZBAHA VE OTEL, 6) YURT TASARIM NOTLARI, 7) BÜTÜN SİSTEMLER
+
+
+==================== BÖLÜM 1: PROJE ====================
+
+# Mahzen
+
+**Unreal Engine 5.6 ve C++ ile yapılan, birinci şahıs, 1-4 kişilik co-op korku oyunu.** Beş harita, tek hikâye. Öğrenci projesi, geliştirme sürüyor (Ocak 2027).
+
+## Hikâye, kısaca
+Terk edilmiş iki kız kardeş, biri bebek, üzerlerindeki lanet yüzünden herkesten kaçıyor. Oyuncular onları arayan özel polis ekibi. Mahzen'den Karakol'a, oradan yurda ve sonunda bir otele kadar izlerini sürüyorlar. Tamamı: docs/HIKAYE.md (**sürpriz bozar**).
+
+## Beş harita
+| Harita | Oynanışın özü | Durum |
+|---|---|---|
+| **1. Mahzen** (ev) | Lanet eşyasını bul, kapıya as, yak, kızdan kaç | Oynanıyor |
+| **2. Karakol** | Kayıtları izle; kayıttaki saat, anahtar dolabının şifresi | Baştan sona oynanıyor, co-op denenmedi |
+| **3. Kimsesizler Yurdu / okul** | Zil çalınca odaya gir, kapıyı kapat | Bina gezilebiliyor, kural tasarım aşamasında |
+| **4. Mezbaha** | Çalışan makineleri tek tek durdur (plan) | Bina gezilebiliyor, hikâyedeki yeri belli değil |
+| **5. Otel** | Hikâyenin finali | Bina gezilebiliyor, kuralı henüz yok |
+
+### 1. Mahzen
+İki katlı, 22 odalı kilitli bir ev. Anahtarlar her oyunda yeniden dağılır. Her odanın lanet eşyası bulunur, kapının dışına asılır ve çakmakla yakılır; oda yeşil sisle dolar, kilitlenir. Evde bir **kız** seni avlar, yaramaz bir **bebek** fenerini çalmaya çalışır.
+
+### 2. Karakol
+21 mekân. Oyun, masasında sigara içen **Memur Selim** ile konuşarak başlar. Ekip kasetleri bulup televizyonda izler. Kayıttaki saat, o odanın anahtar gözünün şifresidir. Açılan odalardan kızların dört eşyası, sakladıkları beş not ve yırtık bir kâğıdın dört parçası toplanır. Eşyalar bavula konur, garaj açılır, herkes arabaya binince bölüm biter. Eşya yerleri ve şifreler her oyunda değişir.
+
+### 3. Kimsesizler Yurdu / okul
+İki katlı tuğla bina: sınıflar, yatakhaneler, yemekhane, laboratuvar, spor salonu, bavul odası. **Ana kural:** zil çalınca herkes en hızlı şekilde bir odaya girip kapıyı kapatmalı. Tasarım: docs/YURT_TASARIM.md
+
+### 4. Mezbaha
+Kesim salonu, soğuk depo, dondurucu ve ağıl. Plan: kız yerine kanlı bir domuz; makineler durmadıkça o da durmaz.
+
+### 5. Otel
+Karlı bir dağ oteli: lobi, restoran, balo salonu, odalar ve şarap mahzeni. Hikâye burada biter.
+
+Mezbaha, yurt ve otelden daha fazla görüntü
+
+## Kurulan sistemler
+Başlıcaları (tamamı yukarıdaki belgelerde):
+
+| Sistem | Kod (`Source/MyProject2/`) |
+|---|---|
+| Co-op: etkileşim kararları sunucuda, Steam oturumu, lobi | `EtkilesimSunucu`, `MahzenOturum`, `LobiDurumu` |
+| Düşman: hedef seçimi, ses, anahtar fırlatma | `KizHedefSecici`, `KizSesSistemi`, `KizAnahtarFirlatma` |
+| Yaramaz bebek | `RahatsizBebek` |
+| Lanet, buhurdan ve yeşil sis | `LanetSistemi`, `LanetBuhurdan`, `YesilSis` |
+| Her oyunda değişen, hep çözülebilen eşya dağıtımı | `AnahtarDagitici`, `KarakolDagitim` |
+| Karakol görevi, kaset oynatıcı, anahtar dolabı | `KarakolDava`, `KasetIzleyici` |
+| Memur Selim: konuşma, mimik, sigara | `SelimGiris` |
+| Fener ve pil, can ve panzehir, envanter, kat haritası | `FenerPili`, `CanSistemi`, `EnvanterEkrani`, `HaritaEkrani` |
+| Güvenlik kameraları | `CctvSistemi`, `GuvenlikKameraAgi` |
+| Açılan çekmece ve dolaplar, asansör | `MobilyaYoneticisi`, `Asansor` |
+| Işık bütçesi, korku ışıkları, halüsinasyon, ortam sesi | `IsikButcesi`, `KorkuIsikSistemi`, `HalusinasyonYonetici`, `AmbiyansTesadufi` |
+| Menü, ayarlar, tuş atama, oyun sonu | `MahzenArayuz`, `MahzenAyar`, `TusYonlendirici`, `OyunSonu` |
+
+Haritaları ve modelleri üreten Python betikleri `Tools/`, tasarım ve test raporları `docs/` klasöründe.
+
+## Bu kopyada olmayanlar
+Modeller, dokular, sesler ve harita dosyaları lisansları ve boyutları yüzünden yok, bu yüzden oyun yalnız buradan derlenip açılmaz. Açılış sahnesinin kodu ve bazı belgeler hikâyenin eski sürümünü (Elif, 1974) anlatır; geçerli olan `docs/HIKAYE.md`.
+
+## Yorum istenen konular
+1. Kodun düzeni ve okunabilirliği
+2. Beş haritanın fikirleri özgün mü, birbirini tamamlıyor mu?
+3. Bir öğrenci projesi için kapsam: önce ne bitirilmeli, ne kesilmeli?
+4. Hikâyedeki boşluklar
+
+
+==================== BÖLÜM 2: HİKÂYE (sürpriz bozar) ====================
+
+# Oyunun hikâyesi
+
+> **Sürpriz bozar.** Katilin kim olduğu burada yazıyor. Oyunu oynatacağın kişilere gösterme.
+>
+> Son güncelleme: 01.01.2027. `docs/KARAKOL_TASARIM.md` içindeki eski "Elif, 1974" hikâyesi **geçersizdir**.
+
+## Kısaca
+Anne babalarının terk ettiği iki kız kardeş: biri küçük bir çocuk, diğeri bebek. Üzerlerinde bir lanet var ve herkes onlardan korkuyor. Oyuncular onları arayan özel polis ekibi. Kızlar her seferinde ekipten kaçıyor, çünkü kendilerini kurtarmaya geldiklerini bilmiyorlar. Yol boyunca ekibe yardım eder gibi görünen Memur Selim ise babalarının katili.
+
+## Kişiler
+| Kişi | Kim? |
+|---|---|
+| **Abla** | Küçük bir çocuk. Terk edilince aklını yitirmiş, bebek kardeşine bakıyor. Korkutucu değil, korkmuş. |
+| **Bebek** | Kardeşi. Ablanın fark etmediğini o görür ve gösterir. |
+| **Oyuncular (1-4)** | Federal polis benzeri özel arama ekibi. Arşive, yurda, okula bu yetkiyle girerler. |
+| **Memur Selim** | Yaka no 417. Kalın bıyık, sol kaşta yara, camı çatlak kol saati. Annenin sevgilisi ve **babanın katili**. |
+| **Anne** | Selim'le birlikte. Babayı ikisi birlikte öldürmüş. |
+| **Baba** | Öldürüldü. Kızlar onu beklemeye devam ediyor. |
+| **Lanetli ruh** | Kızın lanetli ruhu. Ekibi kovalayan odur. |
+
+## Bölümler
+
+### 1. Mahzen
+Mahalleli, geceleri ışıkları yanan ama içinde kimsenin görülmediği bir evi ihbar eder. Kızlar burada yapayalnız, doğaüstü bir gücün lanetiyle yaşıyordur. Ekip lanetleri temizler. Sonunda kızlar **ekipten** kaçar.
+
+### 2. Karakol
+Kızlar ihbar üzerine gözaltına alınmıştır. İfadeleri alınıp yurda yerleştirileceklerdir, ama korkup kaçarlar. Ekip geldiğinde masada Memur Selim oturuyordur:
+
+> "Geç kaldınız. Dün gece iki kız çocuğu kaçtı buradan. Biri daha bebek. Büyü var diyorlar üzerlerinde. Lanetliymişler. Ben karışmam. Arayacaksanız arayın. Ama bulduğunuz her şeyi önce bana gösterin."
+
+Ekip o geceyi güvenlik kayıtlarından izler. Kayıtlarda bir canavar değil, kardeşini korumaya çalışan bir çocuk vardır. Ablanın sakladığı beş not bulunur:
+
+- "O gece eve geldi. Babam ona çok kızdı."
+- "Ayakkabıları çok parlaktı."
+- "Babamın saati yere düştü. Ben sakladım."
+- "Bana parmağıyla sus yaptı."
+- "Burada da aynı ayak sesi var."
+
+Yırtık kâğıdın dört parçası birleşince nereye gittikleri anlaşılır:
+
+> "Bebeğim korkma. Sabah olmadan buradan çıkacağız. Kimsesizler Yurdu'na gideceğiz. Orada yatak varmış. Kimse bizi ayırmayacak."
+
+### 3. Kimsesizler Yurdu ve okul
+Yurdun kuralı: **zil çalınca herkes odasına girer, kapılar kapanır.** Kızlar burada da barınamaz, taşkınlık çıkarıp kaçarlar.
+
+### 4. Otel (final)
+Son paralarıyla küçük bir otele sığınırlar. Orada babalarının cesedini ve annelerini Selim'le birlikte bulurlar. Oyun boyunca ekibe yol gösteren adamın katil olduğu ancak burada ortaya çıkar. Son, mutlu değildir: büyük ve dramatik bir hayal kırıklığıdır.
+
+**Geriye dönünce anlam kazananlar:** Selim'in Karakol'da hiç yardım etmemesi, "her şeyi önce bana gösterin" demesi ve ablanın notundaki "burada da aynı ayak sesi var" cümlesi.
+
+## Anlatım kuralları
+- Finalden önce hiçbir harita, not ya da kayıt Selim'in katil olduğunu kesinleştirmez.
+- Hiçbir bölümün sonunda gerçek tamamen açıklanmaz; her bölüm sonrakine bir iz bırakır.
+- Kızlar korkunç değil, masum ve korkmuş gösterilir.
+
+## Henüz kesinleşmeyenler
+**Öneriler (onaylanmadı)**
+- Yurtta kızlara oda verilmemiştir, her zilde koridorda kalırlar. Koridordaki ruh bu yüzden ablanındır.
+- Yoklama defterinde her gece bir kişi fazla çıkar: kimsenin yazmadığı abla.
+- Selim yurtta telsizle konuşur ve ekibi yanlış odaya yollar.
+- Kızların bavulunda son paraları ve bir otel kartı bulunur.
+
+**Cevap bekleyen sorular**
+- Anne ile Selim babayı neden öldürdü?
+- İlk kurguda annenin sevgilisi okuldaki öğretmendi. Artık o kişi Selim; öğretmen hikâyede kalacak mı?
+- Mezbaha haritası hikâyenin neresinde?
+- Oyunun açılış sahnesi hâlâ eski hikâyeyi (Elif, 1974) anlatıyor, yenisine göre değiştirilmeli.
+
+
+==================== BÖLÜM 3: MAHZEN ====================
+
+# Mahzen (ev): bütün ayrıntılar
+
+İki katlı, 22 odalı kilitli bir ev. **Amaç:** 22 odanın hepsini lanetlemek. Sayılar kodun varsayılan ayarlarıdır.
+
+## Bir odayı lanetlemek
+1. Odanın anahtarını ve lanet eşyasını (buhurdan) bul.
+2. Buhurdanı kapının dışındaki askıya as.
+3. Çakmağı gazla doldur ve buhurdanı yak. Çakmak boş başlar, dolu çakmak dört kez yakar.
+4. Oda yeşil sisle dolar ve kapısı kilitlenir. Laneti geri alırsan duman solar, oda yeniden açılır.
+
+**Sis ve can**
+- Sis buhurdandan başlayıp 25 saniyede yaklaşık 6,5 metreye yayılır, görüşü 2 metreye kadar düşürür.
+- Lanet kapıdan koridora da taşar. En yoğun yerinde saniyede 3 can götürür.
+- Sisten çıktıktan 8 saniye sonra can çok yavaş dolmaya başlar. Panzehir yüzde 60 can verir ve kısa süre korur.
+
+## Anahtarlar
+- Her oyunda yeniden dağılır. Her anahtar, yalnız o ana kadar açılabilen bir yere konur; bu yüzden oyun hiçbir zaman çıkmaza girmez.
+- Sıra: çekmece ve dolap içi, sonra masa ve raf, yer ancak son çare.
+- Anahtar bırakılabilir ya da fırlatılabilir.
+
+## Kız
+| Hal | Davranışı | Hız |
+|---|---|---|
+| **Hayalet** | En sakin hali, ortam sesleri kısılır | Devriye 180 cm/sn |
+| **Takipçi** | Duyduğu sesin yerine gider, yalnız kendi katını duyar | 245 cm/sn |
+| **Agresif** | İki katı da duyar, mikrofonu dinleyebilir | 275 cm/sn, en çok 290 |
+
+**Nasıl karar verir?**
+- Birini görürse kovalar. Görüşü yaklaşık 120 derecelik bir konidir. Gözden kaybederse son gördüğü yere gider.
+- Kimseyi görmüyorsa açılan kapı, bırakılan eşya ve fener ışığı gibi olayları duyar. Yakınlığa, olayın türüne ve fenerin piline göre birini seçer ve mutlaka oraya gider.
+- Üstüne fener tutulursa yaptığı işi bırakıp dönüp bakar. Aynı numaraya alışır, sonra aldırmaz.
+- Kapalı ama kilitsiz kapıları kendisi açar.
+
+**Ne zaman saldırganlaşır?** Agresif hal başlangıçta az görülür, kapanan oda arttıkça sıklaşır. Bir Agresif halden sonraki iki hal Agresif olmaz. Bir oda kapanınca kısa bir sakinlik gelir. Sessiz oynayan oyuncuya daha az saldırır. Değişmeden 5 saniye önce uyarı verilir.
+
+**Ölüm kuralı:** Kız seni ancak ona **bakarken** öldürür. Arkanı dönersen jumpscare gelmez, ama nerede olduğunu da göremezsin.
+
+**Mikrofon:** Yalnız Agresif halde açılır. 4 saniyeden uzun konuşur ya da bağırırsan kulağında ani bir "SHUT UP!" duyulur. Ses kaydedilmez, hiçbir yere gönderilmez, ayarlardan kapatılabilir.
+
+## Yaramaz bebek
+Öldürmez, uğraştırır. Sen bakmazken peşinden gelir, bakınca donar. Üstüne zıplayıp fenerini alır ve fırlatır; fener bulunana kadar yakamazsın. Eşyaları devirir, açık kapıları çarpar. Anahtarlara ve kilitli kapılara dokunmaz.
+
+## Fener
+Dolu pil 260 saniye (4 dakika 20 saniye) dayanır ve yalnız fener açıkken azalır. Pil eşyası tamamen doldurur. Kız yaklaşınca ve pil azalınca titrer.
+
+## Saklanma
+Dolaba **V** ile girilir. Nefes 20 saniye yeter, sonra dışarı çıkarsın. Kız seni görüyorsa saklanamazsın. Co-op'ta yalnız oyunu kuran saklanabilir.
+
+## Korku anları
+- **Halüsinasyon:** 200 saniyede en fazla 3 kez, rastgele bir oyuncunun 1 metre önünde sahte bir kız belirir. Diğerleri görmez.
+- **Anahtar fırlatma:** Kız yerdeki anahtarı alıp başının yanından fırlatır. Zarar vermez, anahtar yeniden alınabilir.
+- **Işıklar:** Kız koridordan geçerken lambalar titrer ve söner.
+
+## Kayıt ve bitiş
+Her kapanan odadan sonra oyun kendiliğinden kaydedilir. Yakalanma, kaçış ve evi susturma için ayrı bitiş ekranları vardır.
+
+
+==================== BÖLÜM 4: KARAKOL VE 21 KASET ====================
+
+# Karakol: bütün ayrıntılar
+
+21 mekân: zemin katta 15, bodrumda 6. Bir oyunda toplanan her şey ekibin ortak malıdır. Yerler ve şifreler her oyunda değişir.
+
+## Baştan sona bir oyun
+1. **Selim:** Oyun Memur odasında, Memur Selim'le yüz yüze konuşarak başlar (20 saniye, F ile geçilir).
+2. **İlk arama:** Açık odalardaki çekmece, masa ve raflarda 2 anahtar, 2 not ve 3 pil bulunur.
+3. **İlk kasetler:** Bu iki anahtar, içinde kaset olan iki odayı açar.
+4. **Televizyon:** Kasetler Kamera odasında izlenir. Her kasette iki kayıt vardır: biri ipuçlu, biri yalnız üzücü.
+5. **Şifre:** Kayıttaki saat, o odanın anahtar gözünün şifresidir (`__.__`). Önce `--:--:--` görünür, sahnenin önemli anından sonra okunur.
+6. **Yeni odalar:** Gözden çıkan anahtar o odayı açar. İpuçlu odada kızın eşyası, üzücü odada sonraki kaset ve kâğıt parçaları olabilir.
+7. **Bavul:** Dört eşya Giriş'teki bavula konur, bavul kapatılınca garaj anahtarı çıkar.
+8. **Notlar:** Beş not tamamlanınca Selim masasından kalkar, araba anahtarı masada kalır.
+9. **Kâğıt:** Dört parça birleşince kızların Kimsesizler Yurdu'na gittiği okunur.
+10. **Kaçış:** Yaşayan herkes arabaya binince ekran kararır: "KARAKOLDAN AYRILDINIZ", "SIRADA KİMSESİZLER YURDU".
+
+## Toplananlar
+| Ne? | Adet | Nerede? |
+|---|---|---|
+| Not | 5 | 2 açık, 3 kilitli odada; hepsi ayrı odada |
+| Kızın eşyası | 4 | İpuçlu dört odada, kayıtta gösterilen yerde |
+| Kaset | 4 | İlk ikisi ortadaki anahtarların odasında, diğerleri üzücü kayıt odalarında |
+| Kâğıt parçası | 4 | 2 eşya odasında, 2 üzücü kayıt odasında |
+| Fener pili | 6 | 3 açık, 2 kilitli, 1 eşya odasında |
+| Oda anahtarı | 11 | 8'i şifreli dolapta, 3'ü ortada |
+| Garaj ve araba anahtarı | 2 | Bavulda ve Selim'in masasında |
+
+Eşyalar: **cep saati, plastik ördek, aile fotoğrafı, battaniye**.
+
+## Dağıtım kuralları
+- Önce çekmece, sonra masa ve raf. Rastgele dağıtılan hiçbir şey yere konmaz.
+- Bir odada en fazla üç şey olur. Aynı dolaba iki şey konmamaya çalışılır.
+- 11 oda kilitli başlar, garajın kendi anahtarı vardır. Memur odası, Kamera odası, Giriş ve Gözlem hep açıktır; her oyunda 5 oda daha açık olur.
+- Dolaptaki gözlerin sırası, hangi odada eşya olduğunu ele vermez.
+- İki kol ayrı yürür: bir kasette takılan ekip diğerinden devam edebilir.
+- Üç kez yanlış şifre girilirse kıza haber gider.
+- Bulunan her not bir güvenlik kamerasını söndürür, kızı da biraz hızlandırır.
+- Otomatik sınama: 1000 farklı dağıtımın hepsi çözülebilir.
+
+## Notlar
+1. "O gece eve geldi. Babam ona çok kızdı."
+2. "Ayakkabıları çok parlaktı."
+3. "Babamın saati yere düştü. Ben sakladım."
+4. "Bana parmağıyla sus yaptı."
+5. "Burada da aynı ayak sesi var."
+
+## 21 kayıt
+Her oyunda bunlardan **8'i** gelir: 4 ipuçlu, 4 üzücü. Kayıtlarda abla, kucağındaki bebekle yalnızdır. Görüntü eski güvenlik kamerası gibidir: 12.11.1994 tarihi, saat, cızırtı ve kararmalar.
+
+**(İ)** işaretli 8 kayıt ipuçludur: kız ya da bebek, eşyanın gerçekten durduğu yeri gösterir.
+
+| Saat | Oda | Süre | Ne görülür? |
+|---|---|---|---|
+| 21:40 | Giriş | 17 sn | Kız bebekle içeri yürür, durup etrafına bakınır ve geri çekilir. Bebek ağlar. |
+| 21:52 | Müracaat | 17 sn | Geri çekilir, başını sallayarak "hayır" der. Uzaklaşmak ister, yine çekilip geri döner. Kız inler. |
+| 22:05 | Bekleme **(İ)** | 18 sn | Bankta otururken kapı sesiyle irkilir, eliyle yanındaki yeri gösterir. Uzak bir vuruşla yeniden irkilip kulağını kapatır. |
+| 22:20 | Çay ocağı | 17 sn | Köşede oturur, bebek ağlar. Kalkıp birkaç adım atar, çekinip köşesine döner. |
+| 22:35 | Memur odası | 18 sn | Koşarak gelir, masaların arasına çömelip saklanır. Arada başını çıkarıp bakar. |
+| 22:50 | Sorgu odası **(İ)** | 20 sn | Sandalyede başını sallayıp ağlar. İrkilir, sonra masadaki bir yere uzanır. Sonunda kulağını kapatır. |
+| 23:05 | Gözlem | 16 sn | Cama yürür, elini uzatıp dokunur ve cama yaslanır. |
+| 23:15 | Soyunma **(İ)** | 21,5 sn | Kapıya vurur, koşup saklanır. Bebeği yere bırakır, kulaklarını kapatıp ağlar. Bebek bir yeri gösterir. Kız onu yeniden kucağına alır. |
+| 23:25 | Silah odası | 17 sn | Donup kalır. Işık gidip gelir, bir fısıltı duyulur, başını sese doğru çevirir. |
+| 23:35 | Kanıt deposu **(İ)** | 17 sn | Rafa üç kez uzanıp eşyanın yerini gösterir. Uzak bir vuruşla irkilir ve çömelir. |
+| 23:45 | Tuvalet | 17 sn | Lavaboya eğilip elini uzatır. Başını kaldırınca ışık söner, "hayır" diyerek uzaklaşır. |
+| 23:55 | Temizlik **(İ)** | 16 sn | Çömelmiş saklanırken kapıya vurulur. Kulağını kapatıp ağlar, ses kesilince eşyanın yerine bakıp eliyle gösterir. |
+| 00:10 | Nezarethane **(İ)** | 24 sn | Yerde ağlar. Başını kaldırıp elini uzatır: **"Yardım edin! Kimse yok mu?"** Kimse gelmez, yeniden ağlar. |
+| 00:35 | Kazan dairesi **(İ)** | 17 sn | Ateşin titrek ışığında oturur. Bebek bir yeri gösterir. Uzak bir vuruşla kulaklarını kapatır. |
+| 00:45 | Jeneratör | 20 sn | Yürürken ışıklar gidip gelir. Korkuyla geri çekilir, dizleri çöker ve bayılır. Bebek yanında ağlar. |
+| 00:55 | Depo | 18 sn | Kapıya koşup yumruklar: **"Yardım edin!"** Gücü tükenince kapıya yaslanıp hıçkırır. |
+| 01:05 | Garaj | 18 sn | Bebeği bırakıp iki eliyle garaj kapısını yumruklar. Açılmayınca bebeği alır, kapıya yaslanıp ağlar. |
+| 01:20 | Eski hücreler **(İ)** | 20 sn | Duvara resim çizer. Bebek ayağa kalkıp yürür ve bir yeri gösterir. Kız sonunda resmin önünde başını eğer. |
+| 01:40 | Arşiv | 20 sn | Yürürken karşısında karanlık bir gölge belirir. Geri çekilir, çöker ve bayılır. Kayıtlarda başka birinin göründüğü tek an. |
+| 02:00 | Kapatılan dosya | 17 sn | Dosyalara uzanır, gördüğüne "hayır" der, yaslanıp ağlar ve donup kalır. |
+| 02:30 | Kamera odası | 17 sn | Ekranların karşısında donup kalır. Bir fısıltıyla döner ve kameraya el sallar. |
+
+**Kayıtların tekniği**
+- Görüntü önceden çekilmiş video değildir. Sahneler oyunun içinde, gerçek odalarda canlı oynar.
+- Eller yüzeylere gerçekten değer: bebeğe sarılır, yüzünü ve kulağını kapatır, duvara avucuyla yaslanır, kapıyı yumruklar.
+- Sahneler, ışıklar ve sesler bir veri dosyasındadır; oyun yeniden derlenmeden değiştirilebilir.
+- Bebek 21 kaydın 17'sinde ağlar. Müracaat, Gözlem, Silah odası ve Kamera odası bilerek sessizdir.
+
+## Memur Selim
+- **Görünüşü:** yaka no 417, kalın bıyık, sol kaşta yara, kopuk ikinci düğme, sol kolda camı çatlak saat.
+- **Yüzü:** ağız, dudak, göz kapağı, kaş, bakış, baş çevirme ve nefes ayrı ayrı oynar. Ağzı, mırıldanma kaydının ses şiddetine göre açılır.
+- **Çalışırken:** başı önde yazı yazar. 2,6 metreden yakına gelene kısa bir an bakar.
+- **Sigara:** konuşmadan 6 saniye sonra paketten sigara alır, iki eliyle yakar, 4 nefes çeker ve duman üfler. Bir sigara 46 saniye sürer, sonraki 40-75 saniye sonra gelir. Duman, üstüne ışık düştüğü kadar görünür.
+- **Gidişi:** beş not bulunduktan sonra, kimse bakmazken kalkar.
+
+## Henüz denenmeyenler
+Co-op, paketlenmiş oyun ve kız açıkken zorluk dengesi. Geliştirme sırasında Karakol'daki kız kapalıdır.
+
+
+==================== BÖLÜM 5: YURT, MEZBAHA VE OTEL ====================
+
+# Yurt, mezbaha ve otel: bina ayrıntıları
+
+Bu üç haritanın binası, eşyaları, ışıkları, sesleri, kapıları ve dış avlusu kurulu; gezilebiliyorlar. **Kendi oynanışları henüz yok.**
+
+## Mezbaha
+**Durum:** Oynanışı yapılacak
+
+**Fikir:** Çalışan makineleri tek tek durdurmak. Düşman kız değil, kanlı bir domuz; makineler durmadıkça o da durmaz.
+
+| Kat | Mekânlar |
+|---|---|
+| Tek kat | Kantar girişi (49 m²), Ofis (45 m²), Veteriner (64 m²), Kesim salonu (160 m²), Ağıl (138 m²), Bayıltma (92 m²), Kazan dairesi (115 m²), Soyunma (49 m²), Duşlar (38 m²), Bıçak odası (71 m²), Soğuk depo (104 m²), Paketleme (115 m²), Dondurucu (126 m²) |
+
+Koridorlar hariç **13 mekân**, plana göre **27 kapı**.
+
+## Kimsesizler Yurdu / yatılı okul
+**Durum:** Ana kural belli, kod yazılmadı
+
+**Fikir:** **Zil çalınca herkes en hızlı şekilde bir odaya girip kapıyı kapatmalı.** Ayrıntı: ../YURT_TASARIM.md
+
+| Kat | Mekânlar |
+|---|---|
+| Zemin kat | Revir (64 m²), Giriş (64 m²), Sınıf 1 (80 m²), Müdür odası (80 m²), Spor salonu (168 m²), Merdiven A (48 m²), Müzik odası (112 m²), Kütüphane (66 m²), Öğretmenler (66 m²), Yemekhane (96 m²), Mutfak (56 m²), Laboratuvar (72 m²), Malzeme odası (40 m²), Merdiven B (48 m²) |
+| Üst kat | Kız yatakhanesi (96 m²), Etüt (56 m²), Erkek yatakhanesi (72 m²), Merdiven A üst (48 m²), Kapatılan oda (112 m²), Ortak duş (66 m²), Çamaşırhane (66 m²), Sınıf 2 (80 m²), Bavul odası (56 m²), Belletmen (88 m²), Merdiven B üst (48 m²) |
+
+Koridorlar hariç **25 mekân**, plana göre **43 kapı**.
+
+## Otel
+**Durum:** Kuralı henüz yok
+
+**Fikir:** Hikâyenin finali burada geçecek.
+
+| Kat | Mekânlar |
+|---|---|
+| Bodrum | Merdiven A bodrum (36 m²), Merdiven B bodrum (36 m²), Çamaşırhane (94 m²), Kazan dairesi (68 m²), Kömürlük (60 m²), Şarap mahzeni (93 m²), Asansör bodrum (9 m²), Personel odası (102 m²) |
+| Zemin kat | Merdiven A (36 m²), Merdiven B (36 m²), Restoran (86 m²), Lobi (95 m²), Resepsiyon ofisi (66 m²), Balo salonu (104 m²), Asansör (9 m²), Servis geçidi (19 m²), Mutfak (114 m²) |
+| 1. kat | Merdiven A üst (36 m²), Merdiven B üst (36 m²), Oda 1 (72 m²), Oda 2 (72 m²), Oda 3 (76 m²), Oda 4 (93 m²), Asansör üst (9 m²), Kat hizmetleri (42 m²), Oda 6 (59 m²) |
+
+Koridorlar hariç **26 mekân**, plana göre **40 kapı**.
+
+## Üçünde ortak olanlar
+- Oyuncular dış avluda başlar; ilk oyuncu binaya girene kadar tehlike uyanmaz.
+- Binaların iki girişi vardır, koridorlar kaçarken takılmamak için boştur.
+- Her haritanın kendi ortam sesi, kapı sesi ve zemine göre adım sesi vardır.
+- Lambalar zaman zaman titrer ve söner.
+- Haritaları Python betikleri kurar (`Tools/Haritalar/`). Bütün odalara yürünebildiği ve kapıların açıldığı otomatik sınandı.
+
+
+==================== BÖLÜM 6: YURT TASARIM NOTLARI ====================
+
+# Kimsesizler Yurdu (harita: YatiliOkul) - tasarım notları
+
+Durum (01.01.2027): yalnız konuşuldu, kod yazılmadı. Harita kurulu (iki kat, eşya ve ışık hazır); görev, hikâye ve kız yok.
+
+## Kullanıcının kararı
+**Yurdun en temel özelliği: zil çalınca herkes odalara en hızlı şekilde girip kapıyı kapatmalı.**
+
+## Bu kuralın üstüne öneriler (ONAY YOK)
+1. Zil çalar, ışıklar titrer; en yakın odaya koşulur. Başlangıç süresi 12 sn, oynayarak ayarlanır.
+2. Odanın BÜTÜN kapıları kapalı olmalı (plandaki odaların çoğunda en az 2 kapı, kütüphane ve Sınıf 1'de 3).
+3. Kız koridordan geçer, kapının önünde durur, kolu yoklar; kapalıysa gider, açıksa girer. Koridorda kalanı kovalar.
+4. Zil ikinci kez çalınca tehlike geçer.
+5. Zorlaşma: süre kısalır, zil zamanı belirsizdir (birkaç saniye önce cızırtı), sonlarda bazı kapılar F ile bastırılır.
+6. Hikâye: eski yurt kuralı "zil çalınca herkes odasına". Kızlara oda verilmemişti, zilde koridorda kalırlardı; koridordaki ruh abla kız. Oyuncu sonda öğrenir.
+7. Yoklama defterinde her gece bir kişi fazla: kimsenin yazmadığı abla. Kızlar Kapatılan oda'da yerde uyumuş.
+8. Sonda bavul odasında onların bavulu bulunur: son paraları + otel kartı -> "SIRADA OTEL".
+9. Selim telsizle konuşur (mırıldanma + altyazı), yardım eder gibi görünüp yanlış odaya yollar; katil olduğu finale kadar belli edilmez.
+
+Düşen fikir: zil çalınca binanın gecenin başka saatine dönmesi.
+
+## Cevap bekleyen sorular
+- Koridorda kalan oyuncu kovalansın, kapı kapatırsa kurtulsun mu (öneri), yoksa yakalanınca hemen ölsün mü?
+- Önce yalnız zil + kapı + kızın geçişinden oluşan küçük deneme yapılsın mı? (öneri: evet)
+- Selim telsizle konuşsun mu? Kız baştan açık olsun mu?
+
+
+==================== BÖLÜM 7: BÜTÜN SİSTEMLER ====================
+
+# Oyunda kurulan bütün sistemler
+
+Kodun tamamı tarandı: `Source/MyProject2/` içinde 99 dosya grubu, yaklaşık 68 bin satır (açıklamalar ve otomatik üretilen veriler dahil) ve 105 geliştirici komutu. Parantez içindekiler dosya adlarıdır.
+
+## 1. Düşman: kız
+- **Beyni ve ölüm akışı** (`MyCharacter`): devriye, kovalama, yakalama ve jumpscare.
+- **Hedef seçici** (`KizHedefSecici`): gördüğü oyunculardan birini seçer. Kimseyi görmüyorsa bırakılan eşya, açılan kapı ya da fener ışığı gibi olaylara tepki verir.
+- **Üç ruh hali** (`ModDengesi`, `ModAtmosferi`): Hayalet, Takipçi ve Agresif. Oyuncu hangisinde olduğunu yazıdan değil, ışığın ve ortamın değişmesinden anlar. Agresif hali oyun ilerledikçe sıklaşır.
+- **Kapı açma** (`KapiAcici`): kilidi açılmış kapıları kendisi açar, kapalı kapıda takılıp kalmaz.
+- **Animasyon** (`KizAnimInstance`): yürüme ve koşma gerçek hıza göre karışır, ayakları yerde kaymaz.
+- **Sesler ve "sessiz kal"** (`KizSesSistemi`): yakındayken kahkahası gerçek yönünden duyulur. Ses yaparsan seni bulabilir; isteğe bağlı olarak mikrofondaki ses şiddetini de dinler.
+- **Anahtar fırlatma** (`KizAnahtarFirlatma`): yerdeki anahtarı alıp oyuncunun başının yanından fırlatır. Zarar vermez, korkutur.
+
+## 2. Yaramaz bebek ve diğer canlılar
+- **Yaramaz bebek** (`RahatsizBebek`): peşinden gelir, bakınca donar, fırsat bulunca üstüne zıplayıp fenerini elinden alır ve kaçar. Öldürmez.
+- **Örümcekler** (`OrumcekAktor`): zeminde gezen zararsız ortam canlıları.
+- **Bahçe hayvanları** (`HayvanSahnesi`): rehber köpek, kargalar, zincirli köpek, fareler ve baykuş.
+
+## 3. Korku anları
+- **Jumpscare ayarları ve önizlemesi** (`MahzenJumpscareAyar`, `JumpscareOnizleme`): sahne editörde kare kare görülüp elle ayarlanır.
+- **Halüsinasyonlar** (`HalusinasyonYonetici`, `HalusinasyonBileseni`, `HalusinasyonKiz`): ara sıra yalnız bir oyuncunun gördüğü sahte bir kız belirir. Diğer oyuncular onu görmez.
+- **Görev sürprizleri** (`GorevSurprizleri`): her oyunda farklı odalarda kısa gerilim anları.
+- **Kıpırdayan eşyalar** (`KoridorHareketli`): sallanan zincirler, kendi kendine sallanan sandalyeler ve yalnız bakmadığında hareket eden bebekler.
+
+## 4. Lanet sistemi (Mahzen)
+- **Oda lanetleme** (`LanetSistemi`): lanet eşyasını bul, kapının dışındaki askıya as, çakmakla yak. Oda kilitlenir.
+- **Buhurdan** (`LanetBuhurdan`): duman kaynağından başlayıp odaya yayılır.
+- **Koridora taşma** (`LanetTasma`): lanet duvarlardan koridora sızar ve canı azaltır.
+- **Yeşil sis ve duman** (`YesilSis`, `YesilDuman`, `YesilIsikYonetici`): görüşü düşüren sis ve titreyen yeşil ışıklar.
+
+## 5. Anahtarlar, kapılar ve oda bilgisi
+- **Anahtar dağıtımı** (`AnahtarDagitici`, `MahzenKrokiAyar`): anahtarlar her oyunda yeniden dağılır. Hiçbir anahtar kendi kilitli kapısının arkasında kalmaz, oyun her zaman çözülebilir.
+- **Kapı grafı** (`KapiGrafi`): hangi odadan hangisine geçilebildiğini haritadaki kapılardan kendisi çıkarır.
+- **Harita tarama** (`MahzenHarita`): oyun başında haritayı tarayıp odaları ve geçişleri tanır. Birçok sistem bu bilgiyi kullanır.
+- **Mühür listesi** (`MuhurPanosu`): kapanan odaların listesi (oyunun mühür döneminden).
+
+## 6. Karakol
+- **Dağıtım** (`KarakolDagitim`): notlar, eşyalar, kaset ve piller her oyunda değişir. Önce çekmecelere, sonra masa ve raflara konur. 1000 farklı oyunun hepsi çözülebilir çıktı.
+- **Görev akışı** (`KarakolDava`): 5 not, 4 eşya, 4 kâğıt parçası, bavul, garaj ve arabayla kaçış.
+- **Kaset izleyici ve anahtar dolabı** (`KasetIzleyici`): 4 kasette 8 kayıt. Sahneler oyunun içinde, eski kamera görüntüsüyle oynar. Kayıttaki saat, önemli andan sonra okunur ve anahtar gözünün şifresidir.
+- **Memur Selim** (`SelimGiris`): oyunun başında yüz yüze konuşur, ağzı mırıldanmasına göre oynar. Sonra masasında çalışır, sigara yakıp içer, yaklaşana bakar ve zamanı gelince kimse bakmazken kalkar.
+
+## 7. Oyuncu
+- **Eller** (`ElBileseni`, `ElKlipVerisi`): uzanma, tutma, itme ve düğmeye basma duruşları.
+- **Kullanma hareketleri** (`KullanmaAnim`): şırınga, çakmak gazı, pil takma, asma, yakma ve kilit açma.
+- **Tam gövde** (`MhBeden`): MetaHuman gövdesi ve hareketleri.
+- **Kamera hissi** (`KameraHissi`): yürürken sallanma, nefes ve koşarken genişleyen görüş.
+- **Can ve panzehir** (`CanSistemi`): can lanette azalır, yalnız panzehirle dolar.
+- **Saklanma ve destek** (`OyunDestek`): dolaba girip nefesini tutma; oyuncuya yardım eden küçük sistemler.
+- **Telsiz** (`Radyo`): oyuncuların alıp kullanabildiği telsizler.
+
+## 8. Fener, ışık ve görüntü
+- **Fener ve pil** (`FenerPili`, `FenerPiliWidget`, `DevourHud`): pil yalnız fener açıkken azalır, sağ üstteki halka kalan pili gösterir.
+- **Mekâna göre fener** (`MahzenFenerAyar`, `FenerProfilHacmi`): dar koridorda, odada ve büyük salonda ışık farklı ayarlanır.
+- **Işık bütçesi** (`IsikButcesi`): yalnız yakındaki odaların ışıklarını açık tutarak oyunu akıcı tutar.
+- **Korku ışıkları** (`KorkuIsikSistemi`): kız yaklaşınca ışıklar titrer ve söner.
+- **Ay ışığı ve lambalar** (`AyIsigiSistemi`, `LambaSalinimi`): pencereden vuran ay ışığı, hafifçe sallanan lambalar.
+- **Görüntü ayarı** (`MahzenGoruntu`): karanlık ve parlaklık dengesi.
+
+## 9. Ses
+- **Ortam sesleri** (`AmbiyansTesadufi`): uzaktan gıcırtı, adım ve fısıltılar rastgele anlarda gelir.
+- **Ses yardımcıları** (`AudioFunctionLibrary`): zemine göre adım sesleri, kapı sesleri ve her haritanın kendi sesleri.
+
+## 10. Co-op
+- **Sunucu kararları** (`EtkilesimSunucu`): kapı, eşya ve görev işlemlerine sunucu karar verir, herkes aynı sonucu görür.
+- **Steam oturumu ve oda kodu** (`MahzenOturum`, `KodGiris`, `LobiDurumu`): oda kurma, 5 harfli kodla katılma, lobi ve davet.
+- **Doğuş noktaları** (`CoopDogus`): sonradan gelen oyuncular boşluğa düşmez.
+- **Eşitleme** (`EsyaEsitleyici`, `DegiskenYansitici`): anahtarlar ve durumlar herkeste aynı görünür.
+- **Zaman koruması** (`ZamanKoruyucu`): biri envanteri açınca diğerlerinin oyunu yavaşlamaz.
+
+## 11. Menü, arayüz ve kayıt
+- **Ana menü ve ortak ekranlar** (`MenuAcici`, `MahzenArayuz`, `MahzenKontrolcu`, `MenuWidget`).
+- **Ayarlar ve tuş atama** (`MahzenAyar`, `TusYonlendirici`).
+- **Karakter ve zorluk seçimi** (`ZorlukListe`, `ZorlukHudGizleyici`, `ModDuyurusuWidget`).
+- **Envanter** (`EnvanterEkrani`): oda durumu, kat planı ve çanta.
+- **Kat haritası** (`HaritaEkrani`): planı gerçek ölçüyle çizer.
+- **Etkileşim yazıları** (`EtkilesimIpucuHUD`, `UyariTekil`): "Al", "Aç" gibi ipuçları; ekranda aynı anda tek uyarı.
+- **Açılış sahnesi** (`GirisSekansi`, `GirisSekansi_Ekran`).
+- **Oyun durumu ve otomatik kayıt** (`OyunDurumu`), **bitiş ekranları** (`OyunSonu`), **takılan imleci düzeltme** (`GirdiBekcisi`).
+
+## 12. Dünya ve etkileşim
+- **Açılan mobilyalar** (`MobilyaYoneticisi`): çekmece, dolap ve sandıklar açılır; içindeki eşya çekmeceyle birlikte hareket eder.
+- **Asansör** (`Asansor`): eski tip, kafesli ve çalışan bir asansör.
+- **Güvenlik kameraları** (`CctvSistemi`, `GuvenlikKameraAgi`): kameraların görüntüsü odadaki ekranlara düşer.
+- **Dış mekân ve giriş** (`DisMekanYonetici`, `DisGiris`): oyun bahçede ya da avluda başlar, içeri girilince tehlike uyanır.
+- **Oda görevleri** (`GorevSistemi`): şifre, kadran, düğme ve kol gibi bulmacaların altyapısı. Mahzen'deki görev içerikleri çıkarılıyor, altyapı duruyor.
+
+## 13. Test ve geliştirme araçları
+- **İki bilgisayarlı oyunu tek bilgisayarda sınama** (`CoopTest`): oyunu iki kez açıp aralarında gerçek ağ trafiğiyle dener.
+- **Çok oyunculu test komutları** (`MahzenTest`) ve **test rehberi** (`TestRehberi`): editörde sıradaki adımı söyler.
+- **Fragman modu** (`FragmanModu`, `MahzenFragman`) ve **demo anahtarı** (`MahzenDemo`).
+- **Hata ayıklama ve onarım** (`MahzenDebug`, `MahzenSCSOnarim`, `AktorEtiket`).
+- **Proje dosyaları** (`MyProject2`) ve kullanılmayan eski denemeler (`kodlar`, `kodlar2`, `kodlar3`).
+
+## 14. Harita ve model üretimi
+`Tools/` içindeki Python betikleri işin büyük kısmını otomatik yapar:
+- **`Haritalar/`**: Karakol, mezbaha, okul ve otelin binasını, eşyasını ve ışığını kurar; her odaya yürünebildiğini ve kapıların açıldığını sınar. Kaset sahneleri de burada yazılır.
+- **`Blender/`**: Memur Selim, buhurdan, askılık ve mobilya parçaları gibi modelleri üretir.
+- **`Kiz/`, `BebekAnim/`, `Jumpscare/`, `Mixamo/`, `UAL/`, `Klip/`, `Karakter/`, `Ardy/`**: karakter ve animasyon işleri.
+- **`Odalar/`, `Koridor/`, `Duvar/`, `Zemin/`, `Kapi/`, `Kutuphane/`, `DisMekan/`, `Hayvan/`, `kroki/`, `EvHata/`**: evin odaları, yüzeyleri ve bahçesi.
+- **`Ses/`, `Fener/`, `YesilDuman/`, `UI/`, `mahzen_master/`**: ses, ışık, duman ve arayüz işleri.
+
+## Dürüst durum
+- Mahzen ve Karakol oynanabiliyor. Yurt, mezbaha ve otel gezilebilen binalar; kendi oynanışları henüz yok.
+- Karakol'un yeni hali co-op'ta denenmedi.
+- Bazı sistemler (oda görevleri, mühür listesi, açılış sahnesi) oyunun eski döneminden kaldı ve yenilenecek.
+
+
+==================== BELGENİN SONU ====================

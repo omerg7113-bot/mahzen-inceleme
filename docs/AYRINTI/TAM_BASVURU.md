@@ -12,7 +12,7 @@ Her sistemin kod içindeki kendi açıklaması, oynanışı değiştiren **ayarl
 
 Kızın karakter sınıfı. Üç ruh halinin hareketi (hayalet, takipçi, agresif), hız sınırları, yüzünün oyuncunun görüşünde olup olmadığı, yakalama mesafesi, jumpscare'in bütün görüntüsü ve sesi, gözlerinin parlaması, ölüm ekranı ve co-op'ta yeniden doğma burada çalışır. Jumpscare iki türdür: ışık çakmalı ani sahne ve kızın kameraya atılıp yüz yüze geldiği sahne. Işık çakmaları ve sarsıntı ayarlardan azaltılabilir.
 
-<details><summary>Ayarlar (41)</summary>
+**Ayarlar (41)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -58,14 +58,12 @@ Kızın karakter sınıfı. Üç ruh halinin hareketi (hayalet, takipçi, agresi
 | `mahzen.KizParlakUzak` | 0.7 | Kiz 600 cm ve uzaktayken elbise parlaklik carpani. |
 | `mahzen.AgresifHizKoru` | 1 | 1: Agresif modda kiz hedefi gormese de yurume hizi en az TakipHizi kalir (devriye hizina dusmez). |
 
-</details>
 
-<details><summary>Komutlar (2)</summary>
+**Komutlar (2)**
 
 - `mahzen.test.kizsakin`: Test: yakalama sonrasi nefes payini baslatir.
 - `mahzen.JsSureRapor`: Jumpscare ses sureleri ve zamanlama raporunu Output Log'a yazar (PIE'de calistir).
 
-</details>
 
 ### KizHedefSecici
 *1660 satır*
@@ -112,7 +110,7 @@ Kizin mod zarina (kizyurume BP: ModHesaplaBP -> GelecekModAdi) kural koyar (04.1
 Reddedilen Agresif, Hayalet/Takipci arasindan rastgele biriyle degistirilir. GelecekModAdi 5 sn once duyuruldugu icin  
 degisiklik duyurudan ONCE yapilir. Ag: ozellik replike ise yalniz sunucu yazar.
 
-<details><summary>Ayarlar (8)</summary>
+**Ayarlar (8)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -125,13 +123,11 @@ degisiklik duyurudan ONCE yapilir. Ag: ozellik replike ise yalniz sunucu yazar.
 | `mahzen.ModDengesi.AgresifIlkDk` | 2.5 | Lanet hic yapilmasa da Agresif bu dakikadan sonra gelebilir. 0 = yalniz lanetle (eski). |
 | `mahzen.ModDengesi.AgresifTaban` | 0.45 | O dakikadan sonra lanetsiz Agresif kabul olasiligi; her dakika 0.04 artar, en cok 0.85. |
 
-</details>
 
-<details><summary>Komutlar (1)</summary>
+**Komutlar (1)**
 
 - `mahzen.moddurum`: Mod dengesi durumunu yazar.
 
-</details>
 
 ### ModAtmosferi
 *863 satır*
@@ -149,7 +145,7 @@ Blueprint tarafında hiçbir bağlantı gerekmez; sahneye bir tane koymak yeter.
 Kırmızı ışıklar renge göre otomatik bulunur (R yüksek, G ve B düşük); istersen  
 aktöre `KirmiziLamba` etiketi vererek de dahil edebilirsin.
 
-<details><summary>Ayarlar (8)</summary>
+**Ayarlar (8)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -162,7 +158,6 @@ aktöre `KirmiziLamba` etiketi vererek de dahil edebilirsin.
 | `mahzen.Mesale.Guc` | 2.0 | Mesale isigi siddet carpani (ilk kayitta uygulanir). |
 | `mahzen.Mesale.Menzil` | 2.0 | Mesale isigi menzil (attenuation) carpani (ilk kayitta uygulanir). |
 
-</details>
 
 ### KapiAcici
 *457 satır*
@@ -205,21 +200,19 @@ Kurulum: `kızyurume` mesh'inin AnimMode'u AnimBlueprint, AnimClass = KizAnimIns
 
 **FKizAnimKare:** Proxy'ye geçen anlık değerler (oyun iş parçacığında doldurulur, çalışan iş parçacığında okunur).
 
-<details><summary>Ayarlar (2)</summary>
+**Ayarlar (2)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.kiz.kolduz` | 12.0 | Kiz: ust kollari govdeye yaklastirma acisi (derece, 0 = kapali). |
 | `mahzen.kiz.kafapitch` | -23.0 | Kiz: kafa egimi duzeltmesi (derece, eksi = asagi, 0 = kapali). |
 
-</details>
 
-<details><summary>Komutlar (2)</summary>
+**Komutlar (2)**
 
 - `mahzen.kiz.animdurum`: Kizin animasyon ornegi durumunu loga yazar.
 - `mahzen.kiz.bakis`: Kizin bakisini zorlar: &lt;yaw> &lt;pitch> derece (yaw + = kizin sagi). 'kapat' ile normale doner.
 
-</details>
 
 ### KizSesSistemi
 *710 satır*
@@ -241,7 +234,7 @@ Ses varlıkları (Content/Audio/Kiz): Kahkaha_1..5, Sus_Bagir, Sus_Patlama. Eksi
 Konsol: mahzen.Kahkaha, .KahkahaYaricap, .KahkahaSeviye \| mahzen.MikAlgila, .MikHassasiyet, .SusKonusmaSn, .SusBeklemeSn,  
         .SusSeviye, .SusPatlamaGecikme, .SusHerMod (test) \| test: mahzen.KahkahaTest, mahzen.SusTest, mahzen.MikTest [sn].
 
-<details><summary>Ayarlar (15)</summary>
+**Ayarlar (15)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -261,16 +254,14 @@ Konsol: mahzen.Kahkaha, .KahkahaYaricap, .KahkahaSeviye \| mahzen.MikAlgila, .Mi
 | `mahzen.SusPatlamaGecikme` | 0.55 | Bagirmadan kac saniye sonra patlama (sn). |
 | `mahzen.SusHerMod` | 0 | TEST: 1 = Agresif olmasa da (her modda) mikrofon dinlenir. Shipping'de yok sayilir. |
 
-</details>
 
-<details><summary>Komutlar (4)</summary>
+**Komutlar (4)**
 
 - `mahzen.KizSesDurum`: Kahkaha ve SHUT UP sisteminin o anki durumunu log'a yazar (tani).
 - `mahzen.KahkahaTest`: Bir kahkaha calar (kiz varsa onun konumundan, yoksa onunde-solunda 150 cm).
 - `mahzen.SusTest`: SHUT UP + patlamayi simdi calar (sag ya da sol).
 - `mahzen.MikTest`: mahzen.MikTest [sn]: mikrofonu sn saniye acar, 4 Hz anlik dB ve esigi log'a yazar (kalibrasyon). Mod fark etmez, tetikleme yok.
 
-</details>
 
 ### KizAnahtarFirlatma
 *1721 satır*
@@ -282,12 +273,11 @@ bir anahtar gibi alınabilir. Hasar vermez.
 Kurulum: `kızyurume` Blueprint'ine ekle. Mantık sunucuda, animasyon herkeste (Asama çoğaltılır).  
 Test: konsol `mahzen.test.firlat` (anahtar yoksa/uzaksa kızın önüne bir anahtar getirir).
 
-<details><summary>Komutlar (2)</summary>
+**Komutlar (2)**
 
 - `mahzen.test.firlat`: Kiz yerdeki bir anahtari alip en yakin oyuncuya firlatir (sartlari atlar).
 - `mahzen.test.kapivur`: Kizi oyuncuya en yakin kapinin karsi yuzune koyup kapiya vurdurur (kapi muhurlu olmasa da).
 
-</details>
 
 <a id="b2"></a>
 ## 2. Yaramaz bebek ve diğer canlılar
@@ -315,11 +305,10 @@ Hareket: yürüme animasyonu döngüde oynar; aktör ileri doğru ilerler, zemin
 önünde engel (duvar/kapı) ya da zeminde boşluk varsa rastgele döner. Arada durur (Idle animasyonu).  
 Haritaya el ile yerleştirilebilir ya da `mahzen.test.orumcek` ile oyuncunun önüne konur.
 
-<details><summary>Komutlar (1)</summary>
+**Komutlar (1)**
 
 - `mahzen.test.orumcek`: Oyuncunun onune (200 cm) bir ambiyans orumcegi koyar.
 
-</details>
 
 ### HayvanSahnesi
 *850 satır*
@@ -368,7 +357,7 @@ Aynı anda yalnız tek istek açıktır.
   
 Ayarlar konsol değişkenleriyle: mahzen.halusinasyon.acik / .pencere / .hak / .ilk_gecikme
 
-<details><summary>Ayarlar (4)</summary>
+**Ayarlar (4)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -377,7 +366,6 @@ Ayarlar konsol değişkenleriyle: mahzen.halusinasyon.acik / .pencere / .hak / .
 | `mahzen.halusinasyon.hak` | 3 | Her pencerede toplam (tum oyunculara) halusinasyon sayisi. |
 | `mahzen.halusinasyon.ilk_gecikme` | 20 | Oyuncular gorulduktan sonra ilk pencerenin baslamasina kadar (sn). |
 
-</details>
 
 ### HalusinasyonBileseni
 *554 satır*
@@ -401,11 +389,10 @@ Kurulum: `BP_FirstPersonCharacter`a ekle (bileşen çoğaltılır: Client/Server
 Test: konsol `mahzen.test.halusinasyon` (koşulsuz, hemen), `... uzun` (8 sn kalır),  
       `mahzen.test.halusinasyon istek` (sunucu yöneticisinden gerçek istek akışı).
 
-<details><summary>Komutlar (1)</summary>
+**Komutlar (1)**
 
 - `mahzen.test.halusinasyon`: [uzun\|istek] Yerel oyuncunun onunde hemen bir halusinasyon dener (sartlar atlanir). 'uzun': 8 sn kalir. 'istek': sunucu yoneticisinden gercek istek akisi.
 
-</details>
 
 ### HalusinasyonKiz
 *235 satır*
@@ -436,7 +423,7 @@ Odalar: depo cocuk salon yatak kutuphane ofis guvenlik lavabo mutfak merdiven ta
 
 GEÇİCİ (25.11): 1 iken 11 odanın hepsinin sürprizi seçili (kullanıcı tek tek deneyecek). Yayında 0: oyun başına 3-4 rastgele oda.
 
-<details><summary>Ayarlar (9)</summary>
+**Ayarlar (9)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -450,14 +437,12 @@ GEÇİCİ (25.11): 1 iken 11 odanın hepsinin sürprizi seçili (kullanıcı tek
 | `mahzen.CesetSiluetIsik` | 0 | Ceset jumpscare: silüetin arkasindaki zayif kenar isiginin siddeti (cd). 0 = isik yok. |
 | `mahzen.SurprizDongu` | TEXT("") | Test: surprizi surekli oynat (oda adi veya hepsi). Bos = kapali. |
 
-</details>
 
-<details><summary>Komutlar (2)</summary>
+**Komutlar (2)**
 
 - `mahzen.surpriz`: mahzen.surpriz &lt;oda\|liste>: odanin surprizini hemen oynatir (depo cocuk salon yatak kutuphane ofis guvenlik lavabo mutfak merdiven tapinak).
 - `mahzen.CesetJumpscare`: Lavabo cesedinin jumpscare saldirisini hemen oynatir (yalniz gelistirme surumu).
 
-</details>
 
 ### KoridorHareketli
 *199 satır*
@@ -486,7 +471,7 @@ Ayarlar canlı: mahzen.Lanet.* CVar'ları. Test: mahzen.LanetTest &lt;oda\|hepsi
 
 **FSalinan:** Asılı buhurdanların sarkaç salınımı (her buhurdan kendi fazıyla; asıldığı an büyük, sonra hafif salınımda kalır).
 
-<details><summary>Ayarlar (25)</summary>
+**Ayarlar (25)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -516,13 +501,11 @@ Ayarlar canlı: mahzen.Lanet.* CVar'ları. Test: mahzen.LanetTest &lt;oda\|hepsi
 | `mahzen.Lanet.SalinimItme` | 11 | Buhurdan asilirken verilen ilk salinim acisi (derece); ~2.5 sn'de sonumlenir. |
 | `mahzen.Test.KizBebekYok` | 0 | 1: oyun acilisinda kiz ve bebek (haritadakiler) kaldirilir, mekanik testi icin. 0: normal. Oyun baslamadan ayarla. |
 
-</details>
 
-<details><summary>Komutlar (1)</summary>
+**Komutlar (1)**
 
 - `mahzen.LanetTest`: mahzen.LanetTest &lt;oda adi parcasi \| hepsi \| temizle> — odayi elle lanetler/geri alir (mühüre dokunmaz). Argumansiz: odalari loga yazar.
 
-</details>
 
 ### LanetBuhurdan
 *588 satır*
@@ -534,7 +517,7 @@ Sis oda geneline aynı anda dolmaz; buhurdandan başlayıp yarıçapı büyür.
 Test: `mahzen.Lanetle` (haritadaki buhurdanları yakar; yoksa bakılan yere bir tane koyar),  
 `mahzen.Lanetle temizle` (söndürür). Ayarlar: mahzen.Sis.* CVar'ları.
 
-<details><summary>Ayarlar (6)</summary>
+**Ayarlar (6)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -545,15 +528,13 @@ Test: `mahzen.Lanetle` (haritadaki buhurdanları yakar; yoksa bakılan yere bir 
 | `mahzen.Sis.Parilti` | 0.04 | Sisin kendi isigi (karanlikta gorunsun). 0-1. |
 | `mahzen.Sis.Isik` | 3.0 | Sisin ortasindaki golgesiz yesil isik (kandela). 0: yok. |
 
-</details>
 
-<details><summary>Komutlar (3)</summary>
+**Komutlar (3)**
 
 - `mahzen.MuhurVer`: mahzen.MuhurVer [mühür adı] — oyuncunun çantasına mühür ekler (test). Varsayılan: 1. Kat Çocuk Odası mührü.
 - `mahzen.KapiAc`: mahzen.KapiAc [oda adi parcasi] — o odanin kapilarini acar (test). Varsayilan: '1. Kat Çocuk'.
 - `mahzen.Lanetle`: mahzen.Lanetle [temizle] — Lanet Buhurdanlarini yakar; haritada yoksa bakilan yere bir tane koyup yakar.
 
-</details>
 
 ### LanetTasma
 *287 satır*
@@ -566,7 +547,7 @@ Materyal: /Game/Lanet/M_YesilDuman (AYesilDuman ile ortak).
 
 LanetSistemi.cpp: lanet sisi rengi (mahzen.Lanet.SisRenk) ve yavas "nefes" (16.12)
 
-<details><summary>Ayarlar (5)</summary>
+**Ayarlar (5)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -576,7 +557,6 @@ LanetSistemi.cpp: lanet sisi rengi (mahzen.Lanet.SisRenk) ve yavas "nefes" (16.1
 | `mahzen.Lanet.TasmaDumanOpaklik` | 0.35 | Tasan duman bulutlarinin opakligi (0..1). Kucuk = daha seffaf, ust uste binerek birikir. |
 | `mahzen.Lanet.TasmaDumanParlama` | 0.12 | Tasan dumanin kendi kendine parlamasi (koridor karanliginda gorunsun). |
 
-</details>
 
 ### YesilSis
 *524 satır*
@@ -595,7 +575,7 @@ Kalkması: yalnız `mahzen.SisTemizle` (3-5 sn'de şeffaflaşıp kapanır). Par�
 Materyal: /Game/Lanet/M_YesilDuman (ortak, prosedürel ipliksi duman); renkler burada limon yeşili olarak verilir.  
 Test komutları: mahzen.SisBaslat, mahzen.SisTemizle, mahzen.SisDurum.
 
-<details><summary>Ayarlar (3)</summary>
+**Ayarlar (3)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -603,15 +583,13 @@ Test komutları: mahzen.SisBaslat, mahzen.SisTemizle, mahzen.SisDurum.
 | `mahzen.Sis.GorusMesafe` | 3200 | Kamera sis merkezinden bu mesafeden (cm) uzaktaysa sis cizilmez ve benzetimi durur (zaman cizelgesi akmaya devam eder). 0 = kapali. |
 | `mahzen.Sis.SimMesafe` | 1600 | Bu mesafeden uzakta VE ekranda gorunmuyorsa benzetim durur; yaklasinca/gorununce kaldigi yerden devam eder. |
 
-</details>
 
-<details><summary>Komutlar (3)</summary>
+**Komutlar (3)**
 
 - `mahzen.SisBaslat`: Oyuncunun 2 metre onunde yesil sisi giris animasyonuyla baslatir.
 - `mahzen.SisTemizle`: Yesil sisi yavasca (varsayilan 4 sn) seffaflastirip kapatir. Kalici hali kaldirmanin TEK yolu.
 - `mahzen.SisDurum`: Yesil sis durumunu (zaman, yogunluk, parcacik sayisi) yazar.
 
-</details>
 
 ### YesilDuman
 *973 satır*
@@ -636,7 +614,7 @@ Test: `mahzen.YesilDuman [Boyut] [Sure]` — bakış yönünün 2 m önünde dum
 
 LanetSistemi.cpp: lanet sisi rengi (mahzen.Lanet.SisRenk) ve yavas "nefes" (16.12)
 
-<details><summary>Ayarlar (5)</summary>
+**Ayarlar (5)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -646,13 +624,11 @@ LanetSistemi.cpp: lanet sisi rengi (mahzen.Lanet.SisRenk) ve yavas "nefes" (16.1
 | `mahzen.Duman.Izgara` | 0 | Yesil Duman: 1 = akiskan izgarasi (deneysel, dar alanda kalabilir), 0 = basit kuvvet modeli (odayi doldurur). |
 | `mahzen.Duman.Genlesme` | 2.5 | Yesil Duman: odayi dolduran genlesme kuvveti (oda modu). |
 
-</details>
 
-<details><summary>Komutlar (1)</summary>
+**Komutlar (1)**
 
 - `mahzen.YesilDuman`: Bakis yonunun 2 m onunde yesil duman baslatir. Kullanim: mahzen.YesilDuman [Boyut] [Sure]
 
-</details>
 
 ### YesilIsikYonetici
 *190 satır*
@@ -700,7 +676,7 @@ Böylece Blueprint'e dokunmaya ve BeginPlay sırasına bel bağlamaya gerek kalm
 
 **FSarfTur:** 15.12 sarf eşyası türleri. Ad = çantada görünen ad (anahtarısmı).
 
-<details><summary>Ayarlar (3)</summary>
+**Ayarlar (3)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -708,9 +684,8 @@ Böylece Blueprint'e dokunmaya ve BeginPlay sırasına bel bağlamaya gerek kalm
 | `mahzen.Muhur.Kat1Rastgele` | 1 | 1: (yalniz mahzen.Sarf.SadeceKat1=1 iken) 1. Kat muhurleri 1. katta anahtarsiz erisilebilir noktalara rastgele dagitilir. 0: eski konumlar. |
 | `mahzen.Sarf.SadeceKat1` | 0 | 1: sarf esyalari ve muhurler yalniz 1. kata konur (test). 0 (varsayilan, 20.12): iki kata dagitilir. Oyun baslamadan ayarla. |
 
-</details>
 
-<details><summary>Komutlar (5)</summary>
+**Komutlar (5)**
 
 - `mahzen.DagitimSim`: mahzen.DagitimSim &lt;adet\|sifirla>: dagitimi &lt;adet> kez simule eder, bolge basina esya sayisini Saved/DagitimSim.csv'ye yazar.
 - `mahzen.DagitimKapasite`: mahzen.DagitimKapasite: bolge basina cekmece/kapak/yuzey mobilya sayisini Saved/DagitimKapasite.csv'ye yazar.
@@ -718,7 +693,6 @@ Böylece Blueprint'e dokunmaya ve BeginPlay sırasına bel bağlamaya gerek kalm
 - `mahzen.DagitimMobilya`: mahzen.DagitimMobilya: bolge x mesh mobilya dokumunu Saved/DagitimMobilya.csv'ye yazar.
 - `mahzen.AlmaTest`: mahzen.AlmaTest [bas] [adet] [kapali]: esya konabilecek her yerden esyanin gercekten alinabildigini dener (Saved/AlmaTest.csv).
 
-</details>
 
 ### MahzenKrokiAyar
 *99 satır*
@@ -777,23 +751,21 @@ gelir (AnahtarDagitici ile aynı sıra). Etiketsiz bölgeler koridordur.
 Buradan "oyun hâlâ bitirilebilir mi" sorusu klasik anahtar-kapı  
 erişilebilirlik problemine iner: `KilitlendiMi`.
 
-<details><summary>Ayarlar (2)</summary>
+**Ayarlar (2)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.OdaTestModu` | 0 | 1: editörde kapılar kilitsiz (oda oda kontrol). 0: kapalı. |
 | `mahzen.OdaTestKizSil` | 0 | 1: OdaTestModu açıkken kız ve bebek de sahneden kaldırılır. 0: kalır (varsayılan). |
 
-</details>
 
-<details><summary>Komutlar (4)</summary>
+**Komutlar (4)**
 
 - `mahzen.harita`: Bolge haritasini, kapilari, esyalari ve kilit durumunu loga doker.
 - `mahzen.YeniDagitTest`: Yeni haritalarda anahtarlari N kez yeniden dagitir (varsayilan 50); ozetleri loga yazar.
 - `mahzen.tohumtest`: N kez yeniden dagitip kac tanesinin bitirilemez ciktigini loga yazar (varsayilan 100).
 - `mahzen.sonu`: Oyun sonu ekranini test eder: 0=jumpscare 1=zafer 2=kilitli kaldin 3=cikmaz
 
-</details>
 
 ### MuhurPanosu
 *162 satır*
@@ -836,12 +808,11 @@ Ortadaki anahtarlar ilk iki kasete, kasetlerdeki saatler anahtar dolabının gö
 4 eşya bavula girip bavul kapanınca garaj, 5 not bulununca araba anahtarı çıkar; 4 kâğıt nereye gidileceğini söyler.  
 Herkes arabaya binince karakol biter. Kararlar sunucudadır; bulunan her şey ekibin ortak malıdır.
 
-<details><summary>Komutlar (2)</summary>
+**Komutlar (2)**
 
 - `mahzen.KarakolDagitimTest`: mahzen.KarakolDagitimTest [adet]: dagitimlari cozer, sonucu loga yazar.
 - `mahzen.KarakolTest`: Karakolu bastan sona sinar.
 
-</details>
 
 ### KasetIzleyici
 *1182 satır*
@@ -854,7 +825,7 @@ Karakol'un televizyonu, kaset listesi, canlı kayıt sahneleri, şifreli anahtar
 
 **SSaatYazi:** Saat eldeyken arkasindaki yazi.
 
-<details><summary>Ayarlar (4)</summary>
+**Ayarlar (4)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -863,16 +834,14 @@ Karakol'un televizyonu, kaset listesi, canlı kayıt sahneleri, şifreli anahtar
 | `mahzen.KasetTohum` | -1 | Kaset secimini sabitler (deneme icin); -1: her oyunda farkli. |
 | `mahzen.DolapLamba` | 60 | Anahtar dolabinin ustundeki lamba. |
 
-</details>
 
-<details><summary>Komutlar (4)</summary>
+**Komutlar (4)**
 
 - `mahzen.Kaset`: mahzen.Kaset [no]: kaset listesini acar ya da o kaseti oynatir; 0 listeye doner.
 - `mahzen.KasetKare`: mahzen.KasetKare [no\|0] [adet]: kasetten esit aralikli kareleri Saved/Karakol/kaset altina yazar.
 - `mahzen.KasetOlc`: Butun kasetlerde bebek ve ellerin kareden kareye ani sicramasini olcer.
 - `mahzen.DolapDene`: Dolap testi: ac N \| gir DDDD \| kapat \| yaz
 
-</details>
 
 ### SelimGiris
 *391 satır*
@@ -885,21 +854,19 @@ Memur Selim (yaka 417): Karakol'un açılışındaki yüz yüze konuşma, sonra 
 Her makine kendi kopyasını gösterir; sunucu yalnız oyuncuları masanın karşısına taşır.  
 KATİL OLDUĞU HİÇBİR YERDE BELLİ EDİLMEZ (finale kadar).
 
-<details><summary>Ayarlar (2)</summary>
+**Ayarlar (2)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.SelimGiris` | 1 | Karakol açılışında Selim'le konuşma: 1 açık, 0 kapalı. |
 | `mahzen.SelimIsik` | 1 | Konuşma sırasındaki masa ışığının çarpanı. |
 
-</details>
 
-<details><summary>Komutlar (2)</summary>
+**Komutlar (2)**
 
 - `mahzen.SelimBaslat`: Selim'in konusmasini bastan oynatir.
 - `mahzen.SelimSigara`: Selim hemen bir sigara yakar.
 
-</details>
 
 <a id="b7"></a>
 ## 7. Oyuncu
@@ -920,7 +887,7 @@ ileri kinematiğimizle hesaplanıp YEREL dönüşümler olarak yazılır (UElPos
 
 UAL/Mixamo kliplerinden çıkarılan parmak kıvrımı (Tools/Klip/el_klip_cikar.py)
 
-<details><summary>Ayarlar (3)</summary>
+**Ayarlar (3)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -928,9 +895,8 @@ UAL/Mixamo kliplerinden çıkarılan parmak kıvrımı (Tools/Klip/el_klip_cikar
 | `mahzen.el.klip` | 1 | 1: etkilesim parmak kivrimlari hazir klip verisinden (UAL/Mixamo), 0: sabit pozlar. |
 | `mahzen.el.klipKonum` | 1 | 1: etkilesimde bilek yolu Mixamo klibinden (yay/varis/geri cekilis), 0: sade IK yayi. |
 
-</details>
 
-<details><summary>Komutlar (8)</summary>
+**Komutlar (8)**
 
 - `mahzen.el.goster`: mahzen.el.goster &lt;0\|1>: MetaHuman kollarini ac/kapat (varsayilan 0 = kapali).
 - `mahzen.el.olcek`: mahzen.el.olcek &lt;f>: MetaHuman kollarinin boyutu (varsayilan 1.35).
@@ -941,7 +907,6 @@ UAL/Mixamo kliplerinden çıkarılan parmak kıvrımı (Tools/Klip/el_klip_cikar
 - `mahzen.el.uzat`: mahzen.el.uzat [poz 0-5]: nisan alinan yone (3 m) sol eli uzatir (test).
 - `mahzen.el.durum`: Ellerin dunya konumunu ve kameraya gore yerlesimini loga yazar.
 
-</details>
 
 ### ElKlipVerisi
 *249 satır*
@@ -955,7 +920,7 @@ Birinci şahıs kullanma animasyonları (24.12): şırınga, çakmak gazı, fene
 Kol sistemi UElBileseni'nindir (iki kemikli IK + parmak bükme). Eller yalnız bu animasyonlar sürerken görünür.  
 Bütün konumlar kamera uzayında cm: X ileri, Y sağ, Z yukarı. Etki (RPC) hareketin temas anında çağrılır; hareket yarıda kesilirse etki de olmaz.
 
-<details><summary>Ayarlar (3)</summary>
+**Ayarlar (3)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -963,13 +928,11 @@ Bütün konumlar kamera uzayında cm: X ileri, Y sağ, Z yukarı. Etki (RPC) har
 | `mahzen.KullanmaIsik` | 9 | Kullanma animasyonunda elleri aydinlatan zayif isik (candela). |
 | `mahzen.KullanmaDondur` | -1 | Test: >= 0 ise animasyon bu saniyede donar. |
 
-</details>
 
-<details><summary>Komutlar (1)</summary>
+**Komutlar (1)**
 
 - `mahzen.KullanmaTest`: mahzen.KullanmaTest &lt;1-7>: kullanma animasyonunu etkisiz oynatir (1 panzehir 2 gaz 3 pil 4 yak 5 as 6 al 7 kilit).
 
-</details>
 
 ### MhBeden
 *784 satır*
@@ -981,16 +944,15 @@ etkileşim (uzan/al/it/bas) üst-gövde örtüsüyle karıştırılıp poseable 
 çakışacak biçimde her karede yerleştirilir (kamera-baş kilidi); baş/boyun ölçeği ~0 olduğundan kamera içeriden görmez.  
 Yalnız yerel oyuncuda oluşur. mahzen.mh.goster 0/1 ile açılıp kapanır.
 
-<details><summary>Ayarlar (2)</summary>
+**Ayarlar (2)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.YerelGovdeGizle` | 0 | 1: yerel oyuncunun gövdesi/sağ kolu kadrajdan gizli, 0: görünür. |
 | `mahzen.YerelKolGizle` | 0 | 1: yerel oyuncunun Remy kolları kadrajdan gizli, 0: görünür. |
 
-</details>
 
-<details><summary>Komutlar (5)</summary>
+**Komutlar (5)**
 
 - `mahzen.mh.kol`: mahzen.mh.kol &lt;pitch> &lt;yaw> &lt;roll>: Remy sag kolunun omuzda ek donusu (derece, bilesen uzayi).
 - `mahzen.mh.fenerrot`: mahzen.mh.fenerrot &lt;pitch> &lt;yaw> &lt;roll>: fener modelinin eldeki ek donusu (derece).
@@ -998,7 +960,6 @@ Yalnız yerel oyuncuda oluşur. mahzen.mh.goster 0/1 ile açılıp kapanır.
 - `mahzen.mh.ofset`: mahzen.mh.ofset &lt;ileri> &lt;sag> &lt;yukari>: govde kaydirmasi (cm, kamera uzayi).
 - `mahzen.mh.goster`: mahzen.mh.goster &lt;0\|1>: tam govde MetaHuman'i ac/kapat.
 
-</details>
 
 ### KameraHissi
 *265 satır*
@@ -1008,21 +969,19 @@ koşarken hafif görüş genişlemesi (FOV). Yalnız yerel oyuncuda. Kamera gör
 (önceki delta çıkarılıp yenisi eklenir), böylece başka sistemlerin kamera değişikliklerini bozmaz.  
 Konsol: mahzen.kamera.hissi 0\|1 (kapat/aç), mahzen.kamera.siddet &lt;çarpan>.
 
-<details><summary>Ayarlar (2)</summary>
+**Ayarlar (2)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.kamera.duvarpayi` | 18 | Kameranin duvara en fazla yaklasabilecegi mesafe (cm). |
 | `mahzen.GovdemiGizle` | 1 | 1: kendi govdemizi birinci sahis kamerasinda gizle. 0: goster. |
 
-</details>
 
-<details><summary>Komutlar (2)</summary>
+**Komutlar (2)**
 
 - `mahzen.kamera.hissi`: mahzen.kamera.hissi &lt;0\|1>: yurume sallanmasi/nefes/kosu FOV ac-kapat.
 - `mahzen.kamera.siddet`: mahzen.kamera.siddet &lt;carpan>: kamera hissi siddeti (1 = varsayilan).
 
-</details>
 
 ### CanSistemi
 *550 satır*
@@ -1035,7 +994,7 @@ Bileşeni ULanetSistemi sunucuda her oyuncu pawn'ına ekler (UCanBileseni::Sagla
 Ayar (CVar, canlı): mahzen.Can.Hasar (sn başına, tam şiddette), mahzen.Can.Yenilenme, mahzen.Can.YenilenmeGecikme,  
 mahzen.Can.Bagisiklik (yeniden doğma sonrası, sn), mahzen.Can.Tani (konum/bölge/şiddet yazdırır).
 
-<details><summary>Ayarlar (4)</summary>
+**Ayarlar (4)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -1044,14 +1003,12 @@ mahzen.Can.Bagisiklik (yeniden doğma sonrası, sn), mahzen.Can.Tani (konum/böl
 | `mahzen.Can.YenilenmeGecikme` | 8 | Tasmadan cikilinca yenilenme baslamadan once beklenen sure (sn). |
 | `mahzen.Can.Bagisiklik` | 10 | Yeniden dogduktan sonra tasma hasarina bagisik kalinan sure (sn). |
 
-</details>
 
-<details><summary>Komutlar (2)</summary>
+**Komutlar (2)**
 
 - `mahzen.Can.Tani`: Oyuncunun konumu, bolgesi, koridor mu, tasma siddeti ve cani.
 - `mahzen.Can.Ayarla`: mahzen.Can.Ayarla &lt;0..100>: yerel oyuncunun canini ayarlar (sunucu/tek oyunculu).
 
-</details>
 
 ### OyunDestek
 *1070 satır*
@@ -1069,7 +1026,7 @@ Profesyonel korku oyunlarında (Alien: Isolation, Outlast, Amnesia, Granny) bulu
 Yalnız yerel oyuncu, yalnız Oynanis kipi, yalnız bağımsız/host (istemci saklanamaz: ölüm sunucuda hesaplanır).  
 Konsol: mahzen.Gerilim 0/1, mahzen.Saklan 0/1, mahzen.OtoKayit 0/1, mahzen.SaklanTest (en yakın dolaba saklan/çık).
 
-<details><summary>Ayarlar (11)</summary>
+**Ayarlar (11)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -1085,14 +1042,12 @@ Konsol: mahzen.Gerilim 0/1, mahzen.Saklan 0/1, mahzen.OtoKayit 0/1, mahzen.Sakla
 | `mahzen.Telsiz` | 1 | 1: Karakol acilisindaki telsiz cumlesi, 0: kapali. |
 | `mahzen.SessizlikAni` | 1 | 1: fon sesi arada tamamen susar. |
 
-</details>
 
-<details><summary>Komutlar (2)</summary>
+**Komutlar (2)**
 
 - `mahzen.TelsizTest`: Karakol telsiz cumlesini yeniden calar.
 - `mahzen.SaklanTest`: En yakin dolaba saklan / cik.
 
-</details>
 
 ### Radyo
 *368 satır*
@@ -1109,7 +1064,7 @@ Ses kuralı (her istemcide yerel uygulanır; VOIP paketleri zaten herkese gider)
   
 Ayar (CVar): mahzen.Radyo.Mesafe (iç mesafe cm), mahzen.Radyo.Dusus (sönüm uzunluğu cm).
 
-<details><summary>Ayarlar (4)</summary>
+**Ayarlar (4)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -1118,7 +1073,6 @@ Ayar (CVar): mahzen.Radyo.Mesafe (iç mesafe cm), mahzen.Radyo.Dusus (sönüm uz
 | `mahzen.Radyo.Dusus` | 1800 | Yakin konusmada sesin sifira indigi sonum uzunlugu (cm). |
 | `mahzen.Radyo.AlmaMesafe` | 190 | Telsizi almak icin azami mesafe (cm). |
 
-</details>
 
 <a id="b8"></a>
 ## 8. Fener, ışık ve görüntü
@@ -1153,7 +1107,7 @@ Kurulum: bu bileşeni `BP_FirstPersonCharacter`a ekle, `GostergeSinifi`ni
 `WBP_FenerPili` yap. Fener bileşeni ayrıca aranmaz, sahibin ilk  
 SpotLightComponent'i kullanılır.
 
-<details><summary>Ayarlar (32)</summary>
+**Ayarlar (32)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -1190,13 +1144,11 @@ SpotLightComponent'i kullanılır.
 | `mahzen.FenerDuvarKontrol` | 1 | 1: fener isigi duvarin icine girmesin (kameradan isik konumuna isin), 0: kapali. |
 | `mahzen.FenerYakinKis` | 0.3 | Yakin yuzeyde fener siddeti orani (1 = kisma yok). |
 
-</details>
 
-<details><summary>Komutlar (1)</summary>
+**Komutlar (1)**
 
 - `mahzen.PilAyarla`: mahzen.PilAyarla &lt;0-1>: yerel oyuncunun fener pilini ayarlar (test). Ornek: mahzen.PilAyarla 0.1
 
-</details>
 
 ### FenerPiliWidget
 *135 satır*
@@ -1257,7 +1209,7 @@ Konsol: `mahzen.IsikButcesi` (0 = kapalı), `.Maks`, `.Menzil`,
 
 **FGorIs:** Işınlar iş parçacığı havuzunda. ParallelFor kullanma: Live Coding yamasında editörü çökertti (31.12).
 
-<details><summary>Ayarlar (7)</summary>
+**Ayarlar (7)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -1269,7 +1221,6 @@ Konsol: `mahzen.IsikButcesi` (0 = kapalı), `.Maks`, `.Menzil`,
 | `mahzen.GorunurIsik` | 1 | 1: yeni haritalarda gorunmeyen lambalar kapanir, 0: kapali (hepsi acik). |
 | `mahzen.GorunurIsik.Dok` | 0 | 1: saniyede bir durum satiri yaz. |
 
-</details>
 
 ### KorkuIsikSistemi
 *525 satır*
@@ -1278,7 +1229,7 @@ Kız yakınken dünya ışıkları titrer ve ara sıra kısa süre söner (Dead 
 Yalnız "DolguIsigi" etiketli aktörlerin ışıklarına dokunur; yalnız Oynanis modunda, yerel oyuncuda. Taban şiddeti ilk görüldüğünde saklanır.  
 Konsol: mahzen.isik.titreme 0\|1, mahzen.isik.titreme.menzil &lt;cm>, mahzen.isik.titreme.siddet &lt;0..1>.
 
-<details><summary>Ayarlar (9)</summary>
+**Ayarlar (9)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -1292,14 +1243,12 @@ Konsol: mahzen.isik.titreme 0\|1, mahzen.isik.titreme.menzil &lt;cm>, mahzen.isi
 | `mahzen.Anomali.EnCok` | 95 | Iki olay arasi en cok saniye. |
 | `mahzen.KorkuKaranlik` | 0.7 | Karakol: lambalarin bir kismi bu oranda kisik durur (0 kapali). |
 
-</details>
 
-<details><summary>Komutlar (2)</summary>
+**Komutlar (2)**
 
 - `mahzen.AnomaliTest`: 1 karanlik yurur, 2 arkada adim, 3 kapiya vurus.
 - `mahzen.isik.durum`: Koridor kararmasi tanisi: kizin bolgesi ve kararan isiklar.
 
-</details>
 
 ### AyIsigiSistemi
 *163 satır*
@@ -1309,14 +1258,13 @@ Bu sistem onlari yonetir: Agresif modda soner (kirmizi alarm hissi), diger modla
 Etiketler ayrica bu isiklari IsikButcesi ("FenerObjesi") ve elektrik kesintisi ("ElektrikDisi") disinda tutar.  
 Siddet carpani: `mahzen.ay.siddet` (1 = haritadaki siddet).
 
-<details><summary>Ayarlar (2)</summary>
+**Ayarlar (2)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.ay.siddet` | 1.0 | Pencere ay isiklarinin siddet carpani (0 = kapali, 1 = haritadaki deger). |
 | `mahzen.ay.dalga` | 0.10 | Bulut gecisi dalgalanmasi (0..0.5): siddetin +- bu orani. |
 
-</details>
 
 ### LambaSalinimi
 *102 satır*
@@ -1344,7 +1292,7 @@ Yerel oyuncunun kamerasına iki görüntü ayarı uygular. Replikasyon yok, yaln
   
 Başka bir sistemin (ör. jumpscare) AutoExposureBias'ı varken bu sistem onu ezmez.
 
-<details><summary>Ayarlar (8)</summary>
+**Ayarlar (8)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -1357,7 +1305,6 @@ Başka bir sistemin (ör. jumpscare) AutoExposureBias'ı varken bu sistem onu ez
 | `mahzen.Pozlama.Asagi` | 0.5 | Mod 2: aydinliktan karanliga adaptasyon hizi (AutoExposureSpeedDown). Dusuk = yavas. |
 | `mahzen.IsikKalitesi` | 0 | 0: Standart (Lumen GI kapali), 1: Yuksek (Lumen GI + yansima, kamera post-process ile). Pahali: FPS olc. |
 
-</details>
 
 <a id="b9"></a>
 ## 9. Ses
@@ -1377,7 +1324,7 @@ olmayan bir ses çalar. Sesler Blueprint'te / editörde atanır (kodda sabit var
 Konsol: `mahzen.AmbiyansTesadufi` (0 = kapalı), `mahzen.AmbiyansSeviye` (genel çarpan),  
 `mahzen.AmbiyansTetikle` (test: hemen bir ses çal, yalnız non-shipping).
 
-<details><summary>Ayarlar (3)</summary>
+**Ayarlar (3)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -1385,33 +1332,29 @@ Konsol: `mahzen.AmbiyansTesadufi` (0 = kapalı), `mahzen.AmbiyansSeviye` (genel 
 | `mahzen.AmbiyansSeviye` | 1.0 | Tesadufi ambiyans seslerinin genel seviye carpani (0-1). |
 | `mahzen.AmbiyansOlasilik` | 0.75 | Seyrek ortam seslerinin calma olasiligi (0-1). |
 
-</details>
 
-<details><summary>Komutlar (1)</summary>
+**Komutlar (1)**
 
 - `mahzen.AmbiyansTetikle`: Tesadufi ambiyans aktorunde hemen bir ses calar (PIE'de).
 
-</details>
 
 ### AudioFunctionLibrary
 *577 satır*
 
 Ses çalma yardımcıları. Her haritanın kendi seslerini bulur; zemine ve hıza göre adım sesi (çömelirken kısık, koşarken dolgun), kilitli kapı tıkırtısı ve rastgele ses havuzları.
 
-<details><summary>Ayarlar (2)</summary>
+**Ayarlar (2)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.AdimSeviye` | 0.6 | Oyuncu ve kiz adim sesi carpani. |
 | `mahzen.AdimBoyu` | 1 | Adim araligi carpani: buyudukce adimlar seyrekler. |
 
-</details>
 
-<details><summary>Komutlar (1)</summary>
+**Komutlar (1)**
 
 - `mahzen.YonluSes`: mahzen.YonluSes &lt;aci> [mesafe] [yukseklik] [varlik yolu]: sesi kameraya gore aciyla calar (0 on, 90 sag, 180 arka, -90 sol).
 
-</details>
 
 <a id="b10"></a>
 ## 10. Co-op
@@ -1436,13 +1379,12 @@ Tek oyunculuda (yetki zaten yerelde) RPC atlanır, olay doğrudan çalışır.
 Güvenlik: yalnız `IzinliOlaylar` listesindeki olay adları çağrılır ve hedef,  
 pawn'a `MaksMenzilCm` içinde olmalıdır; istemci keyfi fonksiyon çağıramaz.
 
-<details><summary>Ayarlar (1)</summary>
+**Ayarlar (1)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.Lanet.CakmakSart` | 1 | 1: odayi muhurlemek icin cantada cakmak gerekir (yanan buhurdan), 0: gerekmez. |
 
-</details>
 
 ### MahzenOturum
 *498 satır*
@@ -1603,11 +1545,10 @@ kayıttaki atamaları okuyup sahibin InputComponent'ine bağlar ve tuşa
 basıldığında karakterdeki `Eylem_&lt;EylemAdı>` custom event'ini çağırır.  
 Yani Blueprint'teki mantık aynı kalıyor, sadece tetikleyici veri oluyor.
 
-<details><summary>Komutlar (1)</summary>
+**Komutlar (1)**
 
 - `mahzen.tus`: mahzen.tus &lt;Eylem>: tusa basilmis gibi calistirir (Etkilesim, NotKapi, KasaAc, Muhurle, Fener, Envanter).
 
-</details>
 
 ### ZorlukListe
 *533 satır*
@@ -1624,13 +1565,12 @@ Karakterler henüz YER TUTUCU (4 adet); asıl karakterler belirlenince KarakterA
 
 **SSigil:** Panelin alt kısmındaki sönük sembol (çember + beş köşeli yıldız), Devour'daki sigil gibi.
 
-<details><summary>Ayarlar (1)</summary>
+**Ayarlar (1)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.ZorlukAtla` | 0 | 1: zorluk/karakter ekranını atla ve Normal zorlukla doğrudan başla (geçici test kolaylığı), 0: ekranı göster. |
 
-</details>
 
 ### ZorlukHudGizleyici
 *233 satır*
@@ -1646,13 +1586,12 @@ gerçek zamanlı çekirdek ticker (FTSTicker) her karede çalışır.
   
 Yalnız yerel görünüm; replikasyon/RPC yok. Kapatmak: `mahzen.ZorlukHudGizle 0`.
 
-<details><summary>Ayarlar (1)</summary>
+**Ayarlar (1)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.ZorlukHudGizle` | 1 | 1: zorluk secim ekrani acikken oyun HUD'i (pil, 'Q Ac' ipucu) gizlenir, 0: gizlenmez. |
 
-</details>
 
 ### ModDuyurusuWidget
 *35 satır*
@@ -1676,14 +1615,13 @@ widget'ın NativeTick'i çalışmıyor ve tek oyunculuda envanter dünya zamanı
 
 **FTiklanan:** Tıklanabilir alan; farenin altındaki alan her olayda geometriyle bulunur.
 
-<details><summary>Ayarlar (2)</summary>
+**Ayarlar (2)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.test.envanterdoldur` | 0 | 1: envanter acilinca cantaya rastgele anahtar ve lanet koyar (bir kez). |
 | `mahzen.EnvanterKullanilan` | 0 | 1: kapisini acmis anahtarlar da listelenir. |
 
-</details>
 
 ### HaritaEkrani
 *1647 satır*
@@ -1713,11 +1651,10 @@ Etkileşim ipucu (17.11, AA/AAA düzeni): ekran ortasında nişan halkası+nokta
 [tuş] eylem satırı; hedefin ekran izdüşümüne oturan ince köşe çerçevesi. Yumuşak belirme/kaybolma.  
 Tek HUD: hem mobilya (AMobilyaYoneticisi) hem eski Blueprint etkileşim hedefleri bunu kullanır.
 
-<details><summary>Komutlar (1)</summary>
+**Komutlar (1)**
 
 - `mahzen.anahtarkap`: mahzen.anahtarkap: kaba konan anahtarlarin durumunu loga yazar.
 
-</details>
 
 ### UyariTekil
 *17 satır*
@@ -1743,7 +1680,7 @@ kamera hareketini kendi ticker'ımız yapar, oyun HUD'ı sekans boyunca gizlenir
 
 GEÇİCİ (25.11, zaman tasarrufu): varsayılan 1 = açılış sekansı atlanır. Geri getirmek için 0 yap.
 
-<details><summary>Ayarlar (3)</summary>
+**Ayarlar (3)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
@@ -1751,14 +1688,12 @@ GEÇİCİ (25.11, zaman tasarrufu): varsayılan 1 = açılış sekansı atlanır
 | `mahzen.GirisPozlama` | 0.3 | Giriş çekimlerinin pozlama kayması (EV). |
 | `mahzen.GirisIsik` | 160 | Giriş kamerasına bağlı ışığın şiddeti (cd). |
 
-</details>
 
-<details><summary>Komutlar (2)</summary>
+**Komutlar (2)**
 
 - `mahzen.GirisGoster`: Açılış sekansını bir sonraki oyun dünyasında (PIE'yi yeniden başlatınca) gösterir (test).
 - `mahzen.GirisKare`: mahzen.GirisKare &lt;saniye>: sekansın Slate katmanını Saved/GirisKare.png'ye çizer.
 
-</details>
 
 ### GirisSekansi_Ekran
 *530 satır*
@@ -1819,13 +1754,12 @@ hesaplar ve parçayı hareket ettirir: Blueprint ya da harita düzenlemesi gerek
 Çok oyunculu: durum sunucuda tutulur ve `Durum` dizisiyle yayılır (sonradan katılan da doğru durumu görür).  
 İstemci tuşa basınca `UEtkilesimSunucu::MobilyaDegistir` RPC'si sunucuya gider.
 
-<details><summary>Ayarlar (1)</summary>
+**Ayarlar (1)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.KilitlerAcik` | 0 | 1: tum kilitli mobilya parcalari acilabilir (test). 0: normal gorev kilitleri. |
 
-</details>
 
 ### Asansor
 *761 satır*
@@ -1840,19 +1774,17 @@ Kız: kabinin ve kule içinin navmesh'i NavArea_Null yapıldı, kapılar kapalı
 Ağ: sunucu KabinYuk/bHareketli yayar; istemci yerelde yumuşatıp gösterir. Etkileşim UEtkilesimSunucu::AsansorKullan RPC'siyle.  
 Aktörün orijini = kabinin zemin katta durduğu zemin merkezi; +X = açık (kapı) taraf.
 
-<details><summary>Ayarlar (1)</summary>
+**Ayarlar (1)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.AsansorKilitsiz` | 1 | 1: asansör anahtarsız da çalışır (test), 0: çantada asansör anahtarı gerekir. |
 
-</details>
 
-<details><summary>Komutlar (1)</summary>
+**Komutlar (1)**
 
 - `mahzen.asansor`: mahzen.asansor &lt;ic\|alt\|ust\|durum>: asansör kolunu çalıştırır (sunucu/tek oyunculu). Kilit için mahzen.AsansorKilitsiz 1.
 
-</details>
 
 ### CctvSistemi
 *1315 satır*
@@ -1885,13 +1817,12 @@ Guvenlik odasi kamera agi.
 - Mesafe histerezisli: AcmaMesafesi icinde acilir, KapanmaMesafesi disinda kapanir.  
 - Ayni anda en fazla MaksAktif kanal yakalar (en yakin olanlar).
 
-<details><summary>Ayarlar (1)</summary>
+**Ayarlar (1)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.GuvenlikKameraKilitsiz` | 0 | 1: guvenlik kamera sistemi gorev bitmeden de acik, 0: guvenlik.tamam bayragi gerekir. |
 
-</details>
 
 ### DisMekanYonetici
 *1220 satır*
@@ -1900,13 +1831,12 @@ Oyunun bahçede başlaması: oyuncuları dışarı alır, anahtar-kapı akışı
 girince kapıyı çarpar ve bir süre sonra kızı serbest bırakır. Haritadaki "DM_*" etiketli  
 aktörleri (kapı kanatları, anahtar, salıncak, penceredeki siluet) her makinede yerel canlandırır.
 
-<details><summary>Ayarlar (1)</summary>
+**Ayarlar (1)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.DisBaslangic` | 1 | Oyun bahcede baslasin (0 = eski gibi holde) |
 
-</details>
 
 ### DisGiris
 *122 satır*
@@ -1927,15 +1857,14 @@ Yeni haritalar (31.12): oyuncu dış avluda doğar, oyun içeri girince başlar.
 
 **SDaireGosterge:** Basılı tutma göstergesi: ince koyu halka + üstünde dolan sıcak yay. Oran dışarıdaki bir float'tan okunur.
 
-<details><summary>Ayarlar (1)</summary>
+**Ayarlar (1)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.DusmanKapali` | 1 | 1: kiz, bebek ve halusinasyon kizi oyun basinda kaldirilir (gerilmeden gezmek/test icin). 0: normal oyun. Yeni oyundan once ayarla. |
 
-</details>
 
-<details><summary>Komutlar (6)</summary>
+**Komutlar (6)**
 
 - `mahzen.gorev.durum`: Gorev bayraklari, ortak canta, notlar, kodlar ve nesneleri loga dokar.
 - `mahzen.gorev.bayrak`: mahzen.gorev.bayrak &lt;ad> [sil]: bayrak verir/alir (sunucu).
@@ -1944,7 +1873,6 @@ Yeni haritalar (31.12): oyuncu dış avluda doğar, oyun içeri girince başlar.
 - `mahzen.gorev.kullan`: mahzen.gorev.kullan &lt;kimlik> [adet]: nesneyi 0. oyuncu adina kullanir (test).
 - `mahzen.gorev.amac`: AMAC kutusundaki metni loga yazar.
 
-</details>
 
 <a id="b13"></a>
 ## 13. Test ve geliştirme araçları
@@ -1959,7 +1887,7 @@ Süreç `-MahzenCoopDizin=&lt;klasör>` içindeki `&lt;rol>.txt` dosyasını izl
 Komutlar betik kapsamı DIŞINDA (çekirdek ticker) çalıştığı için Server RPC'leri gerçekten ağdan gider.  
 Çalıştırma betiği: Tools/coop_test.py
 
-<details><summary>Komutlar (13)</summary>
+**Komutlar (13)**
 
 - `ct.katil`: ct.katil &lt;adres>: Steam'siz katilma (UMahzenOturum::OnKatilmaBitti ile ayni adimlar).
 - `ct.tamam`: On salondaki TAMAM dugmesi (kuran oyuncu).
@@ -1975,7 +1903,6 @@ Komutlar betik kapsamı DIŞINDA (çekirdek ticker) çalıştığı için Server
 - `ct.tikla`: ct.tikla &lt;x 0-1> &lt;y 0-1> [yalniz]: oyun penceresinin bu noktasina fareyi goturur ve sol tiklar (yalniz=1: tiklamaz).
 - `ct.durum`: ct.durum: ekran ve oyuncu durumunu loga yazar.
 
-</details>
 
 ### MahzenTest
 *711 satır*
@@ -1988,7 +1915,7 @@ ONDA BİR SANİYE SONRA, betik kapsamının dışında yapar; böylece gerçek R
 Her komut hangi dünyada (sunucu / istemci) çalıştırıldıysa onun yerel oyuncusunu kullanır.  
 Çıktı: LogTemp, "MZTEST[&lt;ağ kipi>]" öneki.
 
-<details><summary>Komutlar (11)</summary>
+**Komutlar (11)**
 
 - `mahzen.test.olumtest`: Kiz Takipci modunda onunde: BP kendi basina oldurur mu.
 - `mahzen.test.olumtest2`: Dogal mod gecisini bekler; Takipci/Agresif iken kizi onune koyar.
@@ -2002,7 +1929,6 @@ Her komut hangi dünyada (sunucu / istemci) çalıştırıldıysa onun yerel oyu
 - `mahzen.test.yap`: &lt;kapi\|muhur\|al\|birak\|kasa> : yerel oyuncuyla eylem (betik kapsami disinda).
 - `mahzen.test.fpsolc`: &lt;bekleSn> &lt;sureSn> &lt;cik>: beklemeden sonra sureSn boyunca kare surelerini olcup loga yazar.
 
-</details>
 
 ### TestRehberi
 *659 satır*
@@ -2011,20 +1937,18 @@ Yalnız EDİTÖRDE: testçiye sıradaki adımı söyler ("şuraya git, şunu al,
 Eşyalar her oyunda rastgele dağıldığı için çözüm sırası canlı hesaplanır (elde olan anahtarlar + yerdekiler).  
 Karakol'da davayı baştan sona, görevi olmayan yeni haritalarda oda gezisini anlatır. mahzen.TestRehberi 0 kapatır, Home gizler.
 
-<details><summary>Ayarlar (1)</summary>
+**Ayarlar (1)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.TestRehberi` | 1 | Yalniz editorde: 1 siradaki test adimini gosterir, 0 kapali. Home tusu gizler/gosterir. |
 
-</details>
 
-<details><summary>Komutlar (2)</summary>
+**Komutlar (2)**
 
 - `mahzen.RehberAtla`: Oyuncuyu test rehberinin siradaki hedefine tasir.
 - `mahzen.RehberKare`: Oyun gorunumunu arayuzle birlikte Saved/Karakol/rehber altina kaydeder.
 
-</details>
 
 ### FragmanModu
 *64 satır*
@@ -2035,11 +1959,10 @@ debug yazıları). Fragman kaydı alırken kullanılır. Oyun görüntüsü (3B 
   mahzen.Fragman 1   -> HUD gizli      mahzen.Fragman 0 -> HUD geri  
   mahzen.Fragman     -> durumu yazar
 
-<details><summary>Komutlar (1)</summary>
+**Komutlar (1)**
 
 - `mahzen.Fragman`: Fragman modu: 1 = HUD ve ekran yazilari gizli, 0 = geri. Argumansiz: durum.
 
-</details>
 
 ### MahzenFragman
 *232 satır*
@@ -2057,26 +1980,24 @@ Fragman / ekran görüntüsü modu (yalnız non-shipping; Shipping'de alt sistem
 Yalnız yerel; replikasyon/RPC yok. Not: açarken/kapatırken CVar'lar konsol önceliğiyle yazılır; bu oturumda ayarlar menüsünden  
 değişiklik gerekiyorsa oyunu yeniden başlat (test aracı).
 
-<details><summary>Ayarlar (1)</summary>
+**Ayarlar (1)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.FragmanModu` | 0 | 1: fragman/ekran goruntusu modu (HUD gizli, sabit pozlama, titreme/sarsinti kapali, mikrofon/debug kapali). 0: normal. Yalniz non-shipping. |
 
-</details>
 
 ### MahzenDemo
 *95 satır*
 
 Demo: dünya başlayınca elektrikli ışıkları (görev sistemi olmadığı için) açar. Tam sürümde hiçbir şey yapmaz.
 
-<details><summary>Ayarlar (1)</summary>
+**Ayarlar (1)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.Demo` | 0 | 1: demo sürümü (yalnız anahtar-kasa-mühür; görev sistemi, görev nesneleri, sürprizler ve asansör kapalı, elektrik açık). 0: tam sürüm (varsayılan). |
 
-</details>
 
 ### MahzenDebug
 *210 satır*
@@ -2089,20 +2010,18 @@ Shipping derlemede CVar ne olursa olsun HER ZAMAN kapalıdır.
 Kapsam: yalnız GEngine->bEnableOnScreenDebugMessages bayrağı. `stat ...` ekranları ve  
 ShowFlag tabanlı çizimler bundan etkilenmez.
 
-<details><summary>Ayarlar (1)</summary>
+**Ayarlar (1)**
 
 | Ayar | Varsayılan | Ne yapar? |
 |---|---|---|
 | `mahzen.DebugMetin` | 0 | 1: ekrandaki debug yazilari (PrintString vb.) gorunur, 0: gizli (varsayilan). Shipping'de hep gizli. |
 
-</details>
 
-<details><summary>Komutlar (2)</summary>
+**Komutlar (2)**
 
 - `mahzen.TestDurumu`: Pozlama, isik kalitesi, jumpscare dongusu, debug metni ve pil titremesi CVar'larinin guncel degerlerini yazar.
 - `mahzen.GorselDurum`: Etkin GI/yansima yontemi, VSM, AA, ekran yuzdesi, mahzen.* gorsel CVar'lari, isik butcesi ve golge atan hareketli isik sayisini yazar.
 
-</details>
 
 ### MahzenSCSOnarim
 *204 satır*
