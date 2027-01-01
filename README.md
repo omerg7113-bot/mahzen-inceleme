@@ -1,63 +1,79 @@
-# anaoyun
+# Mahzen
 
-Unreal Engine 5.6 ile yapılan, birinci şahıs, iki katlı bir evde geçen **korku oyunu** (çalışma adı: Mahzen).
-Ev kilitli: her odanın kapısı kilitli, anahtarlar eve rastgele dağılmış. Amaç evi susturmak: **22 odanın hepsini lanetlemek**. Her odanın lanet eşyasını (buhurdan) bul, kapının dışındaki askılığa as, çakmakla yak; oda lanetlenir, yeşil sis dolar ve kapı kilitlenir. Evde seni avlayan bir **kız** ve fener çalmaya çalışan yaramaz bir **bebek** dolaşır.
+**Unreal Engine 5.6 ve C++ ile yapılan, birinci şahıs, 1-4 kişilik co-op korku oyunu.** Beş harita, tek hikâye. Öğrenci projesi, geliştirme sürüyor (Ocak 2027).
 
-> Önce PROJE_OZETI.md dosyasını oku. Geçici inceleme kopyası: oyunun kodu, ayarları, dökümü ve tasarım belgeleri burada. Ham oyun varlıkları (model, doku, ses) buraya **konmadı**: boyutları ve lisansları yüzünden.
+![Karakol, mezbaha, yurt ve otelden odalar](gorseller/dort-harita-odalar.jpg)
 
-## Oyun
+## Hikâye, kısaca
+Terk edilmiş iki kız kardeş, biri bebek, üzerlerindeki lanet yüzünden herkesten kaçıyor. Oyuncular onları arayan özel polis ekibi. Mahzen'den Karakol'a, oradan yurda ve sonunda bir otele kadar izlerini sürüyorlar. Tamamı: [docs/HIKAYE.md](docs/HIKAYE.md) (**sürpriz bozar**).
 
-- İki kat, her katta 11 oda (Depo, Kütüphane, Lavabo, Merdiven, Mutfak, Ofis, Salon, Tapınak, Yatak Odası, Çocuk Odası, Güvenlik Odası); toplam 22 oda, 22 lanet. Oda anahtarı sayısı 20.
-- Anahtarlar her oyunda yeniden ve rastgele dağılır. Bir anahtar kendi kapısının arkasına konmaz; çözülebilirlik denetimi vardır.
-- Kız üç modda dolaşır: **Hayalet**, **Takipçi**, **Agresif**. Sesleri duyar, görüş konisiyle seni görür; yakaladığında jumpscare oynar.
-- Pilli el feneri, çakmak ve çakmak gazı, can ve panzehir, sayfalı envanter (Eşyalar / Anahtarlar / Lanetler), kat haritası ekranı, ayarlardan değiştirilebilir tuşlar.
-- Steam üzerinden Listen Server ile co-op.
-- Görev sistemi yoktur; amaç lanetlemektir. Tuşlar için `Source/MyProject2/MahzenAyar.cpp` fabrika ayarlarına bak.
+## Beş harita
+| Harita | Oynanışın özü | Durum |
+|---|---|---|
+| **1. Mahzen** (ev) | Lanet eşyasını bul, kapıya as, yak, kızdan kaç | Oynanıyor |
+| **2. Karakol** | Kayıtları izle; kayıttaki saat, anahtar dolabının şifresi | Baştan sona oynanıyor, co-op denenmedi |
+| **3. Kimsesizler Yurdu / okul** | Zil çalınca odaya gir, kapıyı kapat | Bina gezilebiliyor, kural tasarım aşamasında |
+| **4. Mezbaha** | Çalışan makineleri tek tek durdur (plan) | Bina gezilebiliyor, hikâyedeki yeri belli değil |
+| **5. Otel** | Hikâyenin finali | Bina gezilebiliyor, kuralı henüz yok |
 
-Ayrıntılar:
-- [docs/HIKAYE.md](docs/HIKAYE.md): **oyunun hikâyesi**, baştan sona (sürpriz bozar)
-- [docs/KARAKOL_TASARIM.md](docs/KARAKOL_TASARIM.md) ve [docs/YURT_TASARIM.md](docs/YURT_TASARIM.md): Karakol ve yurt bölümlerinin tasarımı
-- [docs/OYUN_KURALLARI.md](docs/OYUN_KURALLARI.md): oyuncuya dönük kurallar ve kilit düzeni (**eski: "20 mühür" döneminden; güncel kurallar için yukarıdaki özet ve `site/kurallar.html`**)
-- [docs/SISTEM_ANLATIMI.md](docs/SISTEM_ANLATIMI.md): sistemin baştan sona teknik anlatımı
+### 1. Mahzen
+İki katlı, 22 odalı kilitli bir ev. Anahtarlar her oyunda yeniden dağılır. Her odanın lanet eşyası bulunur, kapının dışına asılır ve çakmakla yakılır; oda yeşil sisle dolar, kilitlenir. Evde bir **kız** seni avlar, yaramaz bir **bebek** fenerini çalmaya çalışır.
 
-## Depo yapısı
+| | | |
+|---|---|---|
+| ![Kütüphane](gorseller/oda-kutuphane.jpg) | ![Salon](gorseller/oda-salon.jpg) | ![Tapınak](gorseller/oda-tapinak.jpg) |
+| ![Çocuk odası](gorseller/oda-cocuk.jpg) | ![Yatak odası](gorseller/oda-yatak.jpg) | ![Ofis](gorseller/oda-ofis.jpg) |
 
-| Klasör | İçerik |
+### 2. Karakol
+21 mekân. Oyun, masasında sigara içen **Memur Selim** ile konuşarak başlar. Ekip kasetleri bulup televizyonda izler. Kayıttaki saat, o odanın anahtar gözünün şifresidir. Açılan odalardan kızların dört eşyası, sakladıkları beş not ve yırtık bir kâğıdın dört parçası toplanır. Eşyalar bavula konur, garaj açılır, herkes arabaya binince bölüm biter. Eşya yerleri ve şifreler her oyunda değişir.
+
+![Karakol](gorseller/harita-karakol.jpg)
+![Selim ile konuşma](gorseller/selim-konusma.jpg)
+![Selim sigara içerken](gorseller/selim-sigara.jpg)
+
+### 3. Kimsesizler Yurdu / okul
+İki katlı tuğla bina: sınıflar, yatakhaneler, yemekhane, laboratuvar, spor salonu, bavul odası. **Ana kural:** zil çalınca herkes en hızlı şekilde bir odaya girip kapıyı kapatmalı. Tasarım: [docs/YURT_TASARIM.md](docs/YURT_TASARIM.md)
+
+![Yurt dışı](gorseller/harita-okul.jpg)
+![Yurt içi](gorseller/harita-okul-ic.jpg)
+
+### 4. Mezbaha
+Kesim salonu, soğuk depo, dondurucu ve ağıl. Plan: kız yerine kanlı bir domuz; makineler durmadıkça o da durmaz.
+
+![Mezbaha dışı](gorseller/harita-mezbaha.jpg)
+![Mezbaha içi](gorseller/harita-mezbaha-ic.jpg)
+
+### 5. Otel
+Karlı bir dağ oteli: lobi, restoran, balo salonu, odalar ve şarap mahzeni. Hikâye burada biter.
+
+![Otel dışı](gorseller/harita-otel.jpg)
+![Otel içi](gorseller/harita-otel-ic.jpg)
+
+[Mezbaha, yurt ve otelden daha fazla görüntü](gorseller/mezbaha-okul-otel.jpg)
+
+## Kurulan sistemler
+| Sistem | Kod (`Source/MyProject2/`) |
 |---|---|
-| `Source/MyProject2/` | Oyunun C++ modülü: karakter, bebek hedef seçici, anahtar dağıtıcı, mühür panosu, fener pili, CCTV, envanter, menüler, oyun sonu, Steam oturumu |
-| `Config/` | `Default*.ini` (motor, giriş, oyun ayarları). Otomatik üretilen `SecurityToken` satırı çıkarıldı. |
-| `MyProject2.uproject` | Proje tanımı (UE 5.6) |
-| `kod_dokumu/` | Haritanın ve Blueprint/widget'ların JSON/Python dökümü |
-| `docs/` | Oyun kuralları ve sistem anlatımı |
+| Co-op: etkileşim kararları sunucuda, Steam oturumu, lobi | `EtkilesimSunucu`, `MahzenOturum`, `LobiDurumu` |
+| Düşman: hedef seçimi, ses, anahtar fırlatma | `KizHedefSecici`, `KizSesSistemi`, `KizAnahtarFirlatma` |
+| Yaramaz bebek | `RahatsizBebek` |
+| Lanet, buhurdan ve yeşil sis | `LanetSistemi`, `LanetBuhurdan`, `YesilSis` |
+| Her oyunda değişen, hep çözülebilen eşya dağıtımı | `AnahtarDagitici`, `KarakolDagitim` |
+| Karakol görevi, kaset oynatıcı, anahtar dolabı | `KarakolDava`, `KasetIzleyici` |
+| Memur Selim: konuşma, mimik, sigara | `SelimGiris` |
+| Fener ve pil, can ve panzehir, envanter, kat haritası | `FenerPili`, `CanSistemi`, `EnvanterEkrani`, `HaritaEkrani` |
+| Güvenlik kameraları | `CctvSistemi`, `GuvenlikKameraAgi` |
+| Açılan çekmece ve dolaplar, asansör | `MobilyaYoneticisi`, `Asansor` |
+| Işık bütçesi, korku ışıkları, halüsinasyon, ortam sesi | `IsikButcesi`, `KorkuIsikSistemi`, `HalusinasyonYonetici`, `AmbiyansTesadufi` |
+| Menü, ayarlar, tuş atama, oyun sonu | `MahzenArayuz`, `MahzenAyar`, `TusYonlendirici`, `OyunSonu` |
 
-### `kod_dokumu/`
+Haritaları ve modelleri üreten Python betikleri `Tools/`, tasarım ve test raporları `docs/` klasöründe.
 
-Salt okunur bir döküm; oyunu yeniden kurmaya yetmez, yalnızca inceleme ve belgeleme içindir.
+## Bu kopyada olmayanlar
+Modeller, dokular, sesler ve harita dosyaları lisansları ve boyutları yüzünden yok, bu yüzden oyun yalnız buradan derlenip açılmaz. Açılış sahnesinin kodu ve bazı belgeler hikâyenin eski sürümünü (Elif, 1974) anlatır; geçerli olan `docs/HIKAYE.md`.
 
-- `harita_aktorleri.json`, `harita.py`: haritadaki her aktör (sınıf, konum, dönüş, ölçek, kutu boyutu, mesh, materyal)
-- `mesh_boyutlari.json`: haritada kullanılan her StaticMesh'in boyutu (cm), üçgen sayısı, materyal slotları
-- `blueprintler/`, `blueprint_dizini.json`: oyuna ait Blueprint ve widget'lar (bileşenler, değişkenler, EventGraph düğümleri, widget ağacı)
-- `dokum_al.py`, `blueprint_widget_dokumu.py`: dökümü üreten betikler. Unreal editöründe çalışır, projede hiçbir şeyi değiştirmez.
-
-Bilinen eksikler: fonksiyon grafikleri ve Anim Blueprint'ler dökümde yok. Üçüncü taraf paketlerin içerikleri kapsam dışı.
-
-## Derleme
-
-Gereksinimler: Unreal Engine 5.6, Visual Studio 2022 (C++ oyun geliştirme iş yükü).
-
-1. Bu depoyu, `Content/` klasörünü barındıran tam proje klasörünün üstüne yerleştir. Varlıklar bu depoda yok.
-2. `MyProject2.uproject` dosyasına sağ tık, *Generate Visual Studio project files*.
-3. `MyProject2Editor` hedefini `Win64 Development` olarak derle.
-
-```
-Build.bat MyProject2Editor Win64 Development -Project="<yol>\MyProject2.uproject" -WaitMutex
-```
-
-Yeni `UFUNCTION`/`UPROPERTY` eklendiğinde Live Coding yetmez, editör kapalıyken tam derleme gerekir.
-
-## Notlar
-
-- Yerel çok oyunculu test `steam_appid.txt` ile (Spacewar) yapılır; bu dosya depoda yok.
-- Oyunda geçen yapay zekâ ve sistem kararlarının gerekçeleri `docs/SISTEM_ANLATIMI.md` içinde.
-
-- Web sitesi: site/ klasörü
+## Yorum istenen konular
+1. Kodun düzeni ve okunabilirliği
+2. Beş haritanın fikirleri özgün mü, birbirini tamamlıyor mu?
+3. Bir öğrenci projesi için kapsam: önce ne bitirilmeli, ne kesilmeli?
+4. Hikâyedeki boşluklar
