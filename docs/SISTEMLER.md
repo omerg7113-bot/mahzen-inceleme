@@ -2,6 +2,8 @@
 
 Kodun tamamı tarandı: `Source/MyProject2/` içinde 99 dosya grubu, yaklaşık 68 bin satır (açıklamalar ve otomatik üretilen veriler dahil) ve 105 geliştirici komutu. Parantez içindekiler dosya adlarıdır.
 
+**Daha ayrıntılısı:** [Karakol ve 21 kaset](AYRINTI/KARAKOL.md) · [Mahzen](AYRINTI/MAHZEN.md) · [Yurt, mezbaha, otel](AYRINTI/DIGER_HARITALAR.md) · [Tam başvuru: her ayar ve komut](AYRINTI/TAM_BASVURU.md)
+
 **İçindekiler:** [Düşman](#1-düşman-kız) · [Bebek ve canlılar](#2-yaramaz-bebek-ve-diğer-canlılar) · [Korku anları](#3-korku-anları) · [Lanet](#4-lanet-sistemi-mahzen) · [Anahtar ve odalar](#5-anahtarlar-kapılar-ve-oda-bilgisi) · [Karakol](#6-karakol) · [Oyuncu](#7-oyuncu) · [Fener ve ışık](#8-fener-ışık-ve-görüntü) · [Ses](#9-ses) · [Co-op](#10-co-op) · [Menü ve arayüz](#11-menü-arayüz-ve-kayıt) · [Dünya](#12-dünya-ve-etkileşim) · [Test](#13-test-ve-geliştirme-araçları) · [Üretim hattı](#14-harita-ve-model-üretimi)
 
 ## 1. Düşman: kız

@@ -7,6 +7,16 @@
 ## Hikâye, kısaca
 Terk edilmiş iki kız kardeş, biri bebek, üzerlerindeki lanet yüzünden herkesten kaçıyor. Oyuncular onları arayan özel polis ekibi. Mahzen'den Karakol'a, oradan yurda ve sonunda bir otele kadar izlerini sürüyorlar. Tamamı: [docs/HIKAYE.md](docs/HIKAYE.md) (**sürpriz bozar**).
 
+## Ayrıntılı belgeler
+| Belge | İçinde ne var? |
+|---|---|
+| **[Karakol](docs/AYRINTI/KARAKOL.md)** | Baştan sona bir oyun, 21 kaset kaydının her biri, notlar, şifreli dolap, dağıtım kuralları, Memur Selim |
+| **[Mahzen](docs/AYRINTI/MAHZEN.md)** | Lanetleme, sis ve can, kızın üç hali ve karar verişi, bebek, fener, saklanma |
+| **[Yurt, mezbaha ve otel](docs/AYRINTI/DIGER_HARITALAR.md)** | Kat kat bütün mekânlar, fikirler ve durumları |
+| **[Bütün sistemler, kolay anlatım](docs/SISTEMLER.md)** | 14 başlıkta her sistem |
+| **[Tam başvuru](docs/AYRINTI/TAM_BASVURU.md)** | 99 sistemin teknik açıklaması, 251 ayar, 105 komut |
+| **[Hikâye](docs/HIKAYE.md)** | Mahzen'den otele kadar (sürpriz bozar) |
+
 ## Beş harita
 | Harita | Oynanışın özü | Durum |
 |---|---|---|
@@ -52,7 +62,7 @@ Karlı bir dağ oteli: lobi, restoran, balo salonu, odalar ve şarap mahzeni. Hi
 [Mezbaha, yurt ve otelden daha fazla görüntü](gorseller/mezbaha-okul-otel.jpg)
 
 ## Kurulan sistemler
-**Bütün sistemlerin tam listesi ve açıklamaları: [docs/SISTEMLER.md](docs/SISTEMLER.md)** (99 dosya grubu, 14 başlık). Başlıcaları:
+Başlıcaları (tamamı yukarıdaki belgelerde):
 
 | Sistem | Kod (`Source/MyProject2/`) |
 |---|---|
