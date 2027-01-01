@@ -1,0 +1,2697 @@
+[
+ {
+  "ad": "Karakol",
+  "slogan": "Kayıp kız dosyasını kapatan karakol bir gecede boşaldı.",
+  "katlar": {
+   "Zemin kat": {
+    "Bekleme": [
+     2,
+     0,
+     8,
+     8
+    ],
+    "Giriş": [
+     8,
+     0,
+     19,
+     8
+    ],
+    "Müracaat": [
+     19,
+     0,
+     27,
+     8
+    ],
+    "Memur odası": [
+     27,
+     0,
+     37.6,
+     8
+    ],
+    "Çay ocağı": [
+     37.6,
+     0,
+     43.6,
+     12.4
+    ],
+    "K Kuzey": [
+     5.5,
+     8,
+     24.5,
+     11.4
+    ],
+    "K Dirsek": [
+     21.1,
+     11.4,
+     24.5,
+     16.4
+    ],
+    "K Orta": [
+     21.1,
+     16.4,
+     37.6,
+     19.8
+    ],
+    "K Batı": [
+     8.6,
+     11.4,
+     12,
+     23.8
+    ],
+    "K Geçit": [
+     12,
+     16,
+     21.1,
+     19.4
+    ],
+    "K Güney": [
+     8.6,
+     23.8,
+     17,
+     27.2
+    ],
+    "K Ara": [
+     17,
+     19.4,
+     20.4,
+     28.7
+    ],
+    "K Doğu": [
+     20.4,
+     25.3,
+     32.2,
+     28.7
+    ],
+    "K İniş": [
+     32.2,
+     19.8,
+     35.6,
+     28.7
+    ],
+    "Gözlem": [
+     12,
+     11.4,
+     15.4,
+     16
+    ],
+    "Sorgu odası": [
+     15.4,
+     11.4,
+     21.1,
+     16
+    ],
+    "Kamera odası": [
+     24.5,
+     8,
+     30.2,
+     16.4
+    ],
+    "Silah odası": [
+     30.2,
+     8,
+     37.6,
+     16.4
+    ],
+    "Temizlik": [
+     12,
+     19.4,
+     17,
+     23.8
+    ],
+    "Soyunma": [
+     20.4,
+     19.8,
+     27.2,
+     25.3
+    ],
+    "Kanıt deposu": [
+     27.2,
+     19.8,
+     32.2,
+     25.3
+    ],
+    "Merdiven A": [
+     2.6,
+     11.4,
+     8.6,
+     17.4
+    ],
+    "Tuvalet": [
+     2.6,
+     21.2,
+     8.6,
+     27.2
+    ],
+    "Nezarethane": [
+     5.4,
+     27.2,
+     17,
+     34.7
+    ],
+    "Merdiven B": [
+     37.6,
+     12.4,
+     43.6,
+     18.4
+    ],
+    "Garaj": [
+     35.6,
+     19.8,
+     43.6,
+     31.2
+    ]
+   },
+   "Bodrum": {
+    "Merdiven A alt": [
+     2.6,
+     11.4,
+     8.6,
+     17.4
+    ],
+    "Merdiven B alt": [
+     37.6,
+     12.4,
+     43.6,
+     18.4
+    ],
+    "K Bodrum": [
+     8.6,
+     12.4,
+     19.8,
+     15.8
+    ],
+    "K Bodrum 2": [
+     16.4,
+     15.8,
+     19.8,
+     25.8
+    ],
+    "K Bodrum 3": [
+     19.8,
+     22.4,
+     33.4,
+     25.8
+    ],
+    "K Bodrum 4": [
+     30,
+     15.8,
+     33.4,
+     22.4
+    ],
+    "K Bodrum 5": [
+     27,
+     12.4,
+     37.6,
+     15.8
+    ],
+    "K Gizli": [
+     19.8,
+     17.2,
+     30,
+     20.6
+    ],
+    "Kazan dairesi": [
+     8.6,
+     3.9,
+     18.6,
+     12.4
+    ],
+    "Jeneratör": [
+     18.6,
+     3.9,
+     29,
+     12.4
+    ],
+    "Depo": [
+     29,
+     3.9,
+     37.6,
+     12.4
+    ],
+    "Eski hücreler": [
+     6.4,
+     18.4,
+     16.4,
+     27.4
+    ],
+    "Arşiv": [
+     16.4,
+     25.8,
+     24.4,
+     34.8
+    ],
+    "Kapatılan dosya": [
+     24.4,
+     25.8,
+     30.4,
+     34.8
+    ]
+   }
+  },
+  "kapilar": [
+   [
+    "Bekleme",
+    "Giriş"
+   ],
+   [
+    "Bekleme",
+    "K Kuzey"
+   ],
+   [
+    "Giriş",
+    "K Kuzey"
+   ],
+   [
+    "Giriş",
+    "Müracaat"
+   ],
+   [
+    "Müracaat",
+    "K Kuzey"
+   ],
+   [
+    "Müracaat",
+    "Memur odası"
+   ],
+   [
+    "Memur odası",
+    "Çay ocağı"
+   ],
+   [
+    "Memur odası",
+    "Kamera odası"
+   ],
+   [
+    "Çay ocağı",
+    "Silah odası"
+   ],
+   [
+    "Kamera odası",
+    "K Orta"
+   ],
+   [
+    "Kamera odası",
+    "K Dirsek"
+   ],
+   [
+    "Silah odası",
+    "K Orta"
+   ],
+   [
+    "Sorgu odası",
+    "K Dirsek"
+   ],
+   [
+    "Sorgu odası",
+    "Gözlem"
+   ],
+   [
+    "Gözlem",
+    "K Batı"
+   ],
+   [
+    "Kanıt deposu",
+    "K Orta"
+   ],
+   [
+    "Kanıt deposu",
+    "K İniş"
+   ],
+   [
+    "Soyunma",
+    "K Ara"
+   ],
+   [
+    "Soyunma",
+    "K Doğu"
+   ],
+   [
+    "Temizlik",
+    "K Batı"
+   ],
+   [
+    "Temizlik",
+    "K Ara"
+   ],
+   [
+    "Merdiven A",
+    "K Batı"
+   ],
+   [
+    "Tuvalet",
+    "K Batı"
+   ],
+   [
+    "Tuvalet",
+    "Nezarethane"
+   ],
+   [
+    "Nezarethane",
+    "K Güney"
+   ],
+   [
+    "Nezarethane",
+    "K Ara"
+   ],
+   [
+    "Merdiven B",
+    "K Orta"
+   ],
+   [
+    "Garaj",
+    "K İniş"
+   ],
+   [
+    "Garaj",
+    "K Orta"
+   ],
+   [
+    "Merdiven A alt",
+    "K Bodrum"
+   ],
+   [
+    "Merdiven B alt",
+    "K Bodrum 5"
+   ],
+   [
+    "Kazan dairesi",
+    "K Bodrum"
+   ],
+   [
+    "Kazan dairesi",
+    "Jeneratör"
+   ],
+   [
+    "Jeneratör",
+    "K Bodrum 5"
+   ],
+   [
+    "Jeneratör",
+    "Depo"
+   ],
+   [
+    "Depo",
+    "K Bodrum 5"
+   ],
+   [
+    "Eski hücreler",
+    "K Bodrum 2"
+   ],
+   [
+    "Eski hücreler",
+    "Arşiv"
+   ],
+   [
+    "Arşiv",
+    "K Bodrum 3"
+   ],
+   [
+    "Kapatılan dosya",
+    "Arşiv"
+   ],
+   [
+    "Kapatılan dosya",
+    "K Bodrum 3"
+   ]
+  ],
+  "dikey": [
+   [
+    "Merdiven A",
+    "Merdiven A alt"
+   ],
+   [
+    "Merdiven B",
+    "Merdiven B alt"
+   ]
+  ],
+  "kilit": {
+   "Memur odası": "Müracaat",
+   "Sorgu odası": "Bekleme",
+   "Kamera odası": "Memur odası",
+   "Nezarethane": "Kamera odası",
+   "Gözlem": "Sorgu odası",
+   "Kanıt deposu": "Nezarethane",
+   "Soyunma": "Temizlik",
+   "Silah odası": "Soyunma",
+   "Merdiven A": "Kanıt deposu",
+   "Merdiven B": "Kazan dairesi",
+   "Arşiv": "Depo",
+   "Jeneratör": "Silah odası",
+   "Eski hücreler": "Jeneratör",
+   "Kapatılan dosya": "Eski hücreler",
+   "Garaj": "Kapatılan dosya"
+  },
+  "basla": "Giriş",
+  "cikis": "Garaj",
+  "kiz": "Eski hücreler",
+  "ozellik": "Kamera odasından kızı izleyebilirsin. Ekrana bakarken arkanı göremezsin.",
+  "an": "Sorgu odasının aynalı camı: önce kendini görürsün, ışık titrer, camın arkasında kız durur.",
+  "kizrota": "Zemin katta halka koridoru döner. Bodrum açılınca iki merdiveni de kullanır.",
+  "saklan": [
+   "Soyunma dolapları",
+   "Nezarethane yatağı altı",
+   "Çay ocağı masası",
+   "Arşiv rafları arası"
+  ],
+  "sira": {
+   "Memur odası": 1,
+   "Sorgu odası": 2,
+   "Soyunma": 3,
+   "Kamera odası": 4,
+   "Gözlem": 5,
+   "Silah odası": 6,
+   "Nezarethane": 7,
+   "Jeneratör": 8,
+   "Kanıt deposu": 9,
+   "Merdiven A": 10,
+   "Merdiven B": 11,
+   "Arşiv": 12,
+   "Eski hücreler": 13,
+   "Kapatılan dosya": 14,
+   "Garaj": 15
+  },
+  "kapi_yerleri": [
+   [
+    "Zemin kat",
+    "Bekleme",
+    "Giriş",
+    "d",
+    8,
+    4.0,
+    8
+   ],
+   [
+    "Zemin kat",
+    "Bekleme",
+    "K Kuzey",
+    "y",
+    6.75,
+    8,
+    2.5
+   ],
+   [
+    "Zemin kat",
+    "Giriş",
+    "K Kuzey",
+    "y",
+    13.5,
+    8,
+    11
+   ],
+   [
+    "Zemin kat",
+    "Giriş",
+    "Müracaat",
+    "d",
+    19,
+    4.0,
+    8
+   ],
+   [
+    "Zemin kat",
+    "Müracaat",
+    "K Kuzey",
+    "y",
+    21.75,
+    8,
+    5.5
+   ],
+   [
+    "Zemin kat",
+    "Müracaat",
+    "Memur odası",
+    "d",
+    27,
+    4.0,
+    8
+   ],
+   [
+    "Zemin kat",
+    "Memur odası",
+    "Çay ocağı",
+    "d",
+    37.6,
+    4.0,
+    8
+   ],
+   [
+    "Zemin kat",
+    "Memur odası",
+    "Kamera odası",
+    "y",
+    28.6,
+    8,
+    3.1999999999999993
+   ],
+   [
+    "Zemin kat",
+    "Çay ocağı",
+    "Silah odası",
+    "d",
+    37.6,
+    10.2,
+    4.4
+   ],
+   [
+    "Zemin kat",
+    "Kamera odası",
+    "K Orta",
+    "y",
+    27.35,
+    16.4,
+    5.699999999999999
+   ],
+   [
+    "Zemin kat",
+    "Kamera odası",
+    "K Dirsek",
+    "d",
+    24.5,
+    13.899999999999999,
+    4.999999999999998
+   ],
+   [
+    "Zemin kat",
+    "Silah odası",
+    "K Orta",
+    "y",
+    33.9,
+    16.4,
+    7.400000000000002
+   ],
+   [
+    "Zemin kat",
+    "Sorgu odası",
+    "K Dirsek",
+    "d",
+    21.1,
+    13.7,
+    4.6
+   ],
+   [
+    "Zemin kat",
+    "Sorgu odası",
+    "Gözlem",
+    "d",
+    15.4,
+    13.7,
+    4.6
+   ],
+   [
+    "Zemin kat",
+    "Gözlem",
+    "K Batı",
+    "d",
+    12,
+    13.7,
+    4.6
+   ],
+   [
+    "Zemin kat",
+    "Kanıt deposu",
+    "K Orta",
+    "y",
+    29.700000000000003,
+    19.8,
+    5.0000000000000036
+   ],
+   [
+    "Zemin kat",
+    "Kanıt deposu",
+    "K İniş",
+    "d",
+    32.2,
+    22.55,
+    5.5
+   ],
+   [
+    "Zemin kat",
+    "Soyunma",
+    "K Ara",
+    "d",
+    20.4,
+    22.55,
+    5.5
+   ],
+   [
+    "Zemin kat",
+    "Soyunma",
+    "K Doğu",
+    "y",
+    23.799999999999997,
+    25.3,
+    6.800000000000001
+   ],
+   [
+    "Zemin kat",
+    "Temizlik",
+    "K Batı",
+    "d",
+    12,
+    21.6,
+    4.400000000000002
+   ],
+   [
+    "Zemin kat",
+    "Temizlik",
+    "K Ara",
+    "d",
+    17,
+    21.6,
+    4.400000000000002
+   ],
+   [
+    "Zemin kat",
+    "Merdiven A",
+    "K Batı",
+    "d",
+    8.6,
+    14.399999999999999,
+    5.999999999999998
+   ],
+   [
+    "Zemin kat",
+    "Tuvalet",
+    "K Batı",
+    "d",
+    8.6,
+    22.5,
+    2.6000000000000014
+   ],
+   [
+    "Zemin kat",
+    "Tuvalet",
+    "Nezarethane",
+    "y",
+    7.0,
+    27.2,
+    3.1999999999999993
+   ],
+   [
+    "Zemin kat",
+    "Nezarethane",
+    "K Güney",
+    "y",
+    12.8,
+    27.2,
+    8.4
+   ],
+   [
+    "Zemin kat",
+    "Nezarethane",
+    "K Ara",
+    "d",
+    17,
+    27.95,
+    1.5
+   ],
+   [
+    "Zemin kat",
+    "Merdiven B",
+    "K Orta",
+    "d",
+    37.6,
+    17.4,
+    2.0
+   ],
+   [
+    "Zemin kat",
+    "Garaj",
+    "K İniş",
+    "d",
+    35.6,
+    24.25,
+    8.899999999999999
+   ],
+   [
+    "Zemin kat",
+    "Garaj",
+    "K Orta",
+    "y",
+    36.6,
+    19.8,
+    2.0
+   ],
+   [
+    "Bodrum",
+    "Merdiven A alt",
+    "K Bodrum",
+    "d",
+    8.6,
+    14.100000000000001,
+    3.4000000000000004
+   ],
+   [
+    "Bodrum",
+    "Merdiven B alt",
+    "K Bodrum 5",
+    "d",
+    37.6,
+    14.100000000000001,
+    3.4000000000000004
+   ],
+   [
+    "Bodrum",
+    "Kazan dairesi",
+    "K Bodrum",
+    "y",
+    13.600000000000001,
+    12.4,
+    10.000000000000002
+   ],
+   [
+    "Bodrum",
+    "Kazan dairesi",
+    "Jeneratör",
+    "d",
+    18.6,
+    8.15,
+    8.5
+   ],
+   [
+    "Bodrum",
+    "Jeneratör",
+    "K Bodrum 5",
+    "y",
+    28.0,
+    12.4,
+    2
+   ],
+   [
+    "Bodrum",
+    "Jeneratör",
+    "Depo",
+    "d",
+    29,
+    8.15,
+    8.5
+   ],
+   [
+    "Bodrum",
+    "Depo",
+    "K Bodrum 5",
+    "y",
+    33.3,
+    12.4,
+    8.600000000000001
+   ],
+   [
+    "Bodrum",
+    "Eski hücreler",
+    "K Bodrum 2",
+    "d",
+    16.4,
+    22.1,
+    7.400000000000002
+   ],
+   [
+    "Bodrum",
+    "Eski hücreler",
+    "Arşiv",
+    "d",
+    16.4,
+    26.6,
+    1.5999999999999979
+   ],
+   [
+    "Bodrum",
+    "Arşiv",
+    "K Bodrum 3",
+    "y",
+    22.1,
+    25.8,
+    4.599999999999998
+   ],
+   [
+    "Bodrum",
+    "Kapatılan dosya",
+    "Arşiv",
+    "d",
+    24.4,
+    30.299999999999997,
+    8.999999999999996
+   ],
+   [
+    "Bodrum",
+    "Kapatılan dosya",
+    "K Bodrum 3",
+    "y",
+    27.4,
+    25.8,
+    6.0
+   ]
+  ]
+ },
+ {
+  "ad": "Mezbaha",
+  "slogan": "Kapatılan mezbahada makineler geceleri kendiliğinden çalışıyor.",
+  "katlar": {
+   "Tek kat": {
+    "Kantar girişi": [
+     11.5,
+     0,
+     18,
+     7.5
+    ],
+    "Ofis": [
+     18,
+     0,
+     24,
+     7.5
+    ],
+    "Veteriner": [
+     24,
+     0,
+     32.5,
+     7.5
+    ],
+    "K Kuzey": [
+     11.5,
+     7.5,
+     32.5,
+     10
+    ],
+    "K Güney": [
+     11.5,
+     20,
+     32.5,
+     22.5
+    ],
+    "K Batı": [
+     11.5,
+     10,
+     14,
+     20
+    ],
+    "K Doğu": [
+     30,
+     10,
+     32.5,
+     20
+    ],
+    "Kesim salonu": [
+     14,
+     10,
+     30,
+     20
+    ],
+    "Ağıl": [
+     0,
+     0,
+     11.5,
+     12
+    ],
+    "Bayıltma": [
+     0,
+     12,
+     11.5,
+     20
+    ],
+    "Kazan dairesi": [
+     0,
+     20,
+     11.5,
+     30
+    ],
+    "Soyunma": [
+     11.5,
+     22.5,
+     18,
+     30
+    ],
+    "Duşlar": [
+     18,
+     22.5,
+     23,
+     30
+    ],
+    "Bıçak odası": [
+     23,
+     22.5,
+     32.5,
+     30
+    ],
+    "Soğuk depo": [
+     32.5,
+     0,
+     44,
+     9
+    ],
+    "Paketleme": [
+     32.5,
+     9,
+     44,
+     19
+    ],
+    "Dondurucu": [
+     32.5,
+     19,
+     44,
+     30
+    ]
+   }
+  },
+  "kapilar": [
+   [
+    "Kantar girişi",
+    "K Kuzey"
+   ],
+   [
+    "Kantar girişi",
+    "Ağıl"
+   ],
+   [
+    "Kantar girişi",
+    "Ofis"
+   ],
+   [
+    "Ofis",
+    "K Kuzey"
+   ],
+   [
+    "Veteriner",
+    "K Kuzey"
+   ],
+   [
+    "Veteriner",
+    "Soğuk depo"
+   ],
+   [
+    "Soğuk depo",
+    "Paketleme"
+   ],
+   [
+    "Kesim salonu",
+    "K Kuzey"
+   ],
+   [
+    "Kesim salonu",
+    "K Güney"
+   ],
+   [
+    "Kesim salonu",
+    "K Batı"
+   ],
+   [
+    "Kesim salonu",
+    "K Doğu"
+   ],
+   [
+    "Ağıl",
+    "Bayıltma"
+   ],
+   [
+    "Bayıltma",
+    "K Batı"
+   ],
+   [
+    "Bayıltma",
+    "Kazan dairesi"
+   ],
+   [
+    "Kazan dairesi",
+    "K Güney"
+   ],
+   [
+    "Soyunma",
+    "K Güney"
+   ],
+   [
+    "Soyunma",
+    "Duşlar"
+   ],
+   [
+    "Duşlar",
+    "K Güney"
+   ],
+   [
+    "Bıçak odası",
+    "K Güney"
+   ],
+   [
+    "Bıçak odası",
+    "Dondurucu"
+   ],
+   [
+    "Paketleme",
+    "K Doğu"
+   ],
+   [
+    "Paketleme",
+    "Dondurucu"
+   ],
+   [
+    "Dondurucu",
+    "K Güney"
+   ]
+  ],
+  "dikey": [],
+  "kilit": {
+   "Ofis": "Ağıl",
+   "Soyunma": "Ofis",
+   "Duşlar": "Soyunma",
+   "Veteriner": "Duşlar",
+   "Bayıltma": "Veteriner",
+   "Kesim salonu": "Bayıltma",
+   "Kazan dairesi": "Kesim salonu",
+   "Bıçak odası": "Kazan dairesi",
+   "Soğuk depo": "Bıçak odası",
+   "Paketleme": "Soğuk depo",
+   "Dondurucu": "Paketleme"
+  },
+  "basla": "Kantar girişi",
+  "cikis": "Dondurucu",
+  "kiz": "Kesim salonu",
+  "ozellik": "Tavan rayı çalışınca asılı etler yürür: görüşünü keser, ama arkasına saklanabilirsin.",
+  "an": "Etlerin hepsi sallanıyor, biri sallanmıyor. O, kız.",
+  "kizrota": "Kesim salonunun çevresindeki halkada döner, salonun dört kapısından da girebilir.",
+  "saklan": [
+   "Asılı etlerin arkası",
+   "Soyunma dolapları",
+   "Paketleme masası altı",
+   "Ağıl bölmeleri"
+  ],
+  "sira": {
+   "Ofis": 1,
+   "Soyunma": 2,
+   "Duşlar": 3,
+   "Veteriner": 4,
+   "Bayıltma": 5,
+   "Kesim salonu": 6,
+   "Kazan dairesi": 7,
+   "Bıçak odası": 8,
+   "Soğuk depo": 9,
+   "Paketleme": 10,
+   "Dondurucu": 11
+  },
+  "kapi_yerleri": [
+   [
+    "Tek kat",
+    "Kantar girişi",
+    "K Kuzey",
+    "y",
+    14.75,
+    7.5,
+    6.5
+   ],
+   [
+    "Tek kat",
+    "Kantar girişi",
+    "Ağıl",
+    "d",
+    11.5,
+    3.75,
+    7.5
+   ],
+   [
+    "Tek kat",
+    "Kantar girişi",
+    "Ofis",
+    "d",
+    18,
+    3.75,
+    7.5
+   ],
+   [
+    "Tek kat",
+    "Ofis",
+    "K Kuzey",
+    "y",
+    21.0,
+    7.5,
+    6
+   ],
+   [
+    "Tek kat",
+    "Veteriner",
+    "K Kuzey",
+    "y",
+    28.25,
+    7.5,
+    8.5
+   ],
+   [
+    "Tek kat",
+    "Veteriner",
+    "Soğuk depo",
+    "d",
+    32.5,
+    3.75,
+    7.5
+   ],
+   [
+    "Tek kat",
+    "Soğuk depo",
+    "Paketleme",
+    "y",
+    38.25,
+    9,
+    11.5
+   ],
+   [
+    "Tek kat",
+    "Kesim salonu",
+    "K Kuzey",
+    "y",
+    22.0,
+    10,
+    16
+   ],
+   [
+    "Tek kat",
+    "Kesim salonu",
+    "K Güney",
+    "y",
+    22.0,
+    20,
+    16
+   ],
+   [
+    "Tek kat",
+    "Kesim salonu",
+    "K Batı",
+    "d",
+    14,
+    15.0,
+    10
+   ],
+   [
+    "Tek kat",
+    "Kesim salonu",
+    "K Doğu",
+    "d",
+    30,
+    15.0,
+    10
+   ],
+   [
+    "Tek kat",
+    "Ağıl",
+    "Bayıltma",
+    "y",
+    5.75,
+    12,
+    11.5
+   ],
+   [
+    "Tek kat",
+    "Bayıltma",
+    "K Batı",
+    "d",
+    11.5,
+    16.0,
+    8
+   ],
+   [
+    "Tek kat",
+    "Bayıltma",
+    "Kazan dairesi",
+    "y",
+    5.75,
+    20,
+    11.5
+   ],
+   [
+    "Tek kat",
+    "Kazan dairesi",
+    "K Güney",
+    "d",
+    11.5,
+    21.25,
+    2.5
+   ],
+   [
+    "Tek kat",
+    "Soyunma",
+    "K Güney",
+    "y",
+    14.75,
+    22.5,
+    6.5
+   ],
+   [
+    "Tek kat",
+    "Soyunma",
+    "Duşlar",
+    "d",
+    18,
+    26.25,
+    7.5
+   ],
+   [
+    "Tek kat",
+    "Duşlar",
+    "K Güney",
+    "y",
+    20.5,
+    22.5,
+    5
+   ],
+   [
+    "Tek kat",
+    "Bıçak odası",
+    "K Güney",
+    "y",
+    27.75,
+    22.5,
+    9.5
+   ],
+   [
+    "Tek kat",
+    "Bıçak odası",
+    "Dondurucu",
+    "d",
+    32.5,
+    26.25,
+    7.5
+   ],
+   [
+    "Tek kat",
+    "Paketleme",
+    "K Doğu",
+    "d",
+    32.5,
+    14.5,
+    9
+   ],
+   [
+    "Tek kat",
+    "Paketleme",
+    "Dondurucu",
+    "y",
+    38.25,
+    19,
+    11.5
+   ],
+   [
+    "Tek kat",
+    "Dondurucu",
+    "K Güney",
+    "d",
+    32.5,
+    21.25,
+    2.5
+   ]
+  ]
+ },
+ {
+  "ad": "Yatılı okul",
+  "slogan": "Yoklamada her gece bir kişi fazla çıkıyor.",
+  "katlar": {
+   "Zemin kat": {
+    "Revir": [
+     0,
+     0,
+     8,
+     8
+    ],
+    "Merdiven A": [
+     0,
+     8,
+     8,
+     14
+    ],
+    "Müzik odası": [
+     0,
+     14,
+     8,
+     28
+    ],
+    "Giriş": [
+     8,
+     0,
+     16,
+     8
+    ],
+    "Sınıf 1": [
+     16,
+     0,
+     26,
+     8
+    ],
+    "Müdür odası": [
+     26,
+     0,
+     36,
+     8
+    ],
+    "K Kuzey": [
+     8,
+     8,
+     36,
+     11
+    ],
+    "K Güney": [
+     8,
+     17,
+     36,
+     20
+    ],
+    "K Batı": [
+     8,
+     11,
+     11,
+     17
+    ],
+    "K Doğu": [
+     33,
+     11,
+     36,
+     17
+    ],
+    "Kütüphane": [
+     11,
+     11,
+     22,
+     17
+    ],
+    "Öğretmenler": [
+     22,
+     11,
+     33,
+     17
+    ],
+    "Yemekhane": [
+     8,
+     20,
+     20,
+     28
+    ],
+    "Mutfak": [
+     20,
+     20,
+     27,
+     28
+    ],
+    "Laboratuvar": [
+     27,
+     20,
+     36,
+     28
+    ],
+    "Spor salonu": [
+     36,
+     0,
+     50,
+     12
+    ],
+    "Malzeme odası": [
+     36,
+     12,
+     44,
+     17
+    ],
+    "Merdiven B": [
+     36,
+     17,
+     44,
+     23
+    ]
+   },
+   "Üst kat": {
+    "Kapatılan oda": [
+     0,
+     14,
+     8,
+     28
+    ],
+    "Merdiven A üst": [
+     0,
+     8,
+     8,
+     14
+    ],
+    "Kız yatakhanesi": [
+     8,
+     0,
+     20,
+     8
+    ],
+    "Etüt": [
+     20,
+     0,
+     27,
+     8
+    ],
+    "Erkek yatakhanesi": [
+     27,
+     0,
+     36,
+     8
+    ],
+    "K Kuzey üst": [
+     8,
+     8,
+     36,
+     11
+    ],
+    "K Güney üst": [
+     8,
+     17,
+     36,
+     20
+    ],
+    "K Batı üst": [
+     8,
+     11,
+     11,
+     17
+    ],
+    "K Doğu üst": [
+     33,
+     11,
+     36,
+     17
+    ],
+    "Ortak duş": [
+     11,
+     11,
+     22,
+     17
+    ],
+    "Çamaşırhane": [
+     22,
+     11,
+     33,
+     17
+    ],
+    "Sınıf 2": [
+     8,
+     20,
+     18,
+     28
+    ],
+    "Bavul odası": [
+     18,
+     20,
+     25,
+     28
+    ],
+    "Belletmen": [
+     25,
+     20,
+     36,
+     28
+    ],
+    "Merdiven B üst": [
+     36,
+     17,
+     44,
+     23
+    ]
+   }
+  },
+  "kapilar": [
+   [
+    "Revir",
+    "Giriş"
+   ],
+   [
+    "Giriş",
+    "K Kuzey"
+   ],
+   [
+    "Sınıf 1",
+    "K Kuzey"
+   ],
+   [
+    "Müdür odası",
+    "K Kuzey"
+   ],
+   [
+    "Merdiven A",
+    "K Kuzey"
+   ],
+   [
+    "Müzik odası",
+    "K Güney"
+   ],
+   [
+    "Müzik odası",
+    "Yemekhane"
+   ],
+   [
+    "Kütüphane",
+    "K Kuzey"
+   ],
+   [
+    "Kütüphane",
+    "K Güney"
+   ],
+   [
+    "Kütüphane",
+    "Öğretmenler"
+   ],
+   [
+    "Öğretmenler",
+    "K Doğu"
+   ],
+   [
+    "Yemekhane",
+    "K Güney"
+   ],
+   [
+    "Yemekhane",
+    "Mutfak"
+   ],
+   [
+    "Mutfak",
+    "K Güney"
+   ],
+   [
+    "Laboratuvar",
+    "K Güney"
+   ],
+   [
+    "Spor salonu",
+    "K Kuzey"
+   ],
+   [
+    "Spor salonu",
+    "Malzeme odası"
+   ],
+   [
+    "Malzeme odası",
+    "K Doğu"
+   ],
+   [
+    "Merdiven B",
+    "K Güney"
+   ],
+   [
+    "Merdiven A üst",
+    "K Kuzey üst"
+   ],
+   [
+    "Kapatılan oda",
+    "K Güney üst"
+   ],
+   [
+    "Kız yatakhanesi",
+    "K Kuzey üst"
+   ],
+   [
+    "Kız yatakhanesi",
+    "Etüt"
+   ],
+   [
+    "Etüt",
+    "Erkek yatakhanesi"
+   ],
+   [
+    "Erkek yatakhanesi",
+    "K Kuzey üst"
+   ],
+   [
+    "Ortak duş",
+    "K Kuzey üst"
+   ],
+   [
+    "Ortak duş",
+    "K Güney üst"
+   ],
+   [
+    "Çamaşırhane",
+    "K Doğu üst"
+   ],
+   [
+    "Ortak duş",
+    "Çamaşırhane"
+   ],
+   [
+    "Sınıf 2",
+    "K Güney üst"
+   ],
+   [
+    "Sınıf 2",
+    "Bavul odası"
+   ],
+   [
+    "Bavul odası",
+    "K Güney üst"
+   ],
+   [
+    "Belletmen",
+    "K Güney üst"
+   ],
+   [
+    "Merdiven B üst",
+    "K Güney üst"
+   ]
+  ],
+  "dikey": [
+   [
+    "Merdiven A",
+    "Merdiven A üst"
+   ],
+   [
+    "Merdiven B",
+    "Merdiven B üst"
+   ]
+  ],
+  "kilit": {
+   "Sınıf 1": "Revir",
+   "Kütüphane": "Sınıf 1",
+   "Öğretmenler": "Kütüphane",
+   "Müdür odası": "Öğretmenler",
+   "Yemekhane": "Müdür odası",
+   "Mutfak": "Yemekhane",
+   "Merdiven A": "Mutfak",
+   "Kız yatakhanesi": "Ortak duş",
+   "Etüt": "Kız yatakhanesi",
+   "Erkek yatakhanesi": "Etüt",
+   "Belletmen": "Erkek yatakhanesi",
+   "Merdiven B": "Belletmen",
+   "Spor salonu": "Belletmen",
+   "Malzeme odası": "Spor salonu",
+   "Laboratuvar": "Malzeme odası",
+   "Çamaşırhane": "Laboratuvar",
+   "Sınıf 2": "Çamaşırhane",
+   "Bavul odası": "Sınıf 2",
+   "Müzik odası": "Bavul odası",
+   "Kapatılan oda": "Müzik odası"
+  },
+  "basla": "Giriş",
+  "cikis": "Kapatılan oda",
+  "kiz": "Kız yatakhanesi",
+  "ozellik": "Zil çalınca kilidi açılmış bütün kapılar aynı anda açılır ve kız bir süre hızlanır.",
+  "an": "Boş sınıfa ikinci girişinde bütün sıralar kapıya, yani sana dönmüştür.",
+  "kizrota": "Gündüz katı ve yatakhane katında ayrı halkalar döner, iki merdivenle kat değiştirir.",
+  "saklan": [
+   "Ranza altları",
+   "Soyunma dolapları",
+   "Yemekhane masaları altı",
+   "Perde arkaları"
+  ],
+  "sira": {
+   "Sınıf 1": 1,
+   "Kütüphane": 2,
+   "Öğretmenler": 3,
+   "Müdür odası": 4,
+   "Yemekhane": 5,
+   "Mutfak": 6,
+   "Merdiven A": 7,
+   "Kız yatakhanesi": 8,
+   "Etüt": 9,
+   "Erkek yatakhanesi": 10,
+   "Belletmen": 11,
+   "Merdiven B": 12,
+   "Spor salonu": 13,
+   "Malzeme odası": 14,
+   "Laboratuvar": 15,
+   "Çamaşırhane": 16,
+   "Sınıf 2": 17,
+   "Bavul odası": 18,
+   "Müzik odası": 19,
+   "Kapatılan oda": 20
+  },
+  "kapi_yerleri": [
+   [
+    "Zemin kat",
+    "Revir",
+    "Giriş",
+    "d",
+    8,
+    4.0,
+    8
+   ],
+   [
+    "Zemin kat",
+    "Giriş",
+    "K Kuzey",
+    "y",
+    12.0,
+    8,
+    8
+   ],
+   [
+    "Zemin kat",
+    "Sınıf 1",
+    "K Kuzey",
+    "y",
+    21.0,
+    8,
+    10
+   ],
+   [
+    "Zemin kat",
+    "Müdür odası",
+    "K Kuzey",
+    "y",
+    31.0,
+    8,
+    10
+   ],
+   [
+    "Zemin kat",
+    "Merdiven A",
+    "K Kuzey",
+    "d",
+    8,
+    9.5,
+    3
+   ],
+   [
+    "Zemin kat",
+    "Müzik odası",
+    "K Güney",
+    "d",
+    8,
+    18.5,
+    3
+   ],
+   [
+    "Zemin kat",
+    "Müzik odası",
+    "Yemekhane",
+    "d",
+    8,
+    24.0,
+    8
+   ],
+   [
+    "Zemin kat",
+    "Kütüphane",
+    "K Kuzey",
+    "y",
+    16.5,
+    11,
+    11
+   ],
+   [
+    "Zemin kat",
+    "Kütüphane",
+    "K Güney",
+    "y",
+    16.5,
+    17,
+    11
+   ],
+   [
+    "Zemin kat",
+    "Kütüphane",
+    "Öğretmenler",
+    "d",
+    22,
+    14.0,
+    6
+   ],
+   [
+    "Zemin kat",
+    "Öğretmenler",
+    "K Doğu",
+    "d",
+    33,
+    14.0,
+    6
+   ],
+   [
+    "Zemin kat",
+    "Yemekhane",
+    "K Güney",
+    "y",
+    14.0,
+    20,
+    12
+   ],
+   [
+    "Zemin kat",
+    "Yemekhane",
+    "Mutfak",
+    "d",
+    20,
+    24.0,
+    8
+   ],
+   [
+    "Zemin kat",
+    "Mutfak",
+    "K Güney",
+    "y",
+    23.5,
+    20,
+    7
+   ],
+   [
+    "Zemin kat",
+    "Laboratuvar",
+    "K Güney",
+    "y",
+    31.5,
+    20,
+    9
+   ],
+   [
+    "Zemin kat",
+    "Spor salonu",
+    "K Kuzey",
+    "d",
+    36,
+    9.5,
+    3
+   ],
+   [
+    "Zemin kat",
+    "Spor salonu",
+    "Malzeme odası",
+    "y",
+    40.0,
+    12,
+    8
+   ],
+   [
+    "Zemin kat",
+    "Malzeme odası",
+    "K Doğu",
+    "d",
+    36,
+    14.5,
+    5
+   ],
+   [
+    "Zemin kat",
+    "Merdiven B",
+    "K Güney",
+    "d",
+    36,
+    18.5,
+    3
+   ],
+   [
+    "Üst kat",
+    "Merdiven A üst",
+    "K Kuzey üst",
+    "d",
+    8,
+    9.5,
+    3
+   ],
+   [
+    "Üst kat",
+    "Kapatılan oda",
+    "K Güney üst",
+    "d",
+    8,
+    18.5,
+    3
+   ],
+   [
+    "Üst kat",
+    "Kız yatakhanesi",
+    "K Kuzey üst",
+    "y",
+    14.0,
+    8,
+    12
+   ],
+   [
+    "Üst kat",
+    "Kız yatakhanesi",
+    "Etüt",
+    "d",
+    20,
+    4.0,
+    8
+   ],
+   [
+    "Üst kat",
+    "Etüt",
+    "Erkek yatakhanesi",
+    "d",
+    27,
+    4.0,
+    8
+   ],
+   [
+    "Üst kat",
+    "Erkek yatakhanesi",
+    "K Kuzey üst",
+    "y",
+    31.5,
+    8,
+    9
+   ],
+   [
+    "Üst kat",
+    "Ortak duş",
+    "K Kuzey üst",
+    "y",
+    16.5,
+    11,
+    11
+   ],
+   [
+    "Üst kat",
+    "Ortak duş",
+    "K Güney üst",
+    "y",
+    16.5,
+    17,
+    11
+   ],
+   [
+    "Üst kat",
+    "Çamaşırhane",
+    "K Doğu üst",
+    "d",
+    33,
+    14.0,
+    6
+   ],
+   [
+    "Üst kat",
+    "Ortak duş",
+    "Çamaşırhane",
+    "d",
+    22,
+    14.0,
+    6
+   ],
+   [
+    "Üst kat",
+    "Sınıf 2",
+    "K Güney üst",
+    "y",
+    13.0,
+    20,
+    10
+   ],
+   [
+    "Üst kat",
+    "Sınıf 2",
+    "Bavul odası",
+    "d",
+    18,
+    24.0,
+    8
+   ],
+   [
+    "Üst kat",
+    "Bavul odası",
+    "K Güney üst",
+    "y",
+    21.5,
+    20,
+    7
+   ],
+   [
+    "Üst kat",
+    "Belletmen",
+    "K Güney üst",
+    "y",
+    30.5,
+    20,
+    11
+   ],
+   [
+    "Üst kat",
+    "Merdiven B üst",
+    "K Güney üst",
+    "d",
+    36,
+    18.5,
+    3
+   ]
+  ]
+ },
+ {
+  "ad": "Otel",
+  "slogan": "6 numaralı odanın müşterisi defterde hâlâ \"içeride\" görünüyor.",
+  "katlar": {
+   "Bodrum": {
+    "Merdiven A bodrum": [
+     0,
+     8,
+     6,
+     14
+    ],
+    "Merdiven B bodrum": [
+     32,
+     8,
+     38,
+     14
+    ],
+    "K Bodrum": [
+     6,
+     9.5,
+     32,
+     12.5
+    ],
+    "Çamaşırhane": [
+     6,
+     1,
+     17,
+     9.5
+    ],
+    "Kazan dairesi": [
+     17,
+     1,
+     25,
+     9.5
+    ],
+    "Kömürlük": [
+     25,
+     1,
+     32,
+     9.5
+    ],
+    "Şarap mahzeni": [
+     6,
+     12.5,
+     17,
+     21
+    ],
+    "Asansör bodrum": [
+     17,
+     12.5,
+     20,
+     15.5
+    ],
+    "Personel odası": [
+     20,
+     12.5,
+     32,
+     21
+    ]
+   },
+   "Zemin kat": {
+    "Merdiven A": [
+     0,
+     8,
+     6,
+     14
+    ],
+    "Merdiven B": [
+     32,
+     8,
+     38,
+     14
+    ],
+    "K Zemin": [
+     6,
+     9.5,
+     32,
+     12.5
+    ],
+    "Restoran": [
+     6,
+     0,
+     15,
+     9.5
+    ],
+    "Lobi": [
+     15,
+     0,
+     25,
+     9.5
+    ],
+    "Resepsiyon ofisi": [
+     25,
+     0,
+     32,
+     9.5
+    ],
+    "Balo salonu": [
+     6,
+     12.5,
+     17,
+     22
+    ],
+    "Asansör": [
+     17,
+     12.5,
+     20,
+     15.5
+    ],
+    "Servis geçidi": [
+     17,
+     15.5,
+     20,
+     22
+    ],
+    "Mutfak": [
+     20,
+     12.5,
+     32,
+     22
+    ]
+   },
+   "1. kat": {
+    "Merdiven A üst": [
+     0,
+     8,
+     6,
+     14
+    ],
+    "Merdiven B üst": [
+     32,
+     8,
+     38,
+     14
+    ],
+    "K Odalar": [
+     6,
+     9.5,
+     32,
+     12.5
+    ],
+    "Oda 1": [
+     6,
+     1,
+     14.5,
+     9.5
+    ],
+    "Oda 2": [
+     14.5,
+     1,
+     23,
+     9.5
+    ],
+    "Oda 3": [
+     23,
+     1,
+     32,
+     9.5
+    ],
+    "Oda 4": [
+     6,
+     12.5,
+     17,
+     21
+    ],
+    "Asansör üst": [
+     17,
+     12.5,
+     20,
+     15.5
+    ],
+    "Kat hizmetleri": [
+     20,
+     12.5,
+     25,
+     21
+    ],
+    "Oda 6": [
+     25,
+     12.5,
+     32,
+     21
+    ]
+   }
+  },
+  "kapilar": [
+   [
+    "Merdiven A bodrum",
+    "K Bodrum"
+   ],
+   [
+    "Merdiven B bodrum",
+    "K Bodrum"
+   ],
+   [
+    "Çamaşırhane",
+    "K Bodrum"
+   ],
+   [
+    "Çamaşırhane",
+    "Kazan dairesi"
+   ],
+   [
+    "Kazan dairesi",
+    "K Bodrum"
+   ],
+   [
+    "Kömürlük",
+    "Kazan dairesi"
+   ],
+   [
+    "Kömürlük",
+    "K Bodrum"
+   ],
+   [
+    "Şarap mahzeni",
+    "K Bodrum"
+   ],
+   [
+    "Asansör bodrum",
+    "K Bodrum"
+   ],
+   [
+    "Personel odası",
+    "K Bodrum"
+   ],
+   [
+    "Merdiven A",
+    "K Zemin"
+   ],
+   [
+    "Merdiven B",
+    "K Zemin"
+   ],
+   [
+    "Restoran",
+    "K Zemin"
+   ],
+   [
+    "Restoran",
+    "Lobi"
+   ],
+   [
+    "Lobi",
+    "K Zemin"
+   ],
+   [
+    "Resepsiyon ofisi",
+    "Lobi"
+   ],
+   [
+    "Resepsiyon ofisi",
+    "K Zemin"
+   ],
+   [
+    "Balo salonu",
+    "K Zemin"
+   ],
+   [
+    "Asansör",
+    "K Zemin"
+   ],
+   [
+    "Balo salonu",
+    "Servis geçidi"
+   ],
+   [
+    "Servis geçidi",
+    "Mutfak"
+   ],
+   [
+    "Mutfak",
+    "K Zemin"
+   ],
+   [
+    "Merdiven A üst",
+    "K Odalar"
+   ],
+   [
+    "Merdiven B üst",
+    "K Odalar"
+   ],
+   [
+    "Oda 1",
+    "K Odalar"
+   ],
+   [
+    "Oda 1",
+    "Oda 2"
+   ],
+   [
+    "Oda 2",
+    "K Odalar"
+   ],
+   [
+    "Oda 3",
+    "K Odalar"
+   ],
+   [
+    "Oda 4",
+    "K Odalar"
+   ],
+   [
+    "Asansör üst",
+    "K Odalar"
+   ],
+   [
+    "Kat hizmetleri",
+    "K Odalar"
+   ],
+   [
+    "Kat hizmetleri",
+    "Oda 6"
+   ]
+  ],
+  "dikey": [
+   [
+    "Merdiven A bodrum",
+    "Merdiven A"
+   ],
+   [
+    "Merdiven A",
+    "Merdiven A üst"
+   ],
+   [
+    "Merdiven B bodrum",
+    "Merdiven B"
+   ],
+   [
+    "Merdiven B",
+    "Merdiven B üst"
+   ],
+   [
+    "Asansör bodrum",
+    "Asansör"
+   ],
+   [
+    "Asansör",
+    "Asansör üst"
+   ]
+  ],
+  "kilit": {
+   "Resepsiyon ofisi": "Restoran",
+   "Merdiven A": "Resepsiyon ofisi",
+   "Oda 1": "Kömürlük",
+   "Oda 2": "Oda 1",
+   "Balo salonu": "Oda 2",
+   "Mutfak": "Balo salonu",
+   "Merdiven B": "Mutfak",
+   "Kazan dairesi": "Mutfak",
+   "Asansör": "Kazan dairesi",
+   "Çamaşırhane": "Kazan dairesi",
+   "Oda 3": "Çamaşırhane",
+   "Personel odası": "Oda 3",
+   "Oda 4": "Personel odası",
+   "Şarap mahzeni": "Oda 4",
+   "Kat hizmetleri": "Şarap mahzeni",
+   "Oda 6": "Kat hizmetleri"
+  },
+  "basla": "Lobi",
+  "cikis": "Oda 6",
+  "kiz": "Oda 6",
+  "ozellik": "Asansör hızlı ama gürültülü, kızı çağırır. Merdiven sessiz ama uzun.",
+  "an": "Asansör kapısı yanlış katta açılır, kız koridorun ucunda bekliyordur.",
+  "kizrota": "Üç katı iki merdivenle dolaşır, asansör sesine gelir.",
+  "saklan": [
+   "Yatak altları",
+   "Gardıroplar",
+   "Servis arabası arkası",
+   "Şarap fıçıları arası"
+  ],
+  "sira": {
+   "Resepsiyon ofisi": 1,
+   "Merdiven A": 2,
+   "Oda 1": 3,
+   "Oda 2": 4,
+   "Balo salonu": 5,
+   "Mutfak": 6,
+   "Merdiven B": 7,
+   "Kazan dairesi": 8,
+   "Asansör": 9,
+   "Çamaşırhane": 10,
+   "Oda 3": 11,
+   "Personel odası": 12,
+   "Oda 4": 13,
+   "Şarap mahzeni": 14,
+   "Kat hizmetleri": 15,
+   "Oda 6": 16
+  },
+  "kapi_yerleri": [
+   [
+    "Bodrum",
+    "Merdiven A bodrum",
+    "K Bodrum",
+    "d",
+    6,
+    11.0,
+    3.0
+   ],
+   [
+    "Bodrum",
+    "Merdiven B bodrum",
+    "K Bodrum",
+    "d",
+    32,
+    11.0,
+    3.0
+   ],
+   [
+    "Bodrum",
+    "Çamaşırhane",
+    "K Bodrum",
+    "y",
+    11.5,
+    9.5,
+    11
+   ],
+   [
+    "Bodrum",
+    "Çamaşırhane",
+    "Kazan dairesi",
+    "d",
+    17,
+    5.25,
+    8.5
+   ],
+   [
+    "Bodrum",
+    "Kazan dairesi",
+    "K Bodrum",
+    "y",
+    21.0,
+    9.5,
+    8
+   ],
+   [
+    "Bodrum",
+    "Kömürlük",
+    "Kazan dairesi",
+    "d",
+    25,
+    5.25,
+    8.5
+   ],
+   [
+    "Bodrum",
+    "Kömürlük",
+    "K Bodrum",
+    "y",
+    28.5,
+    9.5,
+    7
+   ],
+   [
+    "Bodrum",
+    "Şarap mahzeni",
+    "K Bodrum",
+    "y",
+    11.5,
+    12.5,
+    11
+   ],
+   [
+    "Bodrum",
+    "Asansör bodrum",
+    "K Bodrum",
+    "y",
+    18.5,
+    12.5,
+    3
+   ],
+   [
+    "Bodrum",
+    "Personel odası",
+    "K Bodrum",
+    "y",
+    26.0,
+    12.5,
+    12
+   ],
+   [
+    "Zemin kat",
+    "Merdiven A",
+    "K Zemin",
+    "d",
+    6,
+    11.0,
+    3.0
+   ],
+   [
+    "Zemin kat",
+    "Merdiven B",
+    "K Zemin",
+    "d",
+    32,
+    11.0,
+    3.0
+   ],
+   [
+    "Zemin kat",
+    "Restoran",
+    "K Zemin",
+    "y",
+    10.5,
+    9.5,
+    9
+   ],
+   [
+    "Zemin kat",
+    "Restoran",
+    "Lobi",
+    "d",
+    15,
+    4.75,
+    9.5
+   ],
+   [
+    "Zemin kat",
+    "Lobi",
+    "K Zemin",
+    "y",
+    20.0,
+    9.5,
+    10
+   ],
+   [
+    "Zemin kat",
+    "Resepsiyon ofisi",
+    "Lobi",
+    "d",
+    25,
+    4.75,
+    9.5
+   ],
+   [
+    "Zemin kat",
+    "Resepsiyon ofisi",
+    "K Zemin",
+    "y",
+    28.5,
+    9.5,
+    7
+   ],
+   [
+    "Zemin kat",
+    "Balo salonu",
+    "K Zemin",
+    "y",
+    11.5,
+    12.5,
+    11
+   ],
+   [
+    "Zemin kat",
+    "Asansör",
+    "K Zemin",
+    "y",
+    18.5,
+    12.5,
+    3
+   ],
+   [
+    "Zemin kat",
+    "Balo salonu",
+    "Servis geçidi",
+    "d",
+    17,
+    18.75,
+    6.5
+   ],
+   [
+    "Zemin kat",
+    "Servis geçidi",
+    "Mutfak",
+    "d",
+    20,
+    18.75,
+    6.5
+   ],
+   [
+    "Zemin kat",
+    "Mutfak",
+    "K Zemin",
+    "y",
+    26.0,
+    12.5,
+    12
+   ],
+   [
+    "1. kat",
+    "Merdiven A üst",
+    "K Odalar",
+    "d",
+    6,
+    11.0,
+    3.0
+   ],
+   [
+    "1. kat",
+    "Merdiven B üst",
+    "K Odalar",
+    "d",
+    32,
+    11.0,
+    3.0
+   ],
+   [
+    "1. kat",
+    "Oda 1",
+    "K Odalar",
+    "y",
+    10.25,
+    9.5,
+    8.5
+   ],
+   [
+    "1. kat",
+    "Oda 1",
+    "Oda 2",
+    "d",
+    14.5,
+    5.25,
+    8.5
+   ],
+   [
+    "1. kat",
+    "Oda 2",
+    "K Odalar",
+    "y",
+    18.75,
+    9.5,
+    8.5
+   ],
+   [
+    "1. kat",
+    "Oda 3",
+    "K Odalar",
+    "y",
+    27.5,
+    9.5,
+    9
+   ],
+   [
+    "1. kat",
+    "Oda 4",
+    "K Odalar",
+    "y",
+    11.5,
+    12.5,
+    11
+   ],
+   [
+    "1. kat",
+    "Asansör üst",
+    "K Odalar",
+    "y",
+    18.5,
+    12.5,
+    3
+   ],
+   [
+    "1. kat",
+    "Kat hizmetleri",
+    "K Odalar",
+    "y",
+    22.5,
+    12.5,
+    5
+   ],
+   [
+    "1. kat",
+    "Kat hizmetleri",
+    "Oda 6",
+    "d",
+    25,
+    16.75,
+    8.5
+   ]
+  ]
+ }
+]

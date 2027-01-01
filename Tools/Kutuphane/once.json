@@ -1,0 +1,124 @@
+{
+ "gizli": [
+  "bookshelf_short_lowpoly",
+  "Dk_Mahzen_TavanDekor_mutfak_014",
+  "Dekor_Kutuphane_MasaLambasi",
+  "Dekor_Kutuphane_Kitaplar_et_01_book01",
+  "Dekor_Kutuphane_Kitaplar_et_01_book02",
+  "Dekor_Kutuphane_Kitaplar_et_01_book03",
+  "Dekor_Kutuphane_Kitaplar_et_01_book04",
+  "Dekor_Kutuphane_Kitaplar_et_01_book05",
+  "Dekor_Kutuphane_Kitaplar_et_01_book06",
+  "Dekor_Kutuphane_Kitaplar_et_01_book07",
+  "Dekor_Kutuphane_Kitaplar_et_01_book08",
+  "Dekor_Kutuphane_Kitaplar_et_01_book09",
+  "Dekor_Kutuphane_Kitaplar_et_01_book10",
+  "Dekor_Kutuphane_Kitaplar_et_01_book11",
+  "Dekor_Kutuphane_Kitaplar_et_01_book12",
+  "Dekor_Kutuphane_Kitaplar_et_01_book13",
+  "Dekor_Kutuphane_Kitaplar_et_01_book14",
+  "Dekor_Kutuphane_Kitaplar_et_01_book15",
+  "Dekor_Kutuphane_Kitaplar_et_01_book16",
+  "Dekor_Kutuphane_Kitaplar_et_01_book17",
+  "Dekor_Kutuphane_Kitaplar_et_01_book18",
+  "Dekor_Kutuphane_Kitaplar_et_01_book19",
+  "Dekor_Kutuphane_Kitaplar_et_01_book20",
+  "DuvarLeke_L052",
+  "DuvMz_catlak_225",
+  "NemMz_G_099",
+  "DuvMz_siva_088",
+  "DuvMz_siva_011",
+  "NemMz_B_037",
+  "DuvMz_catlak_128",
+  "DuvMz_yosun_213",
+  "DuvMz_catlak_178",
+  "DuvarLeke_C008",
+  "DuvMz_catlak_123",
+  "DuvarLeke_L033",
+  "DuvMz_tamirat_275",
+  "NemMz_A_009",
+  "NemMz_A_008",
+  "DuvMz_catlak_135",
+  "NemMz_D_074"
+ ],
+ "yer": {
+  "Dekor_Kutuphane_Cerceve_me_02_canvas": [
+   1589.6333375275135,
+   2739.6945056915283,
+   500.0
+  ],
+  "Dekor_Kutuphane_Cerceve_ure_frame_02": [
+   1589.6333375275135,
+   2739.6945056915283,
+   500.0
+  ],
+  "GorevDekor_kutuphane.kasa_plaka": [
+   1051.3000030517578,
+   3214.3910022735595,
+   471.0
+  ]
+ },
+ "isik": {
+  "ODA_Isik_kutuphane": 2200.0,
+  "ODA_Dolgu_kutuphane": 600.0
+ },
+ "mat": {
+  "game_ready_rustic_table_with_chairs": {
+   "0": "/Game/Fab/Game_Ready_Rustic_Table_With_Chairs/game_ready_rustic_table_with_chairs/Materials/01_-_Default",
+   "1": "/Game/Fab/Game_Ready_Rustic_Table_With_Chairs/game_ready_rustic_table_with_chairs/Materials/02_-_Default",
+   "2": "/Game/Fab/Game_Ready_Rustic_Table_With_Chairs/game_ready_rustic_table_with_chairs/Materials/08_-_Default"
+  },
+  "Dekor_Kutuphane_OkumaKoltugu": {
+   "0": "/Game/PolyHaven/Ev/ArmChair_01/ArmChair_01_2k/Materials/Armchair_01"
+  }
+ },
+ "orn": {
+  "DuvarBoru/0": {
+   "111": 582.06,
+   "112": 582.06,
+   "113": 582.06,
+   "114": 582.06,
+   "115": 582.06,
+   "116": 582.06,
+   "117": 582.06,
+   "118": 582.06,
+   "119": 582.06,
+   "120": 582.06,
+   "121": 582.06,
+   "122": 582.06,
+   "123": 582.06,
+   "124": 582.06,
+   "125": 582.06,
+   "126": 468.06,
+   "127": 380.06,
+   "128": 470.06,
+   "129": 550.06,
+   "315": 582.06,
+   "316": 582.06,
+   "317": 582.06,
+   "321": 582.06,
+   "322": 582.06,
+   "360": 582.06,
+   "361": 582.06,
+   "362": 582.06,
+   "474": 582.06,
+   "475": 582.06,
+   "476": 582.06,
+   "477": 582.06,
+   "478": 582.06,
+   "479": 582.06,
+   "480": 582.06,
+   "481": 582.06,
+   "482": 582.06,
+   "483": 582.06,
+   "484": 582.06,
+   "485": 582.06,
+   "486": 582.06,
+   "487": 582.06,
+   "488": 582.06
+  },
+  "DuvarKelepce/0": {
+   "4": 540.06
+  }
+ }
+}

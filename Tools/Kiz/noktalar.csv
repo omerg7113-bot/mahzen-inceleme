@@ -1,0 +1,436 @@
+﻿no;sonuc;bolge;tur;mesh;x;y;z;aktor;neden;durus_sayisi;kacinci_durus
+0;GECTI;1. Kat Çocuk Odası;cekmece;rustic_desk_drawer_01;2518;3652;422;StaticMeshActor_UAID_580205FF822FD41503_1785009329;;30;0
+1;GECTI;1. Kat Çocuk Odası;cekmece;rustic_desk_drawer_01;2521;3451;421;StaticMeshActor_UAID_580205FF822FD41503_1785000326;;27;0
+2;GECTI;1. Kat Çocuk Odası;cekmece;rustic_desk_drawer_02;2496;3628;394;StaticMeshActor_UAID_580205FF822FD41503_1785012330;;39;5
+3;GECTI;1. Kat Çocuk Odası;yuzey;rustic_desk_Govde;2502;3638;449;StaticMeshActor_UAID_580205FF822F86FB02_1681399137;;36;1
+4;GECTI;1. Kat Çocuk Odası;yuzey;old_wooden_chair;2423;3405;406;StaticMeshActor_UAID_580205FF822F87FB02_1509903316;;52;4
+5;GECTI;1. Kat Çocuk Odası;yuzey;painted_wooden_shelves_1k;2102;3808;426;StaticMeshActor_UAID_10B676842294A42103_1598861707;;54;4
+6;GECTI;2. Kat Ofis;dolap;painted_wooden_cabinet_door_01;1979;1470;661;StaticMeshActor_UAID_580205FF822F860F03_1286417765;;60;1
+7;GECTI;2. Kat Ofis;cekmece;drawer_cabinet_drawer_03;2385;1818;710;StaticMeshActor_UAID_580205FF822F9A0403_1138801282;;60;2
+8;GECTI;2. Kat Ofis;cekmece;drawer_cabinet_drawer_01;2385;1799;745;StaticMeshActor_UAID_580205FF822F9A0403_1138787280;;60;0
+9;GECTI;2. Kat Ofis;cekmece;drawer_cabinet_drawer_02;2412;1798;728;StaticMeshActor_UAID_580205FF822F9A0403_1138793281;;60;3
+10;GECTI;2. Kat Ofis;dolap;painted_wooden_cabinet_door_02;1979;1413;661;StaticMeshActor_UAID_580205FF822F860F03_1286426766;;60;0
+11;GECTI;2. Kat Ofis;cekmece;drawer_cabinet_drawer_04;2410;1815;693;StaticMeshActor_UAID_580205FF822F9A0403_1138809283;;60;0
+12;GECTI;2. Kat Ofis;yuzey;antique_desk_Govde;2488;1414;739;StaticMeshActor_UAID_580205FF822F4F0303_1147435989;;43;0
+13;GECTI;2. Kat Ofis;yuzey;wooden_bookcases_with_books;2334;1073;764;StaticMeshActor_UAID_580205FF822F850F03_1093272331;;60;0
+14;GECTI;2. Kat Ofis;yuzey;wooden_bookcases_with_books;2154;1095;764;StaticMeshActor_UAID_580205FF822F850F03_1093258329;;60;3
+15;GECTI;2. Kat Ofis;yuzey;wooden_bookcases_with_books;2170;1099;691;StaticMeshActor_UAID_580205FF822F850F03_1093258329;;60;0
+16;GECTI;2. Kat Ofis;yuzey;drawer_cabinet;2382;1797;757;StaticMeshActor_UAID_580205FF822F9A0403_1138781279;;60;4
+17;GECTI;2. Kat Ofis;yuzey;painted_wooden_cabinet;1965;1440;762;StaticMeshActor_UAID_580205FF822F860F03_1286407764;;60;1
+18;GECTI;2. Kat Ofis;yuzey;painted_wooden_cabinet;1953;1468;735;StaticMeshActor_UAID_580205FF822F860F03_1286407764;;60;3
+19;GECTI;2. Kat Ofis;yuzey;GreenChair_01_1k;2390;1373;688;StaticMeshActor_UAID_10B676842294A02103_1961385303;;60;1
+20;GECTI;2. Kat Ofis;yuzey;cardboard_box_01_1k;2529;1723;709;StaticMeshActor_UAID_10B676842294A42103_1627802777;;40;1
+21;GECTI;1. Kat Salon;dolap;vintage_cabinet_01_door_05;498;1739;388;StaticMeshActor_UAID_580205FF822F9D0403_1469607142;;60;0
+22;GECTI;1. Kat Salon;dolap;painted_wooden_cabinet_door_02;509;2788;368;StaticMeshActor_UAID_580205FF822F860F03_1278394657;;60;0
+23;GECTI;1. Kat Salon;sandik;treasure_chest_lid;112;2344;353;StaticMeshActor_UAID_580205FF822F9D0403_1427471120;;32;0
+24;GECTI;1. Kat Salon;cekmece;GothicCommode_01_door01;449;3068;441;StaticMeshActor_UAID_580205FF822F9D0403_1469714154;;60;0
+25;GECTI;1. Kat Salon;dolap;painted_wooden_cabinet_door_01;509;2732;368;StaticMeshActor_UAID_580205FF822F860F03_1278384656;;60;0
+26;GECTI;1. Kat Salon;dolap;vintage_cabinet_01_door_07;498;1832;388;StaticMeshActor_UAID_580205FF822F9D0403_1469622144;;60;0
+27;GECTI;1. Kat Salon;dolap;tv_stand_door_02;490;2219;365;StaticMeshActor_UAID_580205FF822FD41503_1784798322;;60;0
+28;GECTI;1. Kat Salon;cekmece;GothicCommode_01_door03;426;3079;378;StaticMeshActor_UAID_580205FF822F9D0403_1469727156;;60;0
+29;GECTI;1. Kat Salon;dolap;vintage_cabinet_01_door_02;498;1880;388;StaticMeshActor_UAID_580205FF822F9D0403_1469585139;;60;0
+30;GECTI;1. Kat Salon;dolap;tv_stand_door_01;490;2010;365;StaticMeshActor_UAID_580205FF822FD41503_1784798321;;60;0
+31;GECTI;1. Kat Salon;cekmece;GothicCommode_01_door02;426;3095;409;StaticMeshActor_UAID_580205FF822F9D0403_1469720155;;60;3
+32;GECTI;1. Kat Salon;dolap;vintage_cabinet_01_door_06;498;1793;388;StaticMeshActor_UAID_580205FF822F9D0403_1469615143;;60;0
+33;GECTI;1. Kat Salon;yuzey;vintage_sofa_23mb;122;2157;389;StaticMeshActor_UAID_580205FF822F93FB02_2114328440;;37;0
+34;GECTI;1. Kat Salon;yuzey;Rockingchair_01_2k;470;1641;394;StaticMeshActor_UAID_580205FF822F9A0403_1300962418;;60;1
+35;GECTI;1. Kat Salon;yuzey;ancient_terracotta_vase;492;1997;452;StaticMeshActor_UAID_580205FF822F94FB02_1896184620;;60;0
+36;GECTI;1. Kat Salon;yuzey;side_table_01_2k;87;1923;406;StaticMeshActor_UAID_580205FF822F9D0403_1469824163;;46;1
+37;GECTI;1. Kat Salon;yuzey;ArmChair_01_2k;199;2477;401;StaticMeshActor_UAID_10B676842294A02103_1836279256;;60;2
+38;GECTI;1. Kat Salon;yuzey;SM_Oda1_Salon_SomineTas;95;2508;474;StaticMeshActor_UAID_10B676842294A02103_1835144242;;36;2
+39;GECTI;1. Kat Salon;yuzey;SM_Oda1_Salon_SomineTas;86;2571;437;StaticMeshActor_UAID_10B676842294A02103_1835144242;;33;0
+40;GECTI;1. Kat Salon;yuzey;painted_wooden_cabinet;505;2760;469;StaticMeshActor_UAID_580205FF822F860F03_1278369655;;60;5
+41;GECTI;1. Kat Salon;yuzey;tv_stand_Govde;490;2023;450;StaticMeshActor_UAID_580205FF822F94FB02_1579830617;;60;0
+42;GECTI;1. Kat Salon;yuzey;tv_stand_Govde;515;2024;408;StaticMeshActor_UAID_580205FF822F94FB02_1579830617;;60;2
+43;GECTI;1. Kat Salon;yuzey;SM_Mug_Full;258;2886;430;StaticMeshActor_UAID_580205FF822F171703_1679329181;;54;0
+44;GECTI;1. Kat Salon;yuzey;SM_Mug_Full;262;2886;465;StaticMeshActor_UAID_580205FF822F171703_1679329181;;54;0
+45;GECTI;1. Kat Salon;yuzey;GothicCommode_01;451;3067;472;StaticMeshActor_UAID_580205FF822F9D0403_1469706153;;60;3
+46;GECTI;1. Kat Salon;yuzey;dining_table;250;2911;429;StaticMeshActor_UAID_580205FF822F9D0403_1955129254;;43;1
+47;GECTI;1. Kat Salon;yuzey;vintage_cabinet_01_body;497;1882;442;StaticMeshActor_UAID_580205FF822F9D0403_1469572137;;60;5
+48;GECTI;1. Kat Salon;yuzey;vintage_cabinet_01_body;499;1800;414;StaticMeshActor_UAID_580205FF822F9D0403_1469572137;;60;1
+49;GECTI;1. Kat Salon;yuzey;side_table_01_2k;118;2639;407;StaticMeshActor_UAID_10B676842294A42103_1579601669;;41;8
+50;GECTI;1. Kat Salon;yuzey;dining_chair_02_2k;213;2798;396;StaticMeshActor_UAID_10B676842294A42103_1581011670;;50;3
+51;GECTI;1. Kat Salon;yuzey;dining_chair_02_2k;190;2902;396;StaticMeshActor_UAID_10B676842294A42103_1582183671;;32;2
+52;GECTI;1. Kat Salon;yuzey;dining_chair_02_2k;344;2857;397;StaticMeshActor_UAID_10B676842294A42103_1583373672;;58;1
+53;GECTI;1. Kat Salon;yuzey;dining_chair_02_2k;270;2961;397;StaticMeshActor_UAID_10B676842294A42103_1584572673;;38;3
+54;GECTI;1. Kat Salon;yuzey;ClassicConsole_01_1k;211;1583;447;StaticMeshActor_UAID_10B676842294A42103_1585791674;;60;3
+55;GECTI;1. Kat Kütüphane;yuzey;SM_SomineTas;1565;2972;474;StaticMeshActor_UAID_10B6768422949E2103_1693764573;;60;5
+56;GECTI;1. Kat Kütüphane;yuzey;side_table_01_2k;1550;2663;407;StaticMeshActor_UAID_10B6768422949E2103_1351192553;;60;0
+57;GECTI;1. Kat Kütüphane;yuzey;wooden_bookcases_with_books;855;2679;457;StaticMeshActor_UAID_580205FF822F2CFB02_1722469329;;49;1
+58;GECTI;1. Kat Kütüphane;yuzey;wooden_bookcases_with_books;882;2683;412;StaticMeshActor_UAID_580205FF822F2CFB02_1722469329;;45;0
+59;GECTI;1. Kat Kütüphane;yuzey;game_ready_rustic_table_with_chairs;1094;2884;417;StaticMeshActor_UAID_580205FF822F2CFB02_2017140332;;60;0
+60;GECTI;1. Kat Kütüphane;yuzey;ArmChair_01_2k;1551;2751;399;StaticMeshActor_UAID_580205FF822F9A0403_1138595272;;60;1
+61;GECTI;1. kat koridoru;yuzey;ClassicConsole_01_1k;1230;2280;446;StaticMeshActor_UAID_580205FF822F860F03_1281890691;;60;6
+62;GECTI;2. Kat Depo;sandik;wooden_crate_02_lid;465;646;648;StaticMeshActor_UAID_10B6768422949F2103_1934487967;;51;0
+63;GECTI;2. Kat Depo;sandik;wooden_crate_02_lid;235;623;648;StaticMeshActor_UAID_580205FF822F9A0403_1138319253;;56;0
+64;GECTI;2. Kat Depo;sandik;wooden_crate_01_lid;277;600;647;StaticMeshActor_UAID_580205FF822F9A0403_1138504269;;56;0
+65;GECTI;2. Kat Depo;yuzey;wooden_barrels_01_barrel02;114;879;732;StaticMeshActor_UAID_580205FF822F990403_2052208073;;56;7
+66;GECTI;2. Kat Depo;yuzey;wooden_barrels_01_barrel01;117;731;731;StaticMeshActor_UAID_580205FF822F990403_2052179071;;48;8
+67;GECTI;2. Kat Depo;yuzey;Barrel_01_1k;130;1267;731;StaticMeshActor_UAID_580205FF822F860F03_1268325573;;60;3
+68;GECTI;2. Kat Depo;yuzey;barrel_03_1k;414;1266;734;StaticMeshActor_UAID_580205FF822F860F03_1268802575;;60;7
+69;GECTI;2. Kat Depo;yuzey;Shelf_01_1k;436;579;738;StaticMeshActor_UAID_580205FF822F860F03_1267585571;;34;1
+70;GECTI;2. Kat Ofis;yuzey;wooden_bookcases_with_books;2146;1096;726;StaticMeshActor_UAID_580205FF822F850F03_1093258329;;60;0
+71;GECTI;2. Kat Ofis;yuzey;cardboard_box_01_1k;2536;1730;708;StaticMeshActor_UAID_10B676842294A42103_1627802777;;39;5
+72;GECTI;1. Kat Tapınak;sandik;treasure_chest_lid;1538;3758;353;StaticMeshActor_UAID_580205FF822F990403_1591014039;;60;0
+73;GECTI;1. Kat Tapınak;dolap;GothicCabinet_01_door4;1145;4000;383;StaticMeshActor_UAID_580205FF822F980403_1908722819;;47;0
+74;GECTI;1. Kat Tapınak;dolap;GothicCabinet_01_door3;1222;4000;383;StaticMeshActor_UAID_580205FF822F980403_1908715818;;44;0
+75;GECTI;1. Kat Tapınak;dolap;GothicCabinet_01_door2;1136;4000;483;StaticMeshActor_UAID_580205FF822F980403_1908709817;;47;0
+76;GECTI;1. Kat Tapınak;dolap;GothicCabinet_01_door1;1213;4000;483;StaticMeshActor_UAID_580205FF822F980403_1908702816;;46;0
+77;GECTI;1. Kat Tapınak;yuzey;SM_Table;1247;3710;419;StaticMeshActor_UAID_580205FF822F980403_1908730820;;60;0
+78;GECTI;1. Kat Tapınak;yuzey;painted_wooden_bench_1k;1122;3523;417;StaticMeshActor_UAID_10B676842294A42103_1610836742;;60;1
+79;GECTI;1. Kat Tapınak;yuzey;painted_wooden_bench_1k;1298;3493;417;StaticMeshActor_UAID_10B676842294A42103_1612039743;;60;3
+80;GECTI;2. Kat Salon;dolap;vintage_cabinet_01_door_02;498;1878;681;StaticMeshActor_UAID_580205FF822F9D0403_1469650147;;60;0
+81;GECTI;2. Kat Salon;cekmece;GothicCommode_01_door01;433;3091;734;StaticMeshActor_UAID_580205FF822F9D0403_1469746158;;60;1
+82;GECTI;2. Kat Salon;dolap;vintage_cabinet_01_door_06;498;1779;681;StaticMeshActor_UAID_580205FF822F9D0403_1469675151;;60;0
+83;GECTI;2. Kat Salon;dolap;vintage_cabinet_01_door_05;498;1751;681;StaticMeshActor_UAID_580205FF822F9D0403_1469668150;;60;0
+84;GECTI;2. Kat Salon;cekmece;GothicCommode_01_door03;439;3082;671;StaticMeshActor_UAID_580205FF822F9D0403_1469763160;;60;0
+85;GECTI;2. Kat Salon;dolap;tv_stand_door_02;490;2233;660;StaticMeshActor_UAID_580205FF822FD41503_1784793320;;60;0
+86;GECTI;2. Kat Salon;cekmece;GothicCommode_01_door02;448;3080;702;StaticMeshActor_UAID_580205FF822F9D0403_1469755159;;60;0
+87;GECTI;2. Kat Salon;dolap;vintage_cabinet_01_door_04;521;1881;781;StaticMeshActor_UAID_580205FF822F9D0403_1469662149;;60;0
+88;GECTI;2. Kat Salon;dolap;painted_wooden_cabinet_door_02;509;2808;661;StaticMeshActor_UAID_580205FF822F860F03_1278464662;;60;0
+89;GECTI;2. Kat Salon;dolap;painted_wooden_cabinet_door_01;509;2732;661;StaticMeshActor_UAID_580205FF822F860F03_1278454661;;60;0
+90;GECTI;2. Kat Salon;dolap;tv_stand_door_01;490;1992;660;StaticMeshActor_UAID_580205FF822FD41503_1784782319;;60;0
+91;GECTI;2. Kat Salon;dolap;vintage_cabinet_01_door_01;521;1749;781;StaticMeshActor_UAID_580205FF822F9D0403_1469641146;;60;0
+92;GECTI;2. Kat Salon;dolap;vintage_cabinet_01_door_07;498;1838;681;StaticMeshActor_UAID_580205FF822F9D0403_1469682152;;60;0
+93;GECTI;2. Kat Salon;yuzey;painted_wooden_cabinet;521;2769;762;StaticMeshActor_UAID_580205FF822F860F03_1278439660;;60;0
+94;GECTI;2. Kat Salon;yuzey;dining_chair_02_2k;223;1973;691;StaticMeshActor_UAID_580205FF822FAD2003_1194166083;;60;1
+95;GECTI;2. Kat Salon;yuzey;SM_Mug_Full;261;2777;758;StaticMeshActor_UAID_580205FF822FAD2003_1194081079;;60;0
+96;GECTI;2. Kat Salon;yuzey;SM_Mug_Full;263;2778;723;StaticMeshActor_UAID_580205FF822FAD2003_1194081079;;60;0
+97;GECTI;2. Kat Salon;yuzey;GothicCommode_01;444;3063;765;StaticMeshActor_UAID_580205FF822F9D0403_1469739157;;60;1
+98;GECTI;2. Kat Salon;yuzey;Rockingchair_01_2k;493;1651;687;StaticMeshActor_UAID_580205FF822F9A0403_1300974419;;60;1
+99;GECTI;2. Kat Salon;yuzey;vintage_sofa_23mb;163;2069;684;StaticMeshActor_UAID_580205FF822F4F0303_1147328918;;42;1
+100;GECTI;2. Kat Salon;yuzey;ancient_terracotta_vase;490;1999;747;StaticMeshActor_UAID_580205FF822F4F0303_1147359935;;60;1
+101;GECTI;2. Kat Salon;yuzey;tv_stand_Govde;525;2151;745;StaticMeshActor_UAID_580205FF822F4F0303_1147503035;;60;4
+102;GECTI;2. Kat Salon;yuzey;tv_stand_Govde;518;2090;703;StaticMeshActor_UAID_580205FF822F4F0303_1147503035;;60;5
+103;GECTI;2. Kat Salon;yuzey;dining_table;254;2807;722;StaticMeshActor_UAID_580205FF822F9D0403_1955191262;;60;2
+104;GECTI;2. Kat Salon;yuzey;vintage_cabinet_01_body;499;1741;735;StaticMeshActor_UAID_580205FF822F9D0403_1469632145;;60;4
+105;GECTI;2. Kat Salon;yuzey;side_table_01_2k;112;1888;699;StaticMeshActor_UAID_580205FF822F9D0403_1469837164;;45;3
+106;GECTI;2. Kat Salon;yuzey;SM_Oda2_Salon_SomineTas;101;2535;766;StaticMeshActor_UAID_10B676842294A02103_1929809278;;28;0
+107;GECTI;2. Kat Salon;yuzey;SM_Oda2_Salon_SomineTas;85;2462;729;StaticMeshActor_UAID_10B676842294A02103_1929809278;;26;0
+108;GECTI;2. Kat Salon;yuzey;ArmChair_01_2k;226;2443;694;StaticMeshActor_UAID_10B676842294A02103_1930580289;;60;1
+109;GECTI;2. Kat Salon;yuzey;dining_chair_02_2k;288;2870;689;StaticMeshActor_UAID_10B676842294A42103_1615141745;;60;2
+110;GECTI;2. Kat Ofis;cekmece;antique_desk_drawer_07;2493;1453;704;StaticMeshActor_UAID_580205FF822FD41503_1785072341;;44;4
+111;GECTI;2. Kat Ofis;cekmece;antique_desk_drawer_09;2489;1444;665;StaticMeshActor_UAID_580205FF822FD41503_1785083343;;42;5
+112;GECTI;2. Kat Ofis;cekmece;antique_desk_drawer_08;2494;1462;687;StaticMeshActor_UAID_580205FF822FD41503_1785079342;;45;3
+113;GECTI;2. Kat Ofis;yuzey;wooden_bookcases_with_books;2353;1088;726;StaticMeshActor_UAID_580205FF822F850F03_1093272331;;60;1
+114;GECTI;2. Kat Kütüphane;yuzey;ArmChair_01_2k;1545;2719;692;StaticMeshActor_UAID_580205FF822F9A0403_1138609273;;60;1
+115;GECTI;2. Kat Kütüphane;yuzey;SM_SomineTas;1573;2942;766;StaticMeshActor_UAID_10B676842294A02103_1530576218;;60;5
+116;GECTI;2. Kat Kütüphane;yuzey;round_wooden_table_01;1147;2905;713;StaticMeshActor_UAID_10B676842294A42103_1635462791;;60;0
+117;GECTI;2. Kat Kütüphane;yuzey;gallinera_chair_1k;1234;2849;690;StaticMeshActor_UAID_10B676842294A42103_1638032793;;60;8
+118;GECTI;2. Kat Kütüphane;yuzey;gallinera_chair_1k;1087;3001;690;StaticMeshActor_UAID_10B676842294A42103_1639260794;;60;1
+119;GECTI;2. Kat Depo;yuzey;wooden_ladder_02_1k;516;1048;699;StaticMeshActor_UAID_10B6768422949F2103_1933329965;;60;1
+120;GECTI;2. Kat Depo;yuzey;wooden_barrels_01_barrel01;111;749;733;StaticMeshActor_UAID_580205FF822F990403_2052179071;;49;5
+121;GECTI;2. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_01;1597;1466;703;StaticMeshActor_UAID_580205FF822FEB0F03_1522399224;;60;0
+122;GECTI;2. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_01;1160;1083;703;StaticMeshActor_UAID_580205FF822FEB0F03_1520970112;;60;0
+123;GECTI;2. Kat Güvenlik Odası;sandik;wooden_military_crate_lid;1533;1726;652;StaticMeshActor_UAID_580205FF822FEB0F03_1520237053;;60;0
+124;GECTI;2. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_01;1558;1082;703;StaticMeshActor_UAID_580205FF822FEB0F03_1521389145;;58;8
+125;GECTI;2. Kat Güvenlik Odası;yuzey;cardboard_box_01_1k;1612;1793;708;StaticMeshActor_UAID_580205FF822FEB0F03_1522043197;;60;2
+126;GECTI;2. Kat Güvenlik Odası;yuzey;metal_stool_01_1k;1507;1392;732;StaticMeshActor_UAID_580205FF822FEB0F03_1522067199;;60;0
+127;GECTI;2. Kat Güvenlik Odası;yuzey;metal_office_desk;838;1102;725;StaticMeshActor_UAID_580205FF822FEB0F03_1520556079;;60;1
+128;GECTI;2. Kat Güvenlik Odası;yuzey;steel_frame_shelves_02_1k;1434;1806;761;StaticMeshActor_UAID_580205FF822FEB0F03_1522080200;;60;1
+129;GECTI;2. Kat Güvenlik Odası;yuzey;steel_frame_shelves_02_1k;1443;1811;711;StaticMeshActor_UAID_580205FF822FEB0F03_1522080200;;60;0
+130;GECTI;2. Kat Güvenlik Odası;yuzey;steel_frame_shelves_03;832;1400;755;StaticMeshActor_UAID_580205FF822FEB0F03_1521702169;;60;1
+131;GECTI;2. Kat Güvenlik Odası;yuzey;metal_stool_01_1k;1492;1179;731;StaticMeshActor_UAID_580205FF822FEB0F03_1520832101;;49;2
+132;GECTI;2. Kat Güvenlik Odası;yuzey;metal_office_desk;1619;1317;725;StaticMeshActor_UAID_580205FF822FEB0F03_1521524155;;60;6
+133;GECTI;2. Kat Güvenlik Odası;yuzey;metal_office_desk;1115;1099;725;StaticMeshActor_UAID_580205FF822FEB0F03_1520993114;;60;1
+134;GECTI;2. Kat Güvenlik Odası;yuzey;office_chair;1085;1152;686;StaticMeshActor_UAID_580205FF822FEB0F03_1521350142;;60;0
+135;GECTI;2. Kat Güvenlik Odası;yuzey;steel_frame_shelves_02_1k;1359;1802;761;StaticMeshActor_UAID_580205FF822FEB0F03_1521196130;;60;2
+136;GECTI;2. Kat Güvenlik Odası;yuzey;steel_frame_shelves_02_1k;1387;1797;711;StaticMeshActor_UAID_580205FF822FEB0F03_1521196130;;60;1
+137;GECTI;1. Kat Güvenlik Odası;sandik;wooden_military_crate_lid;1547;1720;357;StaticMeshActor_UAID_580205FF822F9B0F03_1904984101;;60;0
+138;GECTI;1. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_04;1598;1306;408;StaticMeshActor_UAID_580205FF822F9B0F03_1904344075;;56;0
+139;GECTI;1. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_04;1409;1080;408;StaticMeshActor_UAID_580205FF822F9B0F03_1903201023;;60;0
+140;GECTI;1. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_01;1599;1245;408;StaticMeshActor_UAID_580205FF822F9B0F03_1904091063;;54;0
+141;GECTI;1. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_01;1592;1450;408;StaticMeshActor_UAID_580205FF822F9B0F03_1904318072;;60;0
+142;GECTI;1. Kat Güvenlik Odası;yuzey;metal_stool_01_1k;1502;1174;439;StaticMeshActor_UAID_580205FF822F9B0F03_1904486084;;48;3
+143;GECTI;1. Kat Güvenlik Odası;yuzey;metal_office_desk;1138;1109;430;StaticMeshActor_UAID_580205FF822F9B0F03_1903052010;;60;1
+144;GECTI;1. Kat Güvenlik Odası;yuzey;steel_frame_shelves_02_1k;1372;1816;466;StaticMeshActor_UAID_580205FF822F9B0F03_1904761093;;60;0
+145;GECTI;1. Kat Güvenlik Odası;yuzey;steel_frame_shelves_02_1k;1377;1810;416;StaticMeshActor_UAID_580205FF822F9B0F03_1904761093;;60;0
+146;GECTI;1. Kat Güvenlik Odası;yuzey;office_chair;1081;1151;393;StaticMeshActor_UAID_580205FF822F990F03_1814168670;;60;1
+147;GECTI;1. Kat Güvenlik Odası;yuzey;metal_office_desk;1566;1463;430;StaticMeshActor_UAID_580205FF822F9B0F03_1904308071;;60;1
+148;GECTI;1. Kat Güvenlik Odası;yuzey;cardboard_box_01_1k;1611;1791;416;StaticMeshActor_UAID_580205FF822F9B0F03_1904892098;;60;1
+149;GECTI;1. Kat Güvenlik Odası;yuzey;metal_stool_01_1k;1505;1399;439;StaticMeshActor_UAID_580205FF822F9B0F03_1904506085;;60;4
+150;GECTI;1. Kat Güvenlik Odası;yuzey;steel_frame_shelves_02_1k;1452;1791;466;StaticMeshActor_UAID_580205FF822F9B0F03_1904781094;;60;5
+151;GECTI;1. Kat Güvenlik Odası;yuzey;steel_frame_shelves_02_1k;1450;1796;416;StaticMeshActor_UAID_580205FF822F9B0F03_1904781094;;60;0
+152;GECTI;1. Kat Yatak Odası;sandik;treasure_chest_lid;2170;2742;354;StaticMeshActor_UAID_10B676842294A42103_1592780697;;60;0
+153;GECTI;1. Kat Yatak Odası;cekmece;GothicCommode_01_door01;2209;2306;442;StaticMeshActor_UAID_10B676842294A42103_1593984700;;60;0
+154;GECTI;1. Kat Yatak Odası;yuzey;classic_chair;2128;2539;411;StaticMeshActor_UAID_580205FF822FE8FA02_1405572356;;51;0
+155;GECTI;1. Kat Yatak Odası;yuzey;nightstand_Govde;2534;2561;421;StaticMeshActor_UAID_580205FF822F9A0403_1187464344;;60;2
+156;GECTI;1. Kat Yatak Odası;yuzey;dressing_Govde;2031;2541;445;StaticMeshActor_UAID_580205FF822FE6FA02_1382074994;;34;0
+157;GECTI;1. Kat Yatak Odası;yuzey;painted_wooden_cabinet_02;2086;2294;457;StaticMeshActor_UAID_10B676842294A02103_1850991263;;60;4
+158;GECTI;1. Kat Yatak Odası;yuzey;GothicBed_01_1k;2061;2726;396;StaticMeshActor_UAID_10B676842294A42103_1590296688;;39;0
+159;GECTI;1. Kat Yatak Odası;yuzey;GothicCommode_01;2167;2300;473;StaticMeshActor_UAID_10B676842294A42103_1592802699;;60;0
+160;GECTI;1. Kat Kütüphane;yuzey;SM_SomineTas;1578;2906;437;StaticMeshActor_UAID_10B6768422949E2103_1693764573;;60;12
+161;GECTI;1. Kat Kütüphane;yuzey;game_ready_rustic_table_with_chairs;1042;2919;402;StaticMeshActor_UAID_580205FF822F2CFB02_2017140332;;60;2
+162;GECTI;2. Kat Çocuk Odası;cekmece;rustic_desk_drawer_03;2500;3451;658;StaticMeshActor_UAID_580205FF822FD41503_1785017334;;16;1
+163;GECTI;2. Kat Çocuk Odası;cekmece;rustic_desk_drawer_01;2530;3468;716;StaticMeshActor_UAID_580205FF822FD41503_1785017332;;11;0
+164;GECTI;2. Kat Çocuk Odası;yuzey;wheelchair_01_2k;2010;3481;703;StaticMeshActor_UAID_580205FF822F9A0403_1213469385;;60;1
+165;GECTI;2. Kat Çocuk Odası;yuzey;rustic_desk_Govde;2517;3620;744;StaticMeshActor_UAID_580205FF822F4F0303_1147393960;;18;1
+166;GECTI;2. Kat Çocuk Odası;yuzey;rustic_desk_Govde;2510;3393;743;StaticMeshActor_UAID_580205FF822F4F0303_1147381951;;17;0
+167;GECTI;2. Kat Çocuk Odası;yuzey;old_wooden_chair;2419;3383;699;StaticMeshActor_UAID_580205FF822F4F0303_1147579073;;39;0
+168;GECTI;2. Kat Çocuk Odası;yuzey;SchoolChair_01_1k;2303;3558;694;StaticMeshActor_UAID_10B676842294A42103_1625166772;;60;3
+169;GECTI;2. Kat Çocuk Odası;yuzey;SchoolChair_01_1k;2379;3524;695;StaticMeshActor_UAID_10B676842294A42103_1626421773;;56;3
+170;GECTI;2. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_04;1567;1317;703;StaticMeshActor_UAID_580205FF822FEB0F03_1520860103;;56;0
+171;GECTI;2. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_01;1583;1251;703;StaticMeshActor_UAID_580205FF822FEB0F03_1521980192;;50;0
+172;GECTI;2. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_01;954;1088;703;StaticMeshActor_UAID_580205FF822FEB0F03_1522169207;;60;0
+173;GECTI;2. Kat Güvenlik Odası;yuzey;television_02_1k;855;1079;762;StaticMeshActor_UAID_580205FF822FEB0F03_1520682089;;60;0
+174;GECTI;2. Kat Güvenlik Odası;yuzey;cardboard_box_01_1k;1618;1787;710;StaticMeshActor_UAID_580205FF822FEB0F03_1522043197;;60;2
+175;GECTI;2. Kat Güvenlik Odası;yuzey;television_02_1k;1436;1079;763;StaticMeshActor_UAID_580205FF822FEB0F03_1520731093;;60;0
+176;GECTI;2. Kat Güvenlik Odası;yuzey;metal_office_desk;1460;1105;725;StaticMeshActor_UAID_580205FF822FEB0F03_1521456150;;59;0
+177;GECTI;1. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_01;1173;1106;408;StaticMeshActor_UAID_580205FF822F9B0F03_1903061011;;60;0
+178;GECTI;1. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_01;1561;1086;408;StaticMeshActor_UAID_580205FF822F9B0F03_1903170020;;59;6
+179;GECTI;1. Kat Güvenlik Odası;yuzey;steel_frame_shelves_03;835;1503;417;StaticMeshActor_UAID_580205FF822F9B0F03_1904615086;;60;1
+180;GECTI;1. Kat Güvenlik Odası;yuzey;television_02_1k;1134;1079;468;StaticMeshActor_UAID_580205FF822F9B0F03_1903390034;;60;7
+181;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_02;-117;3802;702;StaticMeshActor_UAID_580205FF822FCE1503_1402635300;;41;3
+182;GECTI;2. Kat Mutfak;yuzey;K_AltKapi40;-140;3995;692;StaticMeshActor_UAID_580205FF822F880F03_1794566560;;51;5
+183;GECTI;2. Kat Mutfak;yuzey;SM_Kitchen_Stove_03;424;3618;733;StaticMeshActor_UAID_10B676842294200B03_1502019448;;60;0
+184;GECTI;2. Kat Mutfak;yuzey;SM_Kitchen_Stove_03;419;3614;679;StaticMeshActor_UAID_10B676842294200B03_1502019448;;60;6
+185;GECTI;2. Kat Mutfak;yuzey;dining_table;347;3969;707;StaticMeshActor_UAID_580205FF822F860F03_1937194945;;60;0
+186;GECTI;2. Kat Mutfak;yuzey;SM_Shelf_Tall_01;500;3869;759;StaticMeshActor_UAID_580205FF822FE01503_1723882431;;60;3
+187;GECTI;2. Kat Mutfak;yuzey;SM_Shelf_Tall_01;497;3886;721;StaticMeshActor_UAID_580205FF822FE01503_1723882431;;60;1
+188;GECTI;2. Kat Mutfak;yuzey;painted_wooden_chair_01_2k;311;4090;689;StaticMeshActor_UAID_10B676842294A42103_1617046752;;60;1
+189;GECTI;2. Kat Mutfak;yuzey;painted_wooden_chair_01_2k;258;4180;692;StaticMeshActor_UAID_10B676842294A42103_1618262753;;60;0
+190;GECTI;2. Kat Mutfak;yuzey;wooden_stool_01_1k;477;4307;686;StaticMeshActor_UAID_10B676842294A42103_1619444754;;40;1
+191;GECTI;1. Kat Güvenlik Odası;yuzey;metal_office_desk;837;1101;430;StaticMeshActor_UAID_580205FF822F9B0F03_1902947001;;60;3
+192;GECTI;1. Kat Güvenlik Odası;yuzey;metal_office_desk;1572;1150;430;StaticMeshActor_UAID_580205FF822F9B0F03_1904058062;;51;1
+193;GECTI;1. Kat Güvenlik Odası;yuzey;steel_frame_shelves_02_1k;786;1096;466;StaticMeshActor_UAID_580205FF822F9B0F03_1904662090;;60;1
+194;GECTI;2. Kat Yatak Odası;cekmece;nightstand_drawer_02;2543;2557;692;StaticMeshActor_UAID_580205FF822FDB1503_1882189551;;55;0
+195;GECTI;2. Kat Yatak Odası;cekmece;nightstand_drawer_01;2537;2552;669;StaticMeshActor_UAID_580205FF822FD41503_1785133353;;58;1
+196;GECTI;2. Kat Yatak Odası;cekmece;dressing_drawer_02;2009;2459;728;StaticMeshActor_UAID_580205FF822FDA1503_1195405376;;45;0
+197;GECTI;2. Kat Yatak Odası;yuzey;dressing_Govde;2016;2553;740;StaticMeshActor_UAID_580205FF822F4F0303_1147537052;;49;1
+198;GECTI;2. Kat Yatak Odası;yuzey;painted_wooden_cabinet_02;2091;2304;687;StaticMeshActor_UAID_10B676842294A02103_1944292296;;60;0
+199;GECTI;2. Kat Yatak Odası;yuzey;classic_chair;2133;2499;704;StaticMeshActor_UAID_580205FF822F4F0303_1147399965;;60;2
+200;GECTI;2. Kat Yatak Odası;yuzey;vintage_day_bed_1k;1993;2758;694;StaticMeshActor_UAID_10B676842294A42103_1623185758;;60;1
+201;GECTI;2. Kat Yatak Odası;yuzey;vintage_day_bed_1k;1990;2660;717;StaticMeshActor_UAID_10B676842294A42103_1623185758;;56;1
+202;GECTI;1. Kat Merdiven;yuzey;SM_Barrel_01;589;697;426;StaticMeshActor_UAID_580205FF822F9A0303_1597579167;;57;2
+203;GECTI;1. Kat Merdiven;yuzey;SM_Oda1_Merdiven_Basamak;1210;805;424;StaticMeshActor_UAID_10B676842294A02103_1504629193;;60;1
+204;GECTI;1. Kat Merdiven;yuzey;SM_Oda1_Merdiven_Basamak;1230;740;406;StaticMeshActor_UAID_10B676842294A02103_1504629193;;60;4
+205;GECTI;1. Kat Merdiven;yuzey;;660;614;432;SkeletalMeshActor_UAID_580205FF822F9A0303_1596040164;;38;0
+206;GECTI;1. Kat Merdiven;yuzey;;660;614;491;SkeletalMeshActor_UAID_580205FF822F9A0303_1596040164;;38;0
+207;GECTI;2. Kat Çocuk Odası;cekmece;rustic_desk_drawer_02;2516;3643;689;StaticMeshActor_UAID_580205FF822FD41503_1784987324;;19;1
+208;GECTI;2. Kat Çocuk Odası;cekmece;rustic_desk_drawer_03;2525;3634;659;StaticMeshActor_UAID_580205FF822FD41503_1784992325;;18;2
+209;GECTI;2. Kat Çocuk Odası;cekmece;rustic_desk_drawer_01;2496;3652;717;StaticMeshActor_UAID_580205FF822FD41503_1784977323;;21;0
+210;GECTI;1. Kat Salon;yuzey;dining_chair_02_2k;279;2956;396;StaticMeshActor_UAID_10B676842294A42103_1584572673;;39;6
+211;GECTI;1. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_04;800;1088;408;StaticMeshActor_UAID_580205FF822F9B0F03_1902990005;;60;0
+212;GECTI;1. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_04;1028;1089;408;StaticMeshActor_UAID_580205FF822F9B0F03_1903091014;;60;0
+213;GECTI;1. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_01;951;1108;408;StaticMeshActor_UAID_580205FF822F9B0F03_1902962002;;60;0
+214;GECTI;1. Kat Güvenlik Odası;yuzey;television_02_1k;849;1079;468;StaticMeshActor_UAID_580205FF822F9B0F03_1903263028;;60;1
+215;GECTI;2. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_04;1417;1079;703;StaticMeshActor_UAID_580205FF822FEB0F03_1521650165;;60;0
+216;GECTI;2. Kat Mutfak;yuzey;fridge;487;3528;752;StaticMeshActor_UAID_580205FF822F860F03_1937028927;;60;0
+217;GECTI;2. Kat Mutfak;yuzey;SM_Kitchen_Stove_03;430;3634;686;StaticMeshActor_UAID_10B676842294200B03_1502019448;;60;5
+218;GECTI;1. kat koridoru;yuzey;wooden_bookshelf_worn_1k;999;2316;447;StaticMeshActor_UAID_580205FF822F860F03_1281230681;;60;6
+219;GECTI;1. kat koridoru;yuzey;wooden_bookshelf_worn_1k;1068;2317;418;StaticMeshActor_UAID_580205FF822F860F03_1281230681;;60;4
+220;GECTI;2. Kat Depo;yuzey;wooden_barrels_01_barrel02;107;872;733;StaticMeshActor_UAID_580205FF822F990403_2052208073;;54;7
+221;GECTI;2. Kat Lavabo;yuzey;banyo_Govde;2294;593;685;StaticMeshActor_UAID_580205FF822F4F0303_1147484021;;46;4
+222;GECTI;2. Kat Lavabo;yuzey;banyo_Govde;2302;596;721;StaticMeshActor_UAID_580205FF822F4F0303_1147484021;;49;0
+223;GECTI;2. Kat Lavabo;yuzey;painted_wooden_nightstand;2349;999;715;StaticMeshActor_UAID_10B676842294A02103_1999568308;;60;1
+224;GECTI;2. Kat Lavabo;yuzey;banyo_Govde;2268;616;732;StaticMeshActor_UAID_580205FF822F4F0303_1147484021;;58;9
+225;GECTI;1. Kat Güvenlik Odası;yuzey;television_02_1k;1437;1079;468;StaticMeshActor_UAID_580205FF822F9B0F03_1903434036;;60;0
+226;GECTI;1. Kat Güvenlik Odası;yuzey;television_02_1k;927;1079;468;StaticMeshActor_UAID_580205FF822F9B0F03_1903307030;;60;0
+227;GECTI;2. Kat Güvenlik Odası;yuzey;television_02_1k;934;1079;763;StaticMeshActor_UAID_580205FF822FEB0F03_1521302138;;60;0
+228;GECTI;2. Kat Güvenlik Odası;yuzey;metal_office_desk;1562;1246;725;StaticMeshActor_UAID_580205FF822FEB0F03_1521167128;;49;3
+229;GECTI;2. Kat Tapınak;dolap;GothicCabinet_01_door1;1215;4000;775;StaticMeshActor_UAID_580205FF822F980403_1908743822;;42;0
+230;GECTI;2. Kat Tapınak;dolap;GothicCabinet_01_door4;1130;4000;676;StaticMeshActor_UAID_580205FF822F980403_1908764825;;46;0
+231;GECTI;2. Kat Tapınak;dolap;GothicCabinet_01_door2;1132;4000;775;StaticMeshActor_UAID_580205FF822F980403_1908748823;;47;0
+232;GECTI;2. Kat Tapınak;dolap;GothicCabinet_01_door3;1219;4000;676;StaticMeshActor_UAID_580205FF822F980403_1908756824;;44;0
+233;GECTI;2. Kat Tapınak;sandik;treasure_chest_lid;1535;3749;645;StaticMeshActor_UAID_580205FF822F990403_1591105052;;60;0
+234;GECTI;2. Kat Tapınak;yuzey;SM_Table;1126;3753;711;StaticMeshActor_UAID_580205FF822F980403_1908771826;;60;0
+235;GECTI;2. Kat Tapınak;yuzey;WoodenChair_01_1k;1330;3546;710;StaticMeshActor_UAID_10B676842294A42103_1632463789;;60;1
+236;GECTI;2. Kat Kütüphane;yuzey;ArmChair_01_2k;1510;2748;693;StaticMeshActor_UAID_580205FF822F9A0403_1138609273;;60;1
+237;GECTI;2. Kat Kütüphane;yuzey;wooden_bookcases_with_books;842;2714;707;StaticMeshActor_UAID_580205FF822F4F0303_1147355933;;49;1
+238;GECTI;1. Kat Mutfak;yuzey;SM_Shelf_Tall_01;507;3873;466;StaticMeshActor_UAID_10B6768422941C0B03_1333123571;;60;8
+239;GECTI;1. Kat Mutfak;yuzey;SM_Shelf_Tall_01;500;3953;428;StaticMeshActor_UAID_10B6768422941C0B03_1333123571;;60;4
+240;GECTI;1. Kat Mutfak;yuzey;SM_Kitchen_Stove_03;433;3593;440;StaticMeshActor_UAID_10B676842294200B03_1502006447;;60;2
+241;GECTI;2. kat koridoru;yuzey;SM_Barrel_01;620;686;647;StaticMeshActor_UAID_580205FF822FAD2003_1194244087;;47;1
+242;GECTI;2. kat koridoru;yuzey;SM_Oda1_Merdiven_Basamak;1040;744;571;StaticMeshActor_UAID_10B676842294A02103_1504629193;;60;12
+243;GECTI;2. Kat Kütüphane;yuzey;wooden_bookcases_with_books;871;2671;752;StaticMeshActor_UAID_580205FF822F4F0303_1147355933;;47;1
+244;GECTI;2. Kat Tapınak;yuzey;painted_wooden_bench_1k;1130;3571;694;StaticMeshActor_UAID_10B676842294A42103_1633656790;;60;1
+245;GECTI;2. Kat Güvenlik Odası;yuzey;steel_frame_shelves_02_1k;785;1097;761;StaticMeshActor_UAID_580205FF822FEB0F03_1521689168;;60;2
+246;GECTI;1. Kat Yatak Odası;cekmece;GothicCommode_01_door02;2181;2300;410;StaticMeshActor_UAID_10B676842294A42103_1595183701;;60;4
+247;GECTI;1. Kat Yatak Odası;cekmece;GothicCommode_01_door03;2189;2302;379;StaticMeshActor_UAID_10B676842294A42103_1596351702;;60;4
+248;GECTI;1. Kat Yatak Odası;yuzey;painted_wooden_cabinet_02;2085;2311;395;StaticMeshActor_UAID_10B676842294A02103_1850991263;;58;2
+249;GECTI;1. Kat Lavabo;yuzey;painted_wooden_nightstand;2357;1009;423;StaticMeshActor_UAID_10B676842294A02103_1908067275;;60;1
+250;GECTI;1. Kat Lavabo;yuzey;banyo_Govde;2331;597;426;StaticMeshActor_UAID_580205FF822F21FB02_1795943360;;50;1
+251;GECTI;1. Kat Lavabo;yuzey;banyo_Govde;2284;606;437;StaticMeshActor_UAID_580205FF822F21FB02_1795943360;;60;1
+252;GECTI;1. Kat Lavabo;yuzey;toilet;2497;600;415;StaticMeshActor_UAID_580205FF822F22FB02_1494872540;;24;0
+253;GECTI;1. Kat Lavabo;yuzey;wooden_stool_01_1k;2288;989;395;StaticMeshActor_UAID_10B676842294A42103_1604611726;;60;7
+254;GECTI;1. Kat Salon;dolap;vintage_cabinet_01_door_04;521;1884;488;StaticMeshActor_UAID_580205FF822F9D0403_1469601141;;60;0
+255;GECTI;1. Kat Salon;dolap;vintage_cabinet_01_door_01;521;1758;488;StaticMeshActor_UAID_580205FF822F9D0403_1469580138;;60;0
+256;GECTI;1. Kat Mutfak;yuzey;dining_table;304;4029;414;StaticMeshActor_UAID_580205FF822F860F03_1937182944;;60;0
+257;GECTI;1. Kat Mutfak;yuzey;painted_wooden_chair_01_2k;479;4247;397;StaticMeshActor_UAID_10B676842294A42103_1587710681;;57;1
+258;GECTI;1. Kat Mutfak;yuzey;painted_wooden_chair_01_2k;230;4009;396;StaticMeshActor_UAID_10B676842294A42103_1589001682;;60;1
+259;GECTI;2. kat koridoru;yuzey;wooden_bookshelf_worn_1k;1067;2275;740;StaticMeshActor_UAID_580205FF822F860F03_1281290682;;60;4
+260;GECTI;2. kat koridoru;yuzey;wooden_bookshelf_worn_1k;1020;2303;711;StaticMeshActor_UAID_580205FF822F860F03_1281290682;;60;0
+261;GECTI;2. kat koridoru;yuzey;ClassicConsole_01_1k;1167;2299;739;StaticMeshActor_UAID_580205FF822F860F03_1281920692;;60;0
+262;GECTI;2. kat koridoru;yuzey;SM_Barrel_01;612;706;719;StaticMeshActor_UAID_580205FF822FAD2003_1194244087;;52;3
+263;GECTI;2. kat koridoru;yuzey;;758;614;727;SkeletalMeshActor_UAID_580205FF822F9A0303_1598315168;;34;1
+264;GECTI;2. kat koridoru;yuzey;;758;614;786;SkeletalMeshActor_UAID_580205FF822F9A0303_1598315168;;34;2
+265;GECTI;2. Kat Salon;yuzey;dining_chair_02_2k;202;1973;693;StaticMeshActor_UAID_580205FF822FAD2003_1194166083;;60;1
+266;GECTI;2. Kat Salon;yuzey;vintage_cabinet_01_body;495;1792;707;StaticMeshActor_UAID_580205FF822F9D0403_1469632145;;60;4
+267;GECTI;1. Kat Güvenlik Odası;yuzey;metal_office_desk;1426;1105;430;StaticMeshActor_UAID_580205FF822F9B0F03_1903157019;;60;1
+268;GECTI;1. Kat Güvenlik Odası;yuzey;steel_frame_shelves_03;837;1402;460;StaticMeshActor_UAID_580205FF822F9B0F03_1904615086;;60;3
+269;GECTI;2. Kat Kütüphane;yuzey;SM_SomineTas;1557;3036;729;StaticMeshActor_UAID_10B676842294A02103_1530576218;;60;1
+270;GECTI;2. Kat Salon;sandik;treasure_chest_lid;120;2329;646;StaticMeshActor_UAID_580205FF822F9D0403_1427504124;;29;0
+271;GECTI;2. Kat Ofis;yuzey;antique_desk_Govde;2528;1403;720;StaticMeshActor_UAID_580205FF822F4F0303_1147435989;;29;1
+272;GECTI;1. Kat Ofis;cekmece;drawer_cabinet_drawer_04;2384;1806;400;StaticMeshActor_UAID_580205FF822F9A0403_1138771278;;60;6
+273;GECTI;1. Kat Ofis;cekmece;drawer_cabinet_drawer_03;2429;1820;417;StaticMeshActor_UAID_580205FF822F9A0403_1138764277;;60;2
+274;GECTI;1. Kat Ofis;cekmece;drawer_cabinet_drawer_02;2426;1814;435;StaticMeshActor_UAID_580205FF822F9A0403_1138756276;;60;3
+275;GECTI;1. Kat Ofis;cekmece;drawer_cabinet_drawer_01;2437;1807;452;StaticMeshActor_UAID_580205FF822F9A0403_1138749275;;60;0
+276;GECTI;1. Kat Ofis;dolap;painted_wooden_cabinet_door_01;1979;1471;368;StaticMeshActor_UAID_580205FF822F860F03_1286338760;;60;0
+277;GECTI;1. Kat Ofis;cekmece;antique_desk_drawer_07;2485;1462;409;StaticMeshActor_UAID_580205FF822FD41503_1785108350;;40;2
+278;GECTI;1. Kat Ofis;dolap;painted_wooden_cabinet_door_02;1979;1416;368;StaticMeshActor_UAID_580205FF822F860F03_1286352761;;60;0
+279;GECTI;1. Kat Ofis;yuzey;drawer_cabinet;2448;1821;464;StaticMeshActor_UAID_580205FF822F9A0403_1138741274;;60;7
+280;GECTI;1. Kat Ofis;yuzey;painted_wooden_cabinet;1977;1451;469;StaticMeshActor_UAID_580205FF822F860F03_1286322759;;60;3
+281;GECTI;1. Kat Ofis;yuzey;GreenChair_01_1k;2373;1409;398;StaticMeshActor_UAID_10B676842294A02103_1868890270;;60;4
+282;GECTI;1. Kat Ofis;yuzey;antique_desk_Govde;2502;1360;444;StaticMeshActor_UAID_580205FF822FE1FA02_1213199095;;33;1
+283;GECTI;1. Kat Ofis;yuzey;painted_wooden_shelves_1k;2264;1806;426;StaticMeshActor_UAID_10B676842294A42103_1602747723;;60;2
+284;GECTI;2. Kat Yatak Odası;cekmece;dressing_drawer_01;2018;2534;728;StaticMeshActor_UAID_580205FF822FDA1503_1195381375;;49;0
+285;GECTI;2. Kat Ofis;yuzey;wooden_bookcases_with_books;2368;1099;691;StaticMeshActor_UAID_580205FF822F850F03_1093272331;;60;1
+286;GECTI;2. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_04;1010;1099;703;StaticMeshActor_UAID_580205FF822FEB0F03_1521092122;;60;0
+287;GECTI;1. Kat Depo;sandik;wooden_crate_01_lid;266;590;354;StaticMeshActor_UAID_580205FF822F9A0403_1138478266;;52;0
+288;GECTI;1. Kat Depo;sandik;wooden_crate_02_lid;472;639;356;StaticMeshActor_UAID_10B6768422949F2103_1818137912;;51;0
+289;GECTI;1. Kat Depo;sandik;wooden_crate_02_lid;233;622;355;StaticMeshActor_UAID_580205FF822F9A0403_1138299251;;57;0
+290;GECTI;1. Kat Depo;yuzey;Shelf_01_1k;446;580;473;StaticMeshActor_UAID_580205FF822F860F03_1267549570;;43;6
+291;GECTI;1. Kat Depo;yuzey;barrel_03_1k;448;1265;441;StaticMeshActor_UAID_580205FF822F860F03_1268770574;;60;1
+292;GECTI;1. Kat Depo;yuzey;wooden_barrels_01_barrel02;89;878;438;StaticMeshActor_UAID_580205FF822F990403_2052197072;;48;3
+293;GECTI;1. Kat Depo;yuzey;wooden_barrels_01_barrel01;126;753;438;StaticMeshActor_UAID_580205FF822F990403_2052166070;;59;8
+294;GECTI;1. Kat Depo;yuzey;wooden_ladder_02_1k;498;1045;406;StaticMeshActor_UAID_10B6768422949F2103_1816719910;;60;1
+295;GECTI;1. Kat Depo;yuzey;wooden_ladder_02_1k;498;1064;465;StaticMeshActor_UAID_10B6768422949F2103_1816719910;;60;1
+296;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_02;-118;3580;702;StaticMeshActor_UAID_580205FF822FCE1503_1402525291;;38;0
+297;GECTI;1. Kat Lavabo;yuzey;toilet;2513;594;468;StaticMeshActor_UAID_580205FF822F22FB02_1494872540;;23;1
+298;GECTI;2. Kat Güvenlik Odası;yuzey;television_02_1k;1519;1079;763;StaticMeshActor_UAID_580205FF822FEB0F03_1521783176;;54;3
+299;GECTI;1. Kat Ofis;yuzey;wooden_bookcases_with_books;2174;1112;471;StaticMeshActor_UAID_580205FF822F850F03_1093250328;;60;2
+300;GECTI;1. Kat Ofis;yuzey;wooden_bookcases_with_books;2346;1100;433;StaticMeshActor_UAID_580205FF822F850F03_1093265330;;60;2
+301;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_04;-118;3961;379;StaticMeshActor_UAID_580205FF822FCE1503_1402769311;;40;3
+302;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_03;-119;3784;394;StaticMeshActor_UAID_580205FF822FCE1503_1402376279;;42;6
+303;GECTI;1. Kat Yatak Odası;cekmece;nightstand_drawer_01;2552;2551;376;StaticMeshActor_UAID_580205FF822FD41503_1785139354;;56;0
+304;GECTI;1. Kat Yatak Odası;cekmece;nightstand_drawer_02;2542;2543;399;StaticMeshActor_UAID_580205FF822FDB1503_1882226552;;60;0
+305;GECTI;1. Kat Yatak Odası;cekmece;dressing_drawer_01;2028;2546;433;StaticMeshActor_UAID_580205FF822FDA1503_1195415377;;33;0
+306;GECTI;1. Kat Yatak Odası;yuzey;;1982;2852;438;SkeletalMeshActor_UAID_580205FF822FE2FA02_1487347279;;52;1
+307;GECTI;1. Kat Ofis;yuzey;GreenChair_01_1k;2402;1428;395;StaticMeshActor_UAID_10B676842294A02103_1868890270;;60;2
+308;GECTI;1. Kat Ofis;yuzey;wooden_bookcases_with_books;2327;1080;471;StaticMeshActor_UAID_580205FF822F850F03_1093265330;;60;0
+309;GECTI;2. Kat Yatak Odası;yuzey;painted_wooden_cabinet_02;2093;2300;749;StaticMeshActor_UAID_10B676842294A02103_1944292296;;60;0
+310;GECTI;2. Kat Yatak Odası;yuzey;;1987;2872;733;SkeletalMeshActor_UAID_580205FF822F4F0303_1147424983;;60;0
+311;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_01;-119;3606;717;StaticMeshActor_UAID_580205FF822FCE1503_1402515290;;40;0
+312;GECTI;2. Kat Depo;yuzey;wooden_ladder_02_1k;500;1056;727;StaticMeshActor_UAID_10B6768422949F2103_1933329965;;60;3
+313;GECTI;2. Kat Depo;yuzey;wooden_ladder_02_1k;511;1066;757;StaticMeshActor_UAID_10B6768422949F2103_1933329965;;60;2
+314;GECTI;1. kat koridoru;cekmece;steel_frame_shelves_03_drawer_01;798;1551;406;StaticMeshActor_UAID_580205FF822F9B0F03_1904625087;;60;3
+315;GECTI;1. kat koridoru;cekmece;steel_frame_shelves_03_drawer_02;818;1518;394;StaticMeshActor_UAID_580205FF822F9B0F03_1904633088;;60;28
+316;GECTI;1. kat koridoru;yuzey;television_02_1k;1602;1132;468;StaticMeshActor_UAID_580205FF822F9B0F03_1904401080;;57;8
+317;GECTI;1. Kat Güvenlik Odası;yuzey;television_02_1k;1527;1079;468;StaticMeshActor_UAID_580205FF822F9B0F03_1903476038;;60;3
+318;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_03;-119;3575;394;StaticMeshActor_UAID_580205FF822FCE1503_1402232267;;38;0
+319;GECTI;1. Kat Depo;yuzey;Barrel_01_1k;96;1271;438;StaticMeshActor_UAID_580205FF822F860F03_1268302572;;51;0
+320;GECTI;2. Kat Çocuk Odası;cekmece;rustic_desk_drawer_02;2513;3466;688;StaticMeshActor_UAID_580205FF822FD41503_1785017333;;14;0
+321;GECTI;2. Kat Salon;yuzey;dining_chair_02_2k;174;1951;705;StaticMeshActor_UAID_580205FF822FAD2003_1194166083;;55;6
+322;GECTI;2. Kat Depo;yuzey;Shelf_01_1k;449;579;766;StaticMeshActor_UAID_580205FF822F860F03_1267585571;;35;2
+323;GECTI;2. Kat Depo;yuzey;wooden_lantern_01;225;988;691;StaticMeshActor_UAID_10B676842294A42103_1632308784;;60;10
+324;GECTI;1. Kat Mutfak;yuzey;SM_Kitchen_Stove_03;410;3622;393;StaticMeshActor_UAID_10B676842294200B03_1502006447;;60;0
+325;GECTI;1. Kat Mutfak;yuzey;K_Ocak;-119;3552;437;StaticMeshActor_UAID_580205FF822F880F03_1794343533;;36;5
+326;GECTI;2. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_04;814;1104;703;StaticMeshActor_UAID_580205FF822FEB0F03_1521057119;;60;0
+327;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_03;-118;3596;687;StaticMeshActor_UAID_580205FF822FCE1503_1402535292;;38;0
+328;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_03;-118;3797;687;StaticMeshActor_UAID_580205FF822FCE1503_1402644301;;42;6
+329;GECTI;2. Kat Salon;yuzey;vintage_sofa_23mb;143;2097;684;StaticMeshActor_UAID_580205FF822F4F0303_1147328918;;32;0
+330;GECTI;1. Kat Salon;yuzey;vintage_sofa_23mb;92;2040;444;StaticMeshActor_UAID_580205FF822F93FB02_2114328440;;31;0
+331;GECTI;1. Kat Ofis;cekmece;antique_desk_drawer_09;2483;1454;370;StaticMeshActor_UAID_580205FF822FD41503_1785114352;;41;2
+332;GECTI;1. Kat Ofis;cekmece;antique_desk_drawer_08;2491;1443;392;StaticMeshActor_UAID_580205FF822FD41503_1785108351;;39;3
+333;GECTI;1. Kat Çocuk Odası;cekmece;rustic_desk_drawer_03;2525;3653;364;StaticMeshActor_UAID_580205FF822FD41503_1785014331;;30;5
+334;GECTI;1. Kat Çocuk Odası;cekmece;rustic_desk_drawer_02;2503;3458;393;StaticMeshActor_UAID_580205FF822FD41503_1785002327;;30;0
+335;GECTI;2. Kat Mutfak;yuzey;fridge;488;3517;721;StaticMeshActor_UAID_580205FF822F860F03_1937028927;;60;2
+336;GECTI;2. Kat Mutfak;yuzey;painted_wooden_chair_01_2k;243;4200;697;StaticMeshActor_UAID_10B676842294A42103_1618262753;;60;1
+337;GECTI;2. Kat Güvenlik Odası;yuzey;steel_frame_shelves_03;833;1433;712;StaticMeshActor_UAID_580205FF822FEB0F03_1521702169;;60;4
+338;GECTI;2. Kat Salon;yuzey;ArmChair_01_2k;249;2415;692;StaticMeshActor_UAID_10B676842294A02103_1930580289;;60;3
+339;GECTI;2. Kat Depo;yuzey;wooden_ladder_02_1k;502;1080;786;StaticMeshActor_UAID_10B6768422949F2103_1933329965;;60;3
+340;GECTI;1. Kat Depo;yuzey;Shelf_01_1k;412;579;445;StaticMeshActor_UAID_580205FF822F860F03_1267549570;;47;6
+341;GECTI;1. Kat Depo;yuzey;wooden_ladder_02_1k;499;1059;435;StaticMeshActor_UAID_10B6768422949F2103_1816719910;;60;1
+342;GECTI;1. Kat Ofis;cekmece;antique_desk_drawer_03;2476;1291;409;StaticMeshActor_UAID_580205FF822FD41503_1785091346;;44;8
+343;GECTI;1. Kat Ofis;yuzey;wooden_bookcases_with_books;2169;1118;433;StaticMeshActor_UAID_580205FF822F850F03_1093250328;;60;1
+344;GECTI;2. Kat Salon;yuzey;vintage_grandfather_clock_01_body;185;3100;689;StaticMeshActor_UAID_580205FF822F9A0403_1300917415;;43;1
+345;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_05;-118;3935;364;StaticMeshActor_UAID_580205FF822FCE1503_1402780312;;41;8
+346;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_02;-118;3937;409;StaticMeshActor_UAID_580205FF822FCE1503_1402741309;;41;3
+347;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_04;-118;3812;379;StaticMeshActor_UAID_580205FF822FCE1503_1402388280;;42;9
+348;GECTI;2. Kat Depo;yuzey;Shelf_01_1k;385;580;710;StaticMeshActor_UAID_580205FF822F860F03_1267585571;;41;1
+349;GECTI;1. Kat Yatak Odası;yuzey;GothicBed_01_1k;2016;2702;396;StaticMeshActor_UAID_10B676842294A42103_1590296688;;33;0
+350;GECTI;1. Kat Kütüphane;yuzey;vintage_grandfather_clock_01_body;1473;3209;397;StaticMeshActor_UAID_10B6768422949E2103_1351157550;;60;5
+351;GECTI;1. Kat Merdiven;yuzey;SM_Oda1_Merdiven_Basamak;1166;750;461;StaticMeshActor_UAID_10B676842294A02103_1504629193;;60;1
+352;GECTI;2. Kat Kütüphane;yuzey;wooden_bookcases_with_books;848;2705;739;StaticMeshActor_UAID_580205FF822F4F0303_1147355933;;48;1
+353;GECTI;1. Kat Ofis;yuzey;wooden_bookcases_with_books;2367;1097;398;StaticMeshActor_UAID_580205FF822F850F03_1093265330;;60;4
+354;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_01;-118;3594;424;StaticMeshActor_UAID_580205FF822FCE1503_1402197265;;41;0
+355;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_04;-118;3588;379;StaticMeshActor_UAID_580205FF822FCE1503_1402246268;;39;9
+356;GECTI;1. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_04;1581;1105;408;StaticMeshActor_UAID_580205FF822F9B0F03_1904180066;;59;6
+357;GECTI;1. Kat Yatak Odası;cekmece;dressing_drawer_02;2019;2452;433;StaticMeshActor_UAID_580205FF822FDA1503_1195418378;;35;0
+358;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_05;-119;3592;657;StaticMeshActor_UAID_580205FF822FCE1503_1402555294;;40;7
+359;GECTI;1. Kat Depo;yuzey;Shelf_01_1k;417;577;417;StaticMeshActor_UAID_580205FF822F860F03_1267549570;;47;7
+360;GECTI;2. Kat Güvenlik Odası;yuzey;metal_stool_01_1k;1510;1394;732;StaticMeshActor_UAID_580205FF822FEB0F03_1522067199;;60;4
+361;GECTI;2. Kat Mutfak;yuzey;SM_Kitchen_Stove_03;418;3625;713;StaticMeshActor_UAID_10B676842294200B03_1502019448;;60;6
+362;GECTI;2. Kat Yatak Odası;yuzey;vintage_day_bed_1k;1996;2670;716;StaticMeshActor_UAID_10B676842294A42103_1623185758;;59;1
+363;GECTI;1. Kat Depo;yuzey;Shelf_01_1k;422;578;501;StaticMeshActor_UAID_580205FF822F860F03_1267549570;;45;4
+364;GECTI;1. Kat Merdiven;yuzey;SM_Oda1_Merdiven_Basamak;1190;748;443;StaticMeshActor_UAID_10B676842294A02103_1504629193;;60;3
+365;GECTI;1. Kat Yatak Odası;yuzey;painted_wooden_cabinet_02;2093;2281;433;StaticMeshActor_UAID_10B676842294A02103_1850991263;;60;7
+366;GECTI;1. Kat Lavabo;yuzey;toilet;2496;584;468;StaticMeshActor_UAID_580205FF822F22FB02_1494872540;;22;1
+367;GECTI;2. Kat Güvenlik Odası;cekmece;metal_office_desk_drawer_04;1573;1099;703;StaticMeshActor_UAID_580205FF822FEB0F03_1521362143;;57;8
+368;GECTI;1. Kat Ofis;yuzey;painted_wooden_cabinet;1952;1456;442;StaticMeshActor_UAID_580205FF822F860F03_1286322759;;60;5
+369;GECTI;1. Kat Ofis;yuzey;antique_desk_Govde;2523;1298;425;StaticMeshActor_UAID_580205FF822FE1FA02_1213199095;;32;1
+370;GECTI;1. Kat Mutfak;yuzey;SM_Kitchen_Stove_03;427;3632;388;StaticMeshActor_UAID_10B676842294200B03_1502006447;;60;1
+371;GECTI;1. Kat Depo;yuzey;trashbag_2k;91;1189;405;StaticMeshActor_UAID_580205FF822F9A0403_1138534270;;51;1
+372;GECTI;1. Kat Çocuk Odası;yuzey;rustic_desk_Govde;2513;3461;448;StaticMeshActor_UAID_580205FF822F86FB02_1639550136;;28;1
+373;GECTI;1. Kat Salon;yuzey;dining_chair_02_2k;214;2886;396;StaticMeshActor_UAID_10B676842294A42103_1582183671;;39;0
+374;GECTI;1. Kat Kütüphane;yuzey;wooden_bookcases_with_books;837;2726;468;StaticMeshActor_UAID_580205FF822F2CFB02_1722469329;;55;1
+375;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_02;-119;3943;702;StaticMeshActor_UAID_580205FF822FCE1503_1402317273;;56;3
+376;GECTI;2. kat koridoru;yuzey;SM_Oda1_Merdiven_Basamak;1000;770;607;StaticMeshActor_UAID_10B676842294A02103_1504629193;;52;4
+377;GECTI;2. Kat Güvenlik Odası;cekmece;steel_frame_shelves_03_drawer_01;832;1537;701;StaticMeshActor_UAID_580205FF822FEB0F03_1520742094;;60;0
+378;GECTI;1. Kat Salon;yuzey;vintage_sofa_23mb;92;2131;444;StaticMeshActor_UAID_580205FF822F93FB02_2114328440;;26;0
+379;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_03;-117;3966;687;StaticMeshActor_UAID_580205FF822FCE1503_1402326274;;59;3
+380;GECTI;2. Kat Mutfak;yuzey;K_Ocak;-119;3553;730;StaticMeshActor_UAID_580205FF822F880F03_1794351534;;35;0
+381;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_02;-117;3802;409;StaticMeshActor_UAID_580205FF822FCE1503_1402365278;;42;3
+382;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_05;-118;3789;364;StaticMeshActor_UAID_580205FF822FCE1503_1402399281;;42;13
+383;GECTI;1. kat koridoru;yuzey;SM_Mug_Empty;907;1071;431;StaticMeshActor_UAID_580205FF822F171703_1679099168;;60;5
+384;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_02;-119;3581;409;StaticMeshActor_UAID_580205FF822FCE1503_1402221266;;38;0
+385;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_04;-117;3944;672;StaticMeshActor_UAID_580205FF822FCE1503_1402336275;;56;9
+386;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_01;-119;3813;717;StaticMeshActor_UAID_580205FF822FCE1503_1402624299;;43;0
+387;GECTI;2. Kat Kütüphane;yuzey;wooden_bookcases_with_books;833;2708;763;StaticMeshActor_UAID_580205FF822F4F0303_1147355933;;49;3
+388;GECTI;1. Kat Kütüphane;yuzey;wooden_bookcases_with_books;842;2708;443;StaticMeshActor_UAID_580205FF822F2CFB02_1722469329;;53;0
+389;GECTI;1. Kat Kütüphane;yuzey;wooden_bookcases_with_books;847;2706;444;StaticMeshActor_UAID_580205FF822F2CFB02_1722469329;;49;0
+390;GECTI;1. Kat Merdiven;yuzey;SM_Oda1_Merdiven_Basamak;1127;737;498;StaticMeshActor_UAID_10B676842294A02103_1504629193;;60;4
+391;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_04;-118;3582;672;StaticMeshActor_UAID_580205FF822FCE1503_1402543293;;39;7
+392;GECTI;2. Kat Salon;yuzey;painted_wooden_cabinet;536;2726;735;StaticMeshActor_UAID_580205FF822F860F03_1278439660;;60;5
+393;GECTI;1. Kat Depo;yuzey;wooden_ladder_02_1k;492;1078;494;StaticMeshActor_UAID_10B6768422949F2103_1816719910;;60;1
+394;GECTI;1. kat koridoru;yuzey;television_02_1k;1042;1078;468;StaticMeshActor_UAID_580205FF822F9B0F03_1903349032;;60;3
+395;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_04;-118;3799;672;StaticMeshActor_UAID_580205FF822FCE1503_1402655302;;42;3
+396;GECTI;1. Kat Salon;yuzey;painted_wooden_cabinet;537;2727;442;StaticMeshActor_UAID_580205FF822F860F03_1278369655;;60;3
+397;GECTI;1. Kat Ofis;yuzey;wooden_bookcases_with_books;2165;1117;398;StaticMeshActor_UAID_580205FF822F850F03_1093250328;;60;1
+398;GECTI;2. Kat Yatak Odası;yuzey;painted_wooden_cabinet_02;2092;2282;725;StaticMeshActor_UAID_10B676842294A02103_1944292296;;60;7
+399;GECTI;2. Kat Depo;yuzey;trashbag_2k;92;1196;698;StaticMeshActor_UAID_580205FF822F9A0403_1138545271;;47;0
+400;GECTI;1. Kat Salon;yuzey;potted_plant_02_leaves;79;2977;415;StaticMeshActor_UAID_10B676842294A42103_1587052677;;15;0
+401;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_05;-118;3582;364;StaticMeshActor_UAID_580205FF822FCE1503_1402260269;;38;9
+402;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_01;-118;3813;424;StaticMeshActor_UAID_580205FF822FCE1503_1402356277;;42;0
+403;GECTI;1. kat koridoru;yuzey;television_02_1k;1601;1407;468;StaticMeshActor_UAID_580205FF822F9B0F03_1904445082;;60;3
+404;GECTI;2. kat koridoru;yuzey;SM_Oda1_Merdiven_Basamak;1018;749;589;StaticMeshActor_UAID_10B676842294A02103_1504629193;;9;4
+405;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_05;-119;3953;657;StaticMeshActor_UAID_580205FF822FCE1503_1402345276;;56;11
+406;GECTI;2. Kat Güvenlik Odası;cekmece;steel_frame_shelves_03_drawer_02;831;1538;689;StaticMeshActor_UAID_580205FF822FEB0F03_1521795177;;60;29
+407;GECTI;1. Kat Merdiven;yuzey;SM_Oda1_Merdiven_Basamak;1250;798;388;StaticMeshActor_UAID_10B676842294A02103_1504629193;;60;1
+408;GECTI;1. Kat Salon;yuzey;vintage_sofa_23mb;138;2126;387;StaticMeshActor_UAID_580205FF822F93FB02_2114328440;;44;1
+409;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_03;-118;3935;394;StaticMeshActor_UAID_580205FF822FCE1503_1402755310;;41;3
+410;GECTI;1. Kat Merdiven;yuzey;SM_Oda1_Merdiven_Basamak;1145;727;479;StaticMeshActor_UAID_10B676842294A02103_1504629193;;60;5
+411;GECTI;2. Kat Güvenlik Odası;yuzey;television_02_1k;1133;1079;763;StaticMeshActor_UAID_580205FF822FEB0F03_1522360221;;60;3
+412;GECTI;2. Kat Depo;yuzey;Barrel_01_1k;130;1261;732;StaticMeshActor_UAID_580205FF822F860F03_1268325573;;60;1
+413;GECTI;2. Kat Çocuk Odası;yuzey;wheelchair_01_2k;1980;3487;700;StaticMeshActor_UAID_580205FF822F9A0403_1213469385;;60;3
+414;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_01;-119;3956;717;StaticMeshActor_UAID_580205FF822FCE1503_1402306272;;57;0
+415;GECTI;1. Kat Mutfak;yuzey;SM_Kitchen_Stove_03;400;3616;420;StaticMeshActor_UAID_10B676842294200B03_1502006447;;60;10
+416;GECTI;2. Kat Mutfak;cekmece;K_AltCekmece60_drawer_05;-118;3815;657;StaticMeshActor_UAID_580205FF822FCE1503_1402667303;;43;3
+417;GECTI;2. Kat Lavabo;yuzey;toilet;2503;674;710;StaticMeshActor_UAID_580205FF822F4F0303_1147613088;;29;3
+418;GECTI;2. Kat Güvenlik Odası;yuzey;television_02_1k;1029;1079;763;StaticMeshActor_UAID_580205FF822FEB0F03_1520671088;;60;1
+419;GECTI;1. Kat Mutfak;yuzey;SM_Kitchen_Stove_03;400;3623;420;StaticMeshActor_UAID_10B676842294200B03_1502006447;;60;13
+420;GECTI;2. Kat Tapınak;yuzey;gothic_statue_2k;885;4006;765;StaticMeshActor_UAID_580205FF822F990403_1591088050;;48;1
+421;GECTI;2. Kat Çocuk Odası;yuzey;old_bed_frame_1k;2369;3816;693;StaticMeshActor_UAID_10B676842294A42103_1625143771;;32;1
+422;GECTI;2. Kat Güvenlik Odası;yuzey;metal_stool_01_1k;1503;1176;732;StaticMeshActor_UAID_580205FF822FEB0F03_1520832101;;46;5
+423;GECTI;1. Kat Mutfak;cekmece;K_AltCekmece60_drawer_01;-118;3957;424;StaticMeshActor_UAID_580205FF822FCE1503_1402728308;;40;0
+424;GECTI;2. Kat Depo;sandik;wooden_crate_02_lid;500;681;654;StaticMeshActor_UAID_10B6768422949F2103_1934487967;;57;0
+425;GECTI;1. Kat Ofis;yuzey;vhskccxaw_LOD0_TIER2_000;2480;1527;416;StaticMeshActor_UAID_580205FF822FE2FA02_1859538280;;49;2
+426;GECTI;2. kat koridoru;aski;;1424;887;781;TargetPoint_UAID_580205FF822F5C1F03_1642685884;;60;0
+427;GECTI;2. kat koridoru;aski;;1665;3455;782;TargetPoint_UAID_580205FF822F5C1F03_1642741887;;60;0
+428;GECTI;1. kat koridoru;aski;;1914;1635;452;TargetPoint_UAID_580205FF822F5C1F03_1642336869;;60;10
+429;GECTI;1. kat koridoru;aski;;574;2040;451;TargetPoint_UAID_580205FF822F5C1F03_1642256866;;60;7
+430;GECTI;2. kat koridoru;aski;;1024;843;744;TargetPoint_UAID_580205FF822F5C1F03_1642394872;;53;1
+431;GECTI;2. kat koridoru;aski;;1525;2552;745;TargetPoint_UAID_580205FF822F5C1F03_1642504878;;60;6
+432;GECTI;1. kat koridoru;aski;;1399;843;451;TargetPoint_UAID_580205FF822F5C1F03_1642167863;;60;10
+433;GECTI;1. Kat Merdiven;aski;;1975;615;488;TargetPoint_UAID_580205FF822F5C1F03_1642626881;;51;3
+434;GECTI;2. kat koridoru;aski;;1621;3180;745;TargetPoint_UAID_580205FF822F5C1F03_1642449875;;60;14

@@ -1,0 +1,6 @@
+# isik_ab.sh <harita> : elemeli (n<9) ve elemesiz (n>=9) kareler; editor gorunumu kareleri referansla ayiklanir. Cikti: nokta, oyun karesi sayilari, en iyi PSNR (>32 pratikte ayni)
+H=$1; KOK="$(cd "$(dirname "$0")/../../Saved/Karakol" && pwd)"; cd "$KOK/ab7"; FF=$(ls /c/Users/KULLANICI/AppData/Local/Microsoft/WinGet/Packages/Gyan*/*/bin/ffmpeg.exe | head -1)
+mkdir -p kucuk; for f in ${H}_*.png; do [ -f kucuk/$f ] || "$FF" -y -hide_banner -loglevel error -i $f -vf scale=320:-2 kucuk/$f & [ $(jobs -r | wc -l) -ge 10 ] && wait -n; done; wait
+"$FF" -y -hide_banner -loglevel error -i "$(cygpath -w "$KOK/ab_ref_$H.png")" -vf scale=320:-2 kucuk/ref.png; cd kucuk
+ps(){ "$FF" -hide_banner -i $1 -i $2 -lavfi psnr -f null - 2>&1 | grep -oE "average:[0-9.inf]+" | cut -d: -f2 | sed 's/inf/99/'; }
+for n in $(ls ${H}_*.png | cut -d_ -f2 | sort -u); do ( A=""; B=""; for f in ${H}_${n}_*.png; do v=$(ps $f ref.png); [ ${v%.*} -gt 28 ] && continue; k=$(echo $f | cut -d_ -f4 | sed 's/00000.png//'); [ $k -lt 9 ] && A="$A $f" || B="$B $f"; done; best=0; bf=""; for x in $A; do for y in $B; do v=$(ps $x $y); [ $(echo "$v $best" | awk '{print ($1>$2)}') = 1 ] && { best=$v; bf="$x $y"; }; done; done; echo "$H $n oyun karesi $(echo $A | wc -w)/$(echo $B | wc -w) en iyi $best $bf" ) & done; wait

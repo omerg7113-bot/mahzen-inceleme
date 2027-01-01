@@ -1,0 +1,1862 @@
+{
+ "1salon": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1141112060": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088583518": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124058536": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124251549": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124308553": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124842587": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "StaticMeshActor_UAID_580205FF822F94FB02_1988486621": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "isik": {
+   "PointLight_UAID_580205FF822FA11B03_2094992722": 2200.0,
+   "PointLight_UAID_580205FF822FA11B03_2094959720": 2200.0,
+   "PointLight_UAID_580205FF822FA11B03_2094924718": 2200.0,
+   "PointLight_UAID_580205FF822FA11B03_2094942719": 600.0,
+   "PointLight_UAID_580205FF822FA11B03_2095014723": 600.0,
+   "PointLight_UAID_580205FF822FA11B03_2094976721": 600.0
+  },
+  "orn": {
+   "DuvarBoru/0": {
+    "363": 582.06,
+    "364": 582.06,
+    "365": 582.06,
+    "366": 582.06,
+    "367": 582.06,
+    "371": 582.06,
+    "372": 582.06,
+    "373": 582.06,
+    "374": 582.06
+   }
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F9D0403_1485306170": [
+    "/Game/PolyHaven/Ev/mantel_clock_01/mantel_clock_01_2k/Materials/mantel_clock_01_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9D0403_1485433179": [
+    "/Game/PolyHaven/Tapinak/vintage_oil_lamp/vintage_oil_lamp_2k/Materials/vintage_oil_lamp_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1300887412": [
+    "/Game/PolyHaven/Ev/vintage_grandfather_clock_01/vintage_grandfather_clock_01_2k/Materials/vintage_grandfather_clock_01",
+    "/Game/PolyHaven/Ev/vintage_grandfather_clock_01/vintage_grandfather_clock_01_2k/Materials/vintage_grandfather_clock_01_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F93FB02_2114328440": [
+    "/Game/Fab/Vintage_Sofa__23MB_/vintage_sofa_23mb/Materials/Sofa"
+   ],
+   "StaticMeshActor_UAID_580205FF822F94FB02_1579830617": [
+    "/Game/Fab/TV_stand_02_game_ready_asset/tv_stand/Materials/MI_Tv_Stand"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1784798321": [
+    "/Game/Fab/TV_stand_02_game_ready_asset/tv_stand/Materials/MI_Tv_Stand"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1784798322": [
+    "/Game/Fab/TV_stand_02_game_ready_asset/tv_stand/Materials/MI_Tv_Stand"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9B0303_1418861370": [
+    "/Game/OldFurniturePack_01/Materials/MI_TableAndChair_01"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9D0403_1955129254": [
+    "/Game/PolyHaven/Ev/dining_table/dining_table_2k/Materials/dining_table"
+   ],
+   "StaticMeshActor_UAID_580205FF822F171703_1679298179": [
+    "/Game/PolyHaven/Ev/dining_chair_02/dining_chair_02_2k/Materials/dining_chair_02"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9D0403_1469924167": [
+    "/Game/PolyHaven/Ev/Chandelier_01/Chandelier_01_2k/Materials/basecolor_classic_chandelier_1",
+    "/Game/PolyHaven/Ev/Chandelier_01/Chandelier_01_2k/Materials/lamps_classic_chandelier_1"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1278369655": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1278406658": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1278416659": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1278384656": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1278394657": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F94FB02_2145904622": [
+    "/Game/Fab/Table-01/table_01/Materials/Table-01"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9E0403_1258681456": [
+    "/Game/assetler/Halilar/MI_HL_Hali_SalonYemek"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9D0403_1442391135": [
+    "/Game/OldFurniturePack_01/Materials/MI_Carpets"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9D0403_1469824163": [
+    "/Game/PolyHaven/Ev/side_table_01/side_table_01_2k/Materials/side_table_01"
+   ]
+  },
+  "yer": {
+   "StaticMeshActor_UAID_580205FF822F9B0303_1418881373": [
+    193.0,
+    2490.0,
+    350.0,
+    0.0,
+    20.0,
+    0.0
+   ]
+  }
+ },
+ "1mutfak": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1141401081": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1150532279": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088655523": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088531514": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088397504": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124073537": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ]
+  },
+  "isik": {
+   "PointLight_UAID_580205FF822FA11B03_2094846714": 2200.0,
+   "PointLight_UAID_580205FF822FA11B03_2094865715": 600.0
+  },
+  "mat": {
+   "StaticMeshActor_UAID_10B676842294200B03_1533538449": [
+    "/Game/Materials/M_Mutfak_EskiAhsap3"
+   ],
+   "StaticMeshActor_UAID_10B676842294200B03_1533557451": [
+    "/Game/Materials/M_Mutfak_EskiAhsap3"
+   ],
+   "StaticMeshActor_UAID_580205FF822F880F03_1794856595": [
+    "/Game/AmbientCG/Wood066/MI_Wood066",
+    "/Game/AmbientCG/Tiles138/MI_Tiles138",
+    "/Game/AmbientCG/Tiles138/MI_Tiles138"
+   ],
+   "StaticMeshActor_UAID_10B6768422941C0B03_1333123571": [
+    "/Game/Fishermans_Cabin/Materials/Material_Instances/Unique/MI_Shelf_Tall"
+   ],
+   "StaticMeshActor_UAID_10B676842294200B03_1502006447": [
+    "/Game/Fishermans_Cabin/Materials/Material_Instances/Unique/MI_Kitchen_Stove"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1937182944": [
+    "/Game/PolyHaven/Ev/dining_table/dining_table_2k/Materials/dining_table"
+   ],
+   "StaticMeshActor_UAID_580205FF822F880F03_1342739502": [
+    "/Game/PolyHaven/Ev/hanging_industrial_lamp/hanging_industrial_lamp_2k/Materials/hanging_industrial_lamp",
+    "/Game/PolyHaven/Ev/hanging_industrial_lamp/hanging_industrial_lamp_2k/Materials/hanging_industrial_lamp_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F880F03_1343168504": [
+    "/Game/PolyHaven/Ev/hanging_industrial_lamp/hanging_industrial_lamp_2k/Materials/hanging_industrial_lamp",
+    "/Game/PolyHaven/Ev/hanging_industrial_lamp/hanging_industrial_lamp_2k/Materials/hanging_industrial_lamp_glass"
+   ]
+  }
+ },
+ "1yatak": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1140472014": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1140800037": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1149514205": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1144781133": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1140966049": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1145500185": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1149430199": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1149457201": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088311498": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1087915470": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1087929471": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124040535": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1125373628": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ]
+  },
+  "isik": {
+   "PointLight_UAID_580205FF822FA11B03_2094885716": 2200.0,
+   "PointLight_UAID_580205FF822FA11B03_2094904717": 600.0
+  },
+  "orn": {
+   "DuvarBoru/0": {
+    "0": 582.06,
+    "1": 582.06,
+    "2": 582.06,
+    "3": 582.06,
+    "4": 582.06,
+    "5": 582.06,
+    "6": 582.06,
+    "8": 582.06,
+    "9": 582.06,
+    "10": 582.06,
+    "11": 582.06,
+    "12": 582.06,
+    "511": 582.06,
+    "512": 582.06,
+    "513": 582.06,
+    "514": 582.06,
+    "515": 582.06,
+    "516": 582.06,
+    "517": 582.06,
+    "527": 582.06,
+    "528": 582.06,
+    "529": 582.06,
+    "530": 582.06
+   }
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F860F03_1289683781": [
+    "/Game/PolyHaven/Ev/alarm_clock_01/alarm_clock_01_1k/Materials/alarm_clock_01",
+    "/Game/PolyHaven/Ev/alarm_clock_01/alarm_clock_01_1k/Materials/alarm_clock_01_Glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1187553347": [
+    "/Game/PolyHaven/Ev/mantel_clock_01/mantel_clock_01_2k/Materials/mantel_clock_01_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822FE5FA02_2008772817": [
+    "/Game/Fab/Medieval_Bed/bed/Materials/M_Bed",
+    "/Game/Fab/Medieval_Bed/bed/Materials/M_PiIlow"
+   ],
+   "StaticMeshActor_UAID_580205FF822FE6FA02_1382074994": [
+    "/Game/Fab/Dressing_Table/fbx/Materials/M_Table"
+   ],
+   "StaticMeshActor_UAID_580205FF822FDA1503_1195415377": [
+    "/Game/Fab/Dressing_Table/fbx/Materials/M_Table"
+   ],
+   "StaticMeshActor_UAID_580205FF822FDA1503_1195418378": [
+    "/Game/Fab/Dressing_Table/fbx/Materials/M_Table"
+   ],
+   "SkeletalMeshActor_UAID_580205FF822FE2FA02_1487347279": [
+    "/Game/Fab/Game_Ready___Free_Bedroom_Shelf/game_ready_free_bedroom_shelf/Materials/Bedroom_Shelf"
+   ],
+   "StaticMeshActor_UAID_580205FF822FE6FA02_1765732997": [
+    "/Game/Fab/Rustic_Desklamp/scene/Textures/lamp_baseColor_Mat"
+   ],
+   "StaticMeshActor_UAID_580205FF822FA51B03_1353804406": [
+    "/Game/Fishermans_Cabin/Materials/Material_Instances/Unique/MI_Rug_01"
+   ]
+  }
+ },
+ "1cocuk": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FEA1403_1087955473": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088337500": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1125337625": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124378558": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ]
+  },
+  "isik": {
+   "PointLight_UAID_580205FF822FA11B03_2094738708": 2200.0,
+   "PointLight_UAID_580205FF822FA11B03_2094757709": 600.0
+  },
+  "orn": {
+   "DuvarBoru/0": {
+    "663": 582.06,
+    "664": 582.06,
+    "665": 582.06,
+    "666": 582.06,
+    "667": 582.06,
+    "668": 582.06,
+    "669": 582.06,
+    "671": 582.06,
+    "672": 582.06,
+    "673": 582.06,
+    "674": 582.06,
+    "675": 582.06
+   }
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F85FB02_2133120959": [
+    "/Game/Fab/Bunk_Bed/scene/Materials/DefaultMaterial1"
+   ],
+   "StaticMeshActor_UAID_580205FF822F86FB02_1639550136": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1785000326": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1785002327": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1785006328": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822F86FB02_1681399137": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1785009329": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1785012330": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1785014331": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822FA51B03_1353783405": [
+    "/Game/Fishermans_Cabin/Materials/Material_Instances/Unique/MI_Rug_03"
+   ]
+  }
+ },
+ "1ofis": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FCA1403_1125325624": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124265550": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "StaticMeshActor_UAID_580205FF822FE1FA02_1313073096": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822FE1FA02_1550394097": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F9A0403_1138838284": [
+    "/Game/PolyHaven/Ev/wall_clock/wall_clock_2k/Materials/wall_clock",
+    "/Game/PolyHaven/Ev/wall_clock/wall_clock_2k/Materials/wall_clock_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822FE1FA02_2025904100": [
+    "/Game/assetler/Halilar/MI_HL_SM_Carpet_02"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284668711": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284685712": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284701713": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284776720": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284711714": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284768719": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284739716": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284723715": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1286322759": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1286363762": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1286380763": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1286338760": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1286352761": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1138741274": [
+    "/Game/PolyHaven/Ev/drawer_cabinet/drawer_cabinet_2k/Materials/drawer_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1138749275": [
+    "/Game/PolyHaven/Ev/drawer_cabinet/drawer_cabinet_2k/Materials/drawer_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1138756276": [
+    "/Game/PolyHaven/Ev/drawer_cabinet/drawer_cabinet_2k/Materials/drawer_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1138764277": [
+    "/Game/PolyHaven/Ev/drawer_cabinet/drawer_cabinet_2k/Materials/drawer_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1138771278": [
+    "/Game/PolyHaven/Ev/drawer_cabinet/drawer_cabinet_2k/Materials/drawer_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822FAD2003_1194398095": [
+    "/Game/PolyHaven/Ev/old_military_crate/old_military_crate_2k/Materials/military_crate_m_01"
+   ],
+   "StaticMeshActor_UAID_580205FF822FE2FA02_1908426281": [
+    "/Game/Fab/Megascans/3D/Trash_Can_vhskccxaw/Medium/vhskccxaw_tier_2/Materials/MI_vhskccxaw"
+   ],
+   "StaticMeshActor_UAID_580205FF822FE2FA02_1859538280": [
+    "/Game/Fab/Megascans/3D/Trash_Can_vhskccxaw/Medium/vhskccxaw_tier_2/Materials/MI_vhskccxaw"
+   ]
+  },
+  "yer": {
+   "StaticMeshActor_UAID_580205FF822F860F03_1284668711": [
+    2275.3605003356934,
+    1470.1248722076416,
+    353.42315344810487,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284685712": [
+    2275.3605003356934,
+    1470.1248722076416,
+    353.42315344810487,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284701713": [
+    2275.3605003356934,
+    1470.1248722076416,
+    353.42315344810487,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284776720": [
+    2275.3605003356934,
+    1470.1248722076416,
+    353.42315344810487,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "1lavabo": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1145227166": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1141522090": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1150093247": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1144900142": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1144283095": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1149877231": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088872538": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124436562": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "StaticMeshActor_UAID_580205FF822F24FB02_1737849900": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F25FB02_1166735077": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F23FB02_1738265719": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F25FB02_1466678078": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F25FB02_1650855079": [
+    "/Game/Fab/Retro_Patterned_Curtain/retro_patterned_curtain/Textures/retro_patterned_curtain_texture_0_Mat"
+   ],
+   "StaticMeshActor_UAID_580205FF822F25FB02_1723132080": [
+    "/Game/Fab/Retro_Patterned_Curtain/retro_patterned_curtain/Textures/retro_patterned_curtain_texture_0_Mat"
+   ],
+   "StaticMeshActor_UAID_580205FF822F21FB02_1795943360": [
+    "/Game/Fab/Bathroom_sink_and_cabinet/scene/Materials/sink_cabinet__001__cabinet",
+    "/Game/Fab/Bathroom_sink_and_cabinet/scene/Materials/sink_cabinet__001__sink_top"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1785181355": [
+    "/Game/Fab/Bathroom_sink_and_cabinet/scene/Materials/sink_cabinet__002__cabinetDoors",
+    "/Game/Fab/Bathroom_sink_and_cabinet/scene/Materials/sink_cabinet__001__cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1785189356": [
+    "/Game/Fab/Bathroom_sink_and_cabinet/scene/Materials/sink_cabinet__002__cabinetDoors",
+    "/Game/Fab/Bathroom_sink_and_cabinet/scene/Materials/sink_cabinet__001__cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F22FB02_1494872540": [
+    "/Game/Fab/Toilet/toilet/Materials/Toilet"
+   ]
+  }
+ },
+ "1depo": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1149780224": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088252494": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1125287621": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124469564": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124103539": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9E0403_1258613448": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F860F03_1267549570": [
+    "/Game/PolyHaven/Ev/Shelf_01/Shelf_01_1k/Materials/Shelf_01"
+   ],
+   "StaticMeshActor_UAID_580205FF822F171703_1679286178": [
+    "/Game/PolyHaven/Ev/cardboard_box_01/cardboard_box_01_1k/Materials/cardboard_box_01"
+   ]
+  }
+ },
+ "1guvenlik": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1141423083": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1140589022": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1140758034": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1140600023": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124786583": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124128541": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124025534": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9B0F03_1905031104": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "isik": {
+   "PointLight_UAID_580205FF822FA11B03_2094778710": 2200.0,
+   "PointLight_UAID_580205FF822FA11B03_2094798711": 600.0
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F9B0F03_1904800095": [
+    "/Game/PolyHaven/Ev/standing_chalkboard_01/standing_chalkboard_01_2k/Materials/standing_chalkboard_01_frame",
+    "/Game/PolyHaven/Ev/standing_chalkboard_01/standing_chalkboard_01_2k/Materials/standing_chalkboard_01_board"
+   ]
+  }
+ },
+ "1tapinak": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1149370195": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1145554189": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1144627121": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1144310097": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088886539": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1089179560": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1087902469": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124886590": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1125132608": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ]
+  },
+  "orn": {
+   "DuvarKelepce/0": {
+    "1": 540.06,
+    "3": 540.06
+   }
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F980403_1908730820": [
+    "/Game/Dungeon/Medieval_Tavern_Props/Material_Instances/MI_Table"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9E0403_1258667454": [
+    "/Game/assetler/Halilar/MI_HL_Hali_Tapinak"
+   ]
+  }
+ },
+ "1merdiven": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1149931235": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1141084058": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1150369267": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1141343077": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088749530": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088181489": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124563570": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124336555": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1125181612": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ]
+  },
+  "orn": {
+   "DuvarBoru/0": {
+    "229": 582.06,
+    "230": 582.06,
+    "231": 582.06,
+    "232": 582.06,
+    "233": 582.06,
+    "234": 582.06,
+    "235": 582.06,
+    "236": 582.06,
+    "237": 582.06,
+    "238": 582.06,
+    "239": 582.06,
+    "240": 582.06,
+    "243": 582.06,
+    "244": 582.06,
+    "245": 582.06,
+    "246": 582.06,
+    "247": 582.06,
+    "248": 582.06,
+    "249": 582.06,
+    "250": 582.06,
+    "252": 468.06,
+    "253": 380.06,
+    "254": 470.06,
+    "255": 550.06,
+    "819": 582.06,
+    "820": 582.06,
+    "821": 582.06
+   },
+   "DuvarKelepce/0": {
+    "0": 540.06
+   }
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F820F03_2039309692": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038615600": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038750618": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038889636": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038829628": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038772621": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039264686": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038706612": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039159672": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038765620": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038573595": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039326694": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038788623": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038735616": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038712613": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039135669": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039250684": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039271687": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038653605": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038629602": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039369700": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039302691": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039235682": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039196677": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038845630": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038589597": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038698611": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039243683": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039333695": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039281688": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039317693": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038758619": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038660606": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038838629": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039227681": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039347697": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038683609": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039212679": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038668607": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038795624": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038581596": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038728615": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039220680": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039152671": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039340696": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039295690": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038599598": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038691610": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039257685": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038646604": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038881635": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039173674": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038896637": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038804625": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039203678": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038742617": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038814626": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038903638": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038637603": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038859632": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038821627": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039362699": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038852631": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039180675": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038873634": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039288689": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038676608": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038779622": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038720614": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038608599": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038622601": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039355698": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039189676": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038911639": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039166673": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039377701": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2039144670": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "StaticMeshActor_UAID_580205FF822F820F03_2038865633": [
+    "/Game/Materials/M_Ahsap_Merdiven"
+   ],
+   "SkeletalMeshActor_UAID_580205FF822F9A0303_1596040164": [
+    "/Game/Fab/Old_Wooden_storage_Shelf_Low-poly_PBR/wooden_storage_shelf"
+   ]
+  }
+ },
+ "2salon": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FCA1403_1125143609": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124011533": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147466008": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147430986": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "orn": {
+   "DuvarBoru/0": {
+    "285": 875.0,
+    "286": 875.0,
+    "287": 875.0,
+    "288": 875.0,
+    "289": 875.0,
+    "293": 875.0,
+    "294": 875.0,
+    "295": 875.0,
+    "296": 875.0,
+    "330": 875.0,
+    "331": 875.0,
+    "332": 875.0,
+    "333": 875.0,
+    "334": 875.0,
+    "338": 875.0,
+    "339": 875.0,
+    "340": 875.0,
+    "341": 875.0
+   }
+  },
+  "yer": {
+   "StaticMeshActor_UAID_580205FF822F9D0403_1442404136": [
+    320.0,
+    2125.0,
+    642.7,
+    0.0,
+    0.0,
+    90.0
+   ],
+   "StaticMeshActor_UAID_580205FF822FAD2003_1194320091": [
+    193.0,
+    2490.0,
+    643.0,
+    0.0,
+    20.0,
+    0.0
+   ]
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F9D0403_1485323172": [
+    "/Game/PolyHaven/Ev/mantel_clock_01/mantel_clock_01_2k/Materials/mantel_clock_01_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9D0403_1485460182": [
+    "/Game/PolyHaven/Tapinak/vintage_oil_lamp/vintage_oil_lamp_2k/Materials/vintage_oil_lamp_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1300917415": [
+    "/Game/PolyHaven/Ev/vintage_grandfather_clock_01/vintage_grandfather_clock_01_2k/Materials/vintage_grandfather_clock_01",
+    "/Game/PolyHaven/Ev/vintage_grandfather_clock_01/vintage_grandfather_clock_01_2k/Materials/vintage_grandfather_clock_01_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147328918": [
+    "/Game/Fab/Vintage_Sofa__23MB_/vintage_sofa_23mb/Materials/Sofa"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147503035": [
+    "/Game/Fab/TV_stand_02_game_ready_asset/tv_stand/Materials/MI_Tv_Stand"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1784782319": [
+    "/Game/Fab/TV_stand_02_game_ready_asset/tv_stand/Materials/MI_Tv_Stand"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1784793320": [
+    "/Game/Fab/TV_stand_02_game_ready_asset/tv_stand/Materials/MI_Tv_Stand"
+   ],
+   "StaticMeshActor_UAID_580205FF822FAD2003_1194264088": [
+    "/Game/OldFurniturePack_01/Materials/MI_TableAndChair_01"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9D0403_1955191262": [
+    "/Game/PolyHaven/Ev/dining_table/dining_table_2k/Materials/dining_table"
+   ],
+   "StaticMeshActor_UAID_580205FF822FAD2003_1194166083": [
+    "/Game/PolyHaven/Ev/dining_chair_02/dining_chair_02_2k/Materials/dining_chair_02"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9D0403_1469939168": [
+    "/Game/PolyHaven/Ev/Chandelier_01/Chandelier_01_2k/Materials/basecolor_classic_chandelier_1",
+    "/Game/PolyHaven/Ev/Chandelier_01/Chandelier_01_2k/Materials/lamps_classic_chandelier_1"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1278439660": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1278471663": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1278480664": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1278454661": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1278464662": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147452000": [
+    "/Game/Fab/Table-01/table_01/Materials/Table-01"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9E0403_1258690457": [
+    "/Game/assetler/Halilar/MI_HL_Hali_SalonYemek_2"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9D0403_1442404136": [
+    "/Game/OldFurniturePack_01/Materials/MI_Carpets"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9D0403_1469837164": [
+    "/Game/PolyHaven/Ev/side_table_01/side_table_01_2k/Materials/side_table_01"
+   ]
+  }
+ },
+ "2kutuphane": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1141022053": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1144714128": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1144770132": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1140241998": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1149768223": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1145217165": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088450508": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124830586": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1125154610": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124175544": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147500032": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1282978700": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165387312": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165395313": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165402314": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165408315": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165414316": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165419317": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165425318": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165431319": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165438320": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165444321": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165450322": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165459323": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165466324": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165474325": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165482326": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165489327": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165496328": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165503329": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165512330": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165522331": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F381503_1302648339": [
+    "NO_COLLISION"
+   ],
+   "StaticMeshActor_UAID_10B6768422949C2103_1347256143": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "orn": {
+   "DuvarBoru/0": {
+    "169": 875.0,
+    "185": 875.0,
+    "614": 875.0,
+    "615": 875.0,
+    "616": 875.0,
+    "617": 875.0,
+    "618": 875.0,
+    "619": 875.0,
+    "620": 875.0,
+    "621": 875.0,
+    "622": 875.0,
+    "623": 875.0,
+    "624": 875.0,
+    "625": 875.0,
+    "626": 875.0,
+    "627": 875.0,
+    "628": 875.0,
+    "629": 761.0,
+    "630": 673.0,
+    "631": 763.0,
+    "632": 843.0
+   }
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F9A0403_1165654341": [
+    "/Game/PolyHaven/Tapinak/vintage_oil_lamp/vintage_oil_lamp_2k/Materials/vintage_oil_lamp_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147470011": [
+    "/Game/Fab/Game_Ready_Rustic_Table_With_Chairs/game_ready_rustic_table_with_chairs/Materials/01_-_Default",
+    "/Game/Fab/Game_Ready_Rustic_Table_With_Chairs/game_ready_rustic_table_with_chairs/Materials/02_-_Default",
+    "/Game/Fab/Game_Ready_Rustic_Table_With_Chairs/game_ready_rustic_table_with_chairs/Materials/08_-_Default"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1138609273": [
+    "/Game/PolyHaven/Ev/ArmChair_01/ArmChair_01_2k/Materials/Armchair_01"
+   ],
+   "SkeletalMeshActor_UAID_580205FF822F4F0303_1147250904": [
+    "/Game/Fab/Old_Wooden_storage_Shelf_Low-poly_PBR/wooden_storage_shelf"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9E0403_1258657453": [
+    "/Game/assetler/Halilar/MI_HL_Hali_Kutuphane_2"
+   ]
+  },
+  "yer": {
+   "StaticMeshActor_UAID_580205FF822F860F03_1283769706": [
+    1589.6333375275135,
+    2739.6945056915283,
+    793.0,
+    0.0,
+    0.0,
+    90.0
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1283756705": [
+    1589.6333375275135,
+    2739.6945056915283,
+    793.0,
+    0.0,
+    0.0,
+    90.0
+   ]
+  }
+ },
+ "2mutfak": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1141128061": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ]
+  },
+  "mat": {
+   "StaticMeshActor_UAID_10B676842294200B03_1533549450": [
+    "/Game/Materials/M_Mutfak_EskiAhsap3"
+   ],
+   "StaticMeshActor_UAID_10B676842294200B03_1533569452": [
+    "/Game/Materials/M_Mutfak_EskiAhsap3"
+   ],
+   "StaticMeshActor_UAID_580205FF822F880F03_1794867596": [
+    "/Game/AmbientCG/Wood066/MI_Wood066",
+    "/Game/AmbientCG/Tiles138/MI_Tiles138",
+    "/Game/AmbientCG/Tiles138/MI_Tiles138"
+   ],
+   "StaticMeshActor_UAID_580205FF822FE01503_1723882431": [
+    "/Game/Fishermans_Cabin/Materials/Material_Instances/Unique/MI_Shelf_Tall"
+   ],
+   "StaticMeshActor_UAID_10B676842294200B03_1502019448": [
+    "/Game/Fishermans_Cabin/Materials/Material_Instances/Unique/MI_Kitchen_Stove"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1937194945": [
+    "/Game/PolyHaven/Ev/dining_table/dining_table_2k/Materials/dining_table"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1937028927": [
+    "/Game/Fab/REFRIGERATOR/Material",
+    "/Game/Fab/REFRIGERATOR/Material_008",
+    "/Game/Fab/REFRIGERATOR/Material_003",
+    "/Game/Fab/REFRIGERATOR/Material_001",
+    "/Game/Fab/REFRIGERATOR/Material_002",
+    "/Game/Fishermans_Cabin/Materials/Material_Instances/Unique/MI_Kitchen_Counter_03"
+   ],
+   "StaticMeshActor_UAID_580205FF822F880F03_1343139503": [
+    "/Game/PolyHaven/Ev/hanging_industrial_lamp/hanging_industrial_lamp_2k/Materials/hanging_industrial_lamp",
+    "/Game/PolyHaven/Ev/hanging_industrial_lamp/hanging_industrial_lamp_2k/Materials/hanging_industrial_lamp_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F880F03_1343180505": [
+    "/Game/PolyHaven/Ev/hanging_industrial_lamp/hanging_industrial_lamp_2k/Materials/hanging_industrial_lamp",
+    "/Game/PolyHaven/Ev/hanging_industrial_lamp/hanging_industrial_lamp_2k/Materials/hanging_industrial_lamp_glass"
+   ]
+  }
+ },
+ "2yatak": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1144505112": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1149570209": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1150258259": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1150383268": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ]
+  },
+  "orn": {
+   "DuvarBoru/0": {
+    "780": 875.0,
+    "781": 875.0,
+    "782": 875.0,
+    "783": 875.0,
+    "784": 875.0,
+    "785": 875.0,
+    "786": 875.0,
+    "787": 875.0,
+    "791": 875.0,
+    "792": 875.0,
+    "793": 875.0,
+    "794": 875.0,
+    "795": 875.0
+   }
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F9A0403_1187581349": [
+    "/Game/PolyHaven/Ev/mantel_clock_01/mantel_clock_01_2k/Materials/mantel_clock_01_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1289750785": [
+    "/Game/PolyHaven/Ev/alarm_clock_01/alarm_clock_01_1k/Materials/alarm_clock_01",
+    "/Game/PolyHaven/Ev/alarm_clock_01/alarm_clock_01_1k/Materials/alarm_clock_01_Glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147510039": [
+    "/Game/Fab/Medieval_Bed/bed/Materials/M_Bed",
+    "/Game/Fab/Medieval_Bed/bed/Materials/M_PiIlow"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147537052": [
+    "/Game/Fab/Dressing_Table/fbx/Materials/M_Table"
+   ],
+   "StaticMeshActor_UAID_580205FF822FDA1503_1195381375": [
+    "/Game/Fab/Dressing_Table/fbx/Materials/M_Table"
+   ],
+   "StaticMeshActor_UAID_580205FF822FDA1503_1195405376": [
+    "/Game/Fab/Dressing_Table/fbx/Materials/M_Table"
+   ],
+   "SkeletalMeshActor_UAID_580205FF822F4F0303_1147424983": [
+    "/Game/Fab/Game_Ready___Free_Bedroom_Shelf/game_ready_free_bedroom_shelf/Materials/Bedroom_Shelf"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147442994": [
+    "/Game/Fab/Rustic_Desklamp/scene/Textures/lamp_baseColor_Mat"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147491026": [
+    "/Game/assetler/Halilar/MI_HL_SM_Carpet_2"
+   ]
+  }
+ },
+ "2cocuk": {
+  "orn": {
+   "DuvarBoru/0": {
+    "492": 875.0,
+    "493": 875.0
+   }
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147569067": [
+    "/Game/Fab/Bunk_Bed/scene/Materials/DefaultMaterial1"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147381951": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1785017332": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1785017333": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1785017334": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147393960": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1784977323": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1784987324": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1784992325": [
+    "/Game/Fab/Rustic_Wooden_Desk_with_Drawers/rustic_desk_with_drawers/Materials/table_with_drawers"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147480018": [
+    "/Game/Carpet_Pack_4/Material/M_Carpet_06"
+   ]
+  }
+ },
+ "2ofis": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FEA1403_1088212491": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1125362627": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124621573": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1125254618": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147388957": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147567066": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "orn": {
+   "DuvarBoru/0": {
+    "633": 875.0,
+    "634": 875.0,
+    "635": 875.0,
+    "636": 875.0,
+    "637": 875.0,
+    "638": 875.0,
+    "641": 875.0,
+    "642": 875.0,
+    "643": 875.0,
+    "644": 875.0,
+    "645": 875.0,
+    "646": 761.0,
+    "647": 673.0,
+    "648": 763.0,
+    "649": 843.0
+   }
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F9A0403_1139063288": [
+    "/Game/PolyHaven/Ev/wall_clock/wall_clock_2k/Materials/wall_clock",
+    "/Game/PolyHaven/Ev/wall_clock/wall_clock_2k/Materials/wall_clock_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147363938": [
+    "/Game/assetler/Halilar/MI_HL_SM_Carpet_3"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284797721": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284807722": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284815723": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284870730": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284822724": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284861729": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284839726": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284830725": [
+    "/Game/PolyHaven/Ev/office_notepads/office_notepads_1k/Materials/office_notepads"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1286407764": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1286434767": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1286443768": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1286417765": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1286426766": [
+    "/Game/PolyHaven/Ev/painted_wooden_cabinet/painted_wooden_cabinet_1k/Materials/painted_wooden_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1138781279": [
+    "/Game/PolyHaven/Ev/drawer_cabinet/drawer_cabinet_2k/Materials/drawer_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1138787280": [
+    "/Game/PolyHaven/Ev/drawer_cabinet/drawer_cabinet_2k/Materials/drawer_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1138793281": [
+    "/Game/PolyHaven/Ev/drawer_cabinet/drawer_cabinet_2k/Materials/drawer_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1138801282": [
+    "/Game/PolyHaven/Ev/drawer_cabinet/drawer_cabinet_2k/Materials/drawer_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1138809283": [
+    "/Game/PolyHaven/Ev/drawer_cabinet/drawer_cabinet_2k/Materials/drawer_cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F850F03_1093722375": [
+    "/Game/Fab/Old_Wooden_Chair_Low-poly_PBR/old_wooden_chair/Materials/chair"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147396963": [
+    "/Game/Fab/Megascans/3D/Trash_Can_vhskccxaw/Medium/vhskccxaw_tier_2/Materials/MI_vhskccxaw"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147389958": [
+    "/Game/Fab/Megascans/3D/Trash_Can_vhskccxaw/Medium/vhskccxaw_tier_2/Materials/MI_vhskccxaw"
+   ]
+  },
+  "yer": {
+   "StaticMeshActor_UAID_580205FF822F860F03_1284797721": [
+    2275.3605003356934,
+    1470.1248722076416,
+    648.4231534481048,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284807722": [
+    2275.3605003356934,
+    1470.1248722076416,
+    648.4231534481048,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284815723": [
+    2275.3605003356934,
+    1470.1248722076416,
+    648.4231534481048,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1284870730": [
+    2275.3605003356934,
+    1470.1248722076416,
+    648.4231534481048,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "2lavabo": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1144580118": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1141060056": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1140283001": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1149684217": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147410972": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147577071": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147578072": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147373945": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147407969": [
+    "/Game/Fab/Retro_Patterned_Curtain/retro_patterned_curtain/Textures/retro_patterned_curtain_texture_0_Mat"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147421980": [
+    "/Game/Fab/Retro_Patterned_Curtain/retro_patterned_curtain/Textures/retro_patterned_curtain_texture_0_Mat"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147484021": [
+    "/Game/Fab/Bathroom_sink_and_cabinet/scene/Materials/sink_cabinet__001__cabinet",
+    "/Game/Fab/Bathroom_sink_and_cabinet/scene/Materials/sink_cabinet__001__sink_top"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1785198357": [
+    "/Game/Fab/Bathroom_sink_and_cabinet/scene/Materials/sink_cabinet__002__cabinetDoors",
+    "/Game/Fab/Bathroom_sink_and_cabinet/scene/Materials/sink_cabinet__001__cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1785202358": [
+    "/Game/Fab/Bathroom_sink_and_cabinet/scene/Materials/sink_cabinet__002__cabinetDoors",
+    "/Game/Fab/Bathroom_sink_and_cabinet/scene/Materials/sink_cabinet__001__cabinet"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147613088": [
+    "/Game/Fab/Toilet/toilet/Materials/Toilet"
+   ]
+  }
+ },
+ "2depo": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FEA1403_1088323499": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124293552": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9E0403_1258624449": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F860F03_1267585571": [
+    "/Game/PolyHaven/Ev/Shelf_01/Shelf_01_1k/Materials/Shelf_01"
+   ],
+   "StaticMeshActor_UAID_580205FF822FAD2003_1193952073": [
+    "/Game/PolyHaven/Ev/cardboard_box_01/cardboard_box_01_1k/Materials/cardboard_box_01"
+   ]
+  }
+ },
+ "2guvenlik": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1140791036": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1145130159": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1145040152": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1145290170": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1149544207": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1150180254": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088270495": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088667524": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1125094605": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1125070603": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124517567": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124548569": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124995597": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124237548": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124087538": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "StaticMeshActor_UAID_580205FF822FEB0F03_1521417147": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822FEB0F03_1520454071": [
+    "/Game/PolyHaven/Ev/standing_chalkboard_01/standing_chalkboard_01_2k/Materials/standing_chalkboard_01_frame",
+    "/Game/PolyHaven/Ev/standing_chalkboard_01/standing_chalkboard_01_2k/Materials/standing_chalkboard_01_board"
+   ]
+  }
+ },
+ "2tapinak": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FE91403_1141075057": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1144800135": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1140256999": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1140721031": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1150424271": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FE91403_1149443200": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088240493": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088737529": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FEA1403_1088476510": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124871589": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ]
+  },
+  "orn": {
+   "DuvarBoru/0": {
+    "172": 875.0,
+    "173": 875.0,
+    "174": 875.0,
+    "175": 875.0,
+    "176": 875.0,
+    "177": 875.0,
+    "187": 875.0,
+    "188": 875.0,
+    "189": 875.0,
+    "190": 875.0,
+    "191": 875.0
+   }
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F980403_1908771826": [
+    "/Game/Dungeon/Medieval_Tavern_Props/Material_Instances/MI_Table"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9E0403_1258674455": [
+    "/Game/assetler/Halilar/MI_HL_Hali_Tapinak_2"
+   ]
+  }
+ },
+ "2merdiven": {
+  "gizli": {
+   "DecalActor_UAID_580205FF822FCA1403_1124350556": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ],
+   "DecalActor_UAID_580205FF822FCA1403_1124221547": [
+    "NO_COLLISION",
+    "NO_COLLISION"
+   ]
+  },
+  "mat": {
+   "SkeletalMeshActor_UAID_580205FF822F9A0303_1598315168": [
+    "/Game/Fab/Old_Wooden_storage_Shelf_Low-poly_PBR/wooden_storage_shelf"
+   ]
+  }
+ }
+}

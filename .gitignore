@@ -1,0 +1,56 @@
+﻿# Unreal Engine
+Content/
+Saved/
+Intermediate/
+Binaries/
+DerivedDataCache/
+.vs/
+Build/
+Builds/
+Plugins/
+SourceAssets/
+Backup*/
+*.sln
+*.yedek_*
+Source.zip
+UpgradeLog*.htm
+steam_appid.txt
+.claude/
+.vsconfig
+Config/HoloLens/
+Docs/KizPano/
+Fishermans_Cabin.png
+BooksBP changelog.txt
+
+# Kokteki kopyalar (docs/ altindakilerle ayni)
+/OYUN_KURALLARI.md
+/SISTEM_ANLATIMI.md
+
+# Ucuncu taraf arac
+Tools/unreal-mcp-server/
+
+# Tools: betikler takip edilir, binary ve uretilen ciktilar degil
+Tools/**/__pycache__/
+Tools/**/*.pyc
+Tools/**/*.fbx
+Tools/**/*.blend
+Tools/**/*.blend1
+Tools/**/*.png
+Tools/**/*.exe
+Tools/**/*.pyd
+Tools/**/*.pem
+Tools/Blender/guvenlik_kit/
+Tools/Blender/kapi/
+Tools/Blender/mutfak_kit/
+
+# SesKaynak: betikler takip edilir, buyuk ses ciktilari degil
+SesKaynak/**/*.wav
+SesKaynak/**/*.ogg
+SesKaynak/**/*.zip
+SesKaynak/**/*.png
+
+# Paketlenmis surumler
+Paket*/
+
+# Co-op deneme ciktilari
+Saved__*/

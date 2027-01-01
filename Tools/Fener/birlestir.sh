@@ -1,0 +1,2 @@
+# birlestir.sh <etiket>: 10 kareyi tek gorselde toplar
+cd "$(dirname "$0")/../../Saved/Fener"; e=$1; ffmpeg -loglevel error -y -i ${e}_d36.png -i ${e}_d60.png -i ${e}_d100.png -i ${e}_d160.png -i ${e}_d260.png -i ${e}_d900.png -i ${e}_kutuphane.png -i ${e}_yatak.png -i ${e}_kor_dogu.png -i ${e}_yer.png -filter_complex "xstack=inputs=10:layout=0_0|960_0|0_540|960_540|0_1080|960_1080|0_1620|960_1620|0_2160|960_2160,scale=1400:-1" $e.jpg

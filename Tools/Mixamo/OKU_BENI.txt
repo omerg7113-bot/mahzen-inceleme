@@ -1,0 +1,25 @@
+MIXAMO -> METAHUMAN (MH_Kiz) AKTARIM KLASORU
+=============================================
+Mixamo (mixamo.com) Adobe hesabi ister; indirmeyi yalnizca sen yapabilirsin. Dosyalari BU KLASORE at (Tools/Mixamo).
+
+1) Karakter: Mixamo'da "X Bot" (ya da "Y Bot") sec. Tum animasyonlar ayni iskeleti paylasir.
+2) Ilk animasyonu "With Skin" indir (iskelet + mesh icin), digerlerini "Without Skin".
+3) Her indirmede: Format = FBX Binary (.fbx), Frame Rate = 30, Keyframe Reduction = none.
+4) Dosya adini asagidaki gibi yeniden adlandir (kucuk harf, bosluksuz) - script adlara bakar:
+
+   idle.fbx            (Breathing Idle / Idle)               <- BUNU "With Skin" indir
+   walk.fbx            (Walking)
+   run.fbx             (Running)
+   sneak.fbx           (Sneaking Forward)
+   reach.fbx           (Reaching / Reach Out)                 uzanip dokunma
+   pickup.fbx          (Picking Up / Pick Up Object)          esya alma
+   button.fbx          (Pushing Button / Press Button)        dugme, sifre paneli
+   opendoor.fbx        (Opening / Open Door)                  kapi, kapak, cekmece
+   pull.fbx            (Pulling / Pull Rope / Lever Pull)     ip, kol, salter
+   turn.fbx            (Turning / Valve / Wheel varsa)        vana (yoksa pull kullanilir)
+   read.fbx            (Reading / Looking At Paper varsa)     not okuma
+   crouch.fbx          (Crouch Idle)                          saklanma
+
+   Hepsini bulamazsan olanlarla basla; script eksikleri atlar.
+
+5) Dosyalar hazir olunca bana "mixamo hazir" de: editoru kapatip aktarma + retarget (Mixamo -> MH_Kiz) scriptini calistiririm.

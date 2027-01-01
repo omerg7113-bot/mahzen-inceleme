@@ -1,0 +1,1907 @@
+{
+ "birim": "cm",
+ "not_": "Kaynak: acik editorden salt-okunur dokum (harita_ham.json). Oda sinirlari kapi aktorlerinin OdaMerkez/OdaYariBoyut alanlarindan.",
+ "baslangic": [
+  1453.0,
+  2090.0
+ ],
+ "kat": {
+  "1": {
+   "sinir": [
+    -118,
+    379,
+    2742,
+    4690
+   ],
+   "odalar": [
+    {
+     "ad": "Mutfak",
+     "merkez": [
+      412.4,
+      3361.7
+     ],
+     "yari": [
+      320.4,
+      453.3
+     ],
+     "z": 445.0
+    },
+    {
+     "ad": "Yatak Odası",
+     "merkez": [
+      2249.0,
+      2637.2
+     ],
+     "yari": [
+      297.0,
+      347.8
+     ],
+     "z": 448.0
+    },
+    {
+     "ad": "Depo",
+     "merkez": [
+      303.7,
+      934.5
+     ],
+     "yari": [
+      211.7,
+      349.5
+     ],
+     "z": 445.0
+    },
+    {
+     "ad": "Merdiven",
+     "merkez": [
+      1560.5,
+      690.0
+     ],
+     "yari": [
+      407.5,
+      105.0
+     ],
+     "z": 446.0
+    },
+    {
+     "ad": "Kütüphane",
+     "merkez": [
+      1181.0,
+      2899.0
+     ],
+     "yari": [
+      384.0,
+      291.0
+     ],
+     "z": 448.0
+    },
+    {
+     "ad": "Salon",
+     "merkez": [
+      309.8,
+      2096.3
+     ],
+     "yari": [
+      217.8,
+      749.7
+     ],
+     "z": 445.0
+    },
+    {
+     "ad": "Lavabo",
+     "merkez": [
+      2351.6,
+      791.5
+     ],
+     "yari": [
+      194.5,
+      206.5
+     ],
+     "z": 446.0
+    },
+    {
+     "ad": "Çocuk Odası",
+     "merkez": [
+      2244.5,
+      3569.1
+     ],
+     "yari": [
+      301.5,
+      245.9
+     ],
+     "z": 448.0
+    },
+    {
+     "ad": "Tapınak",
+     "merkez": [
+      1180.5,
+      3533.7
+     ],
+     "yari": [
+      384.5,
+      281.3
+     ],
+     "z": 445.0
+    },
+    {
+     "ad": "Ofis",
+     "merkez": [
+      2253.6,
+      1436.0
+     ],
+     "yari": [
+      292.4,
+      378.0
+     ],
+     "z": 448.0
+    }
+   ],
+   "kilitli_bolgeler": [
+    {
+     "ad": "Güvenlik Odası (adsız bölge)",
+     "merkez": [
+      1342,
+      2929
+     ],
+     "yari": [
+      560,
+      650
+     ],
+     "alan_m2": 59.0,
+     "tur": "kilit-kapili bolge"
+    }
+   ],
+   "kapilar": [
+    {
+     "ad": "bp_kapı13",
+     "konum": [
+      763.0,
+      3687.4,
+      353.0
+     ],
+     "yon": -90.0,
+     "anahtar": "1. Kat mutfak anahtarı",
+     "muhur": "1. Kat Mutfak mührü",
+     "oda_adi": "Mutfak",
+     "tur": "oda-oda",
+     "bagli": [
+      "Mutfak",
+      "Tapınak"
+     ],
+     "eslesen": "bp_kapı17",
+     "baslangictan_yurume_cm": 4268
+    },
+    {
+     "ad": "bp_kapı6",
+     "konum": [
+      1931.0,
+      1305.0,
+      349.0
+     ],
+     "yon": -90.0,
+     "anahtar": "1. Kat ofis anahtarı",
+     "muhur": "1. Kat Ofis mührü",
+     "oda_adi": "Giriş",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 979
+    },
+    {
+     "ad": "bp_kapı15",
+     "konum": [
+      1650.6,
+      1569.1,
+      349.0
+     ],
+     "yon": 90.0,
+     "anahtar": "1. Kat güvenlik odası anahtarı",
+     "muhur": "1. Kat Güvenlik Odası mührü",
+     "oda_adi": "Giriş",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 619
+    },
+    {
+     "ad": "bp_kapı17",
+     "konum": [
+      709.2,
+      2878.2,
+      349.7
+     ],
+     "yon": 180.0,
+     "anahtar": "1. Kat mutfak anahtarı",
+     "muhur": "1. Kat Mutfak mührü",
+     "oda_adi": "Mutfak",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Mutfak",
+      "Koridor"
+     ],
+     "eslesen": "bp_kapı13",
+     "baslangictan_yurume_cm": 2895
+    },
+    {
+     "ad": "bp_kapı19",
+     "konum": [
+      2384.8,
+      2257.9,
+      353.4
+     ],
+     "yon": 0.0,
+     "anahtar": "1. Kat yatak odası anahtarı",
+     "muhur": "1. Kat Yatak Odası mührü",
+     "oda_adi": "Yatak Odası",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Yatak Odası",
+      "Koridor"
+     ],
+     "eslesen": "bp_kapı12",
+     "baslangictan_yurume_cm": 1006
+    },
+    {
+     "ad": "bp_kapı12",
+     "konum": [
+      2525.2,
+      3019.2,
+      353.0
+     ],
+     "yon": 180.0,
+     "anahtar": "1. Kat yatak odası anahtarı",
+     "muhur": "1. Kat Yatak Odası mührü",
+     "oda_adi": "Yatak Odası",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Yatak Odası",
+      "Koridor"
+     ],
+     "eslesen": "bp_kapı19",
+     "baslangictan_yurume_cm": 1919
+    },
+    {
+     "ad": "bp_kapı7",
+     "konum": [
+      562.0,
+      864.0,
+      352.0
+     ],
+     "yon": 90.0,
+     "anahtar": "1. Kat depo anahtarı",
+     "muhur": "1. Kat Depo mührü",
+     "oda_adi": "Depo",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Depo",
+      "Koridor"
+     ],
+     "eslesen": "bp_kapı16",
+     "baslangictan_yurume_cm": 1702
+    },
+    {
+     "ad": "bp_kapı16",
+     "konum": [
+      317.2,
+      1316.2,
+      352.0
+     ],
+     "yon": 180.0,
+     "anahtar": "1. Kat depo anahtarı",
+     "muhur": "1. Kat Depo mührü",
+     "oda_adi": "Depo",
+     "tur": "oda-oda",
+     "bagli": [
+      "Depo",
+      "Salon"
+     ],
+     "eslesen": "bp_kapı7",
+     "baslangictan_yurume_cm": 2207
+    },
+    {
+     "ad": "bp_kapı9_Ayna",
+     "konum": [
+      1915.0,
+      3686.0,
+      351.0
+     ],
+     "yon": 90.0,
+     "anahtar": "1. Kat çocuk odası anahtarı",
+     "muhur": "1. Kat Çocuk Odası mührü",
+     "oda_adi": "Giriş",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 2989
+    },
+    {
+     "ad": "bp_kapı3",
+     "konum": [
+      1702.8,
+      825.2,
+      353.0
+     ],
+     "yon": 0.0,
+     "anahtar": "1. Kat merdiven anahtarı",
+     "muhur": "1. Kat Merdiven mührü",
+     "oda_adi": "Merdiven",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Merdiven",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 1368
+    },
+    {
+     "ad": "bp_kapı18",
+     "konum": [
+      767.0,
+      1148.0,
+      350.0
+     ],
+     "yon": 90.0,
+     "anahtar": "1. Kat güvenlik odası anahtarı",
+     "muhur": "1. Kat Güvenlik Odası mührü",
+     "oda_adi": "Giriş",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 1339
+    },
+    {
+     "ad": "bp_kapı8",
+     "konum": [
+      1709.8,
+      1844.2,
+      353.0
+     ],
+     "yon": 0.0,
+     "anahtar": "koridor anahtarı",
+     "muhur": "",
+     "oda_adi": "Koridor",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 359
+    },
+    {
+     "ad": "bp_kapı10",
+     "konum": [
+      1387.2,
+      3222.2,
+      351.0
+     ],
+     "yon": 180.0,
+     "anahtar": "1. Kat kütüphane anahtarı",
+     "muhur": "1. Kat Kütüphane mührü",
+     "oda_adi": "Kütüphane",
+     "tur": "oda-oda",
+     "bagli": [
+      "Kütüphane",
+      "Tapınak"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 3983
+    },
+    {
+     "ad": "bp_kapı22",
+     "konum": [
+      553.8,
+      2228.8,
+      354.7
+     ],
+     "yon": 90.0,
+     "anahtar": "1. Kat salon anahtarı",
+     "muhur": "1. Kat Salon mührü",
+     "oda_adi": "Salon",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Salon",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 2322
+    },
+    {
+     "ad": "bp_kapı21",
+     "konum": [
+      2132.8,
+      869.2,
+      353.0
+     ],
+     "yon": 90.0,
+     "anahtar": "1. Kat lavabo anahtarı",
+     "muhur": "1. Kat Lavabo mührü",
+     "oda_adi": "Lavabo",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Lavabo",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 1537
+    },
+    {
+     "ad": "bp_kapı20",
+     "konum": [
+      907.8,
+      1844.2,
+      353.0
+     ],
+     "yon": 0.0,
+     "anahtar": "1. Kat güvenlik odası anahtarı",
+     "muhur": "1. Kat Güvenlik Odası mührü",
+     "oda_adi": "Koridor",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 639
+    },
+    {
+     "ad": "bp_kapı11",
+     "konum": [
+      2204.2,
+      3293.2,
+      353.0
+     ],
+     "yon": 180.0,
+     "anahtar": "1. Kat çocuk odası anahtarı",
+     "muhur": "1. Kat Çocuk Odası mührü",
+     "oda_adi": "Çocuk Odası",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Çocuk Odası",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 2324
+    },
+    {
+     "ad": "bp_kapı9",
+     "konum": [
+      1604.2,
+      3817.2,
+      351.0
+     ],
+     "yon": -90.0,
+     "anahtar": "1. Kat tapınak anahtarı",
+     "muhur": "1. Kat Tapınak mührü",
+     "oda_adi": "Tapınak",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Tapınak",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 3303
+    },
+    {
+     "ad": "bp_kapı14",
+     "konum": [
+      2040.8,
+      1844.2,
+      351.0
+     ],
+     "yon": 0.0,
+     "anahtar": "1. Kat ofis anahtarı",
+     "muhur": "1. Kat Ofis mührü",
+     "oda_adi": "Ofis",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Ofis",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 679
+    },
+    {
+     "ad": "bp_kapı4",
+     "konum": [
+      1352.8,
+      2257.2,
+      353.0
+     ],
+     "yon": 0.0,
+     "anahtar": "koridor anahtarı",
+     "muhur": "",
+     "oda_adi": "Koridor",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 201
+    }
+   ],
+   "koridor_iskelet": [
+    [
+     692,
+     589,
+     1152,
+     589
+    ],
+    [
+     872,
+     669,
+     1112,
+     669
+    ],
+    [
+     652,
+     709,
+     852,
+     709
+    ],
+    [
+     1292,
+     809,
+     1632,
+     809
+    ],
+    [
+     1772,
+     809,
+     1972,
+     809
+    ],
+    [
+     692,
+     909,
+     1732,
+     909
+    ],
+    [
+     1812,
+     929,
+     2012,
+     929
+    ],
+    [
+     2152,
+     1009,
+     2552,
+     1009
+    ],
+    [
+     1952,
+     1049,
+     2552,
+     1049
+    ],
+    [
+     672,
+     1169,
+     912,
+     1169
+    ],
+    [
+     92,
+     1289,
+     252,
+     1289
+    ],
+    [
+     372,
+     1289,
+     532,
+     1289
+    ],
+    [
+     272,
+     1309,
+     352,
+     1309
+    ],
+    [
+     1792,
+     1309,
+     1892,
+     1309
+    ],
+    [
+     1372,
+     1569,
+     1792,
+     1569
+    ],
+    [
+     1612,
+     1809,
+     1732,
+     1809
+    ],
+    [
+     2112,
+     1829,
+     2552,
+     1829
+    ],
+    [
+     972,
+     2049,
+     2372,
+     2049
+    ],
+    [
+     1952,
+     2289,
+     2312,
+     2289
+    ],
+    [
+     2452,
+     2289,
+     2552,
+     2289
+    ],
+    [
+     92,
+     2849,
+     532,
+     2849
+    ],
+    [
+     1952,
+     2989,
+     2452,
+     2989
+    ],
+    [
+     2192,
+     3149,
+     2452,
+     3149
+    ],
+    [
+     1332,
+     3229,
+     1432,
+     3229
+    ],
+    [
+     792,
+     3249,
+     1332,
+     3249
+    ],
+    [
+     1452,
+     3249,
+     1572,
+     3249
+    ],
+    [
+     1932,
+     3309,
+     2132,
+     3309
+    ],
+    [
+     2272,
+     3309,
+     2552,
+     3309
+    ],
+    [
+     792,
+     3829,
+     1532,
+     3829
+    ],
+    [
+     1932,
+     3829,
+     2552,
+     3829
+    ],
+    [
+     92,
+     589,
+     92,
+     1289
+    ],
+    [
+     92,
+     1349,
+     92,
+     2849
+    ],
+    [
+     532,
+     589,
+     532,
+     809
+    ],
+    [
+     532,
+     929,
+     532,
+     1289
+    ],
+    [
+     532,
+     1349,
+     532,
+     2169
+    ],
+    [
+     532,
+     2289,
+     532,
+     2849
+    ],
+    [
+     652,
+     629,
+     652,
+     729
+    ],
+    [
+     652,
+     949,
+     652,
+     1149
+    ],
+    [
+     652,
+     1189,
+     652,
+     2769
+    ],
+    [
+     772,
+     3629,
+     772,
+     3729
+    ],
+    [
+     792,
+     2609,
+     792,
+     2809
+    ],
+    [
+     792,
+     2949,
+     792,
+     3189
+    ],
+    [
+     792,
+     3249,
+     792,
+     3629
+    ],
+    [
+     792,
+     3749,
+     792,
+     3829
+    ],
+    [
+     932,
+     1749,
+     932,
+     2009
+    ],
+    [
+     952,
+     1649,
+     952,
+     1729
+    ],
+    [
+     1352,
+     2049,
+     1352,
+     2249
+    ],
+    [
+     1572,
+     3249,
+     1572,
+     3749
+    ],
+    [
+     1712,
+     1809,
+     1712,
+     2049
+    ],
+    [
+     1792,
+     949,
+     1792,
+     1689
+    ],
+    [
+     1932,
+     3309,
+     1932,
+     3629
+    ],
+    [
+     1952,
+     1049,
+     1952,
+     1249
+    ],
+    [
+     1952,
+     1369,
+     1952,
+     1829
+    ],
+    [
+     1952,
+     2289,
+     1952,
+     2989
+    ],
+    [
+     1972,
+     589,
+     1972,
+     809
+    ],
+    [
+     2032,
+     1909,
+     2032,
+     2049
+    ],
+    [
+     2092,
+     649,
+     2092,
+     749
+    ],
+    [
+     2112,
+     769,
+     2112,
+     869
+    ],
+    [
+     2152,
+     929,
+     2152,
+     1009
+    ],
+    [
+     2212,
+     3149,
+     2212,
+     3229
+    ],
+    [
+     2372,
+     2049,
+     2372,
+     2229
+    ],
+    [
+     2492,
+     3029,
+     2492,
+     3109
+    ],
+    [
+     2552,
+     589,
+     2552,
+     1009
+    ],
+    [
+     2552,
+     1049,
+     2552,
+     1829
+    ],
+    [
+     2552,
+     2289,
+     2552,
+     2949
+    ],
+    [
+     2552,
+     3309,
+     2552,
+     3829
+    ]
+   ],
+   "metrik": {
+    "cikmaz_uc": 14,
+    "kavsak": 26,
+    "en_uzun_duz_cm": 1600,
+    "halka": 8,
+    "koridor_alan_m2": 297.7
+   },
+   "merdiven_rampa_kutu": [
+    983,
+    713,
+    1280,
+    820
+   ],
+   "duvar_kutu_sayisi": 81
+  },
+  "2": {
+   "sinir": [
+    -118,
+    379,
+    2742,
+    4690
+   ],
+   "odalar": [
+    {
+     "ad": "Yatak Odası",
+     "merkez": [
+      2249.0,
+      2638.2
+     ],
+     "yari": [
+      297.0,
+      348.8
+     ],
+     "z": 743.0
+    },
+    {
+     "ad": "Kütüphane",
+     "merkez": [
+      1181.0,
+      2899.0
+     ],
+     "yari": [
+      384.0,
+      291.0
+     ],
+     "z": 743.0
+    },
+    {
+     "ad": "Merdiven",
+     "merkez": [
+      1351.0,
+      690.0
+     ],
+     "yari": [
+      617.0,
+      105.0
+     ],
+     "z": 741.0
+    },
+    {
+     "ad": "Depo",
+     "merkez": [
+      303.7,
+      934.5
+     ],
+     "yari": [
+      211.7,
+      349.5
+     ],
+     "z": 740.0
+    },
+    {
+     "ad": "Mutfak",
+     "merkez": [
+      412.4,
+      3361.7
+     ],
+     "yari": [
+      320.4,
+      453.3
+     ],
+     "z": 740.0
+    },
+    {
+     "ad": "Salon",
+     "merkez": [
+      309.8,
+      2096.3
+     ],
+     "yari": [
+      217.8,
+      749.7
+     ],
+     "z": 740.0
+    },
+    {
+     "ad": "Ofis",
+     "merkez": [
+      2253.6,
+      1436.0
+     ],
+     "yari": [
+      292.4,
+      378.0
+     ],
+     "z": 743.0
+    },
+    {
+     "ad": "Tapınak",
+     "merkez": [
+      1180.5,
+      3533.7
+     ],
+     "yari": [
+      384.5,
+      281.3
+     ],
+     "z": 740.0
+    },
+    {
+     "ad": "Lavabo",
+     "merkez": [
+      2351.6,
+      791.5
+     ],
+     "yari": [
+      194.5,
+      206.5
+     ],
+     "z": 741.0
+    },
+    {
+     "ad": "Çocuk Odası",
+     "merkez": [
+      2242.9,
+      3569.1
+     ],
+     "yari": [
+      303.0,
+      245.9
+     ],
+     "z": 743.0
+    }
+   ],
+   "kilitli_bolgeler": [
+    {
+     "ad": "Güvenlik Odası (adsız bölge)",
+     "merkez": [
+      1342,
+      2929
+     ],
+     "yari": [
+      560,
+      650
+     ],
+     "alan_m2": 59.0,
+     "tur": "kilit-kapili bolge"
+    }
+   ],
+   "kapilar": [
+    {
+     "ad": "bp_kapı23",
+     "konum": [
+      1931.0,
+      1305.0,
+      644.0
+     ],
+     "yon": -90.0,
+     "anahtar": "2. Kat ofis anahtarı",
+     "muhur": "2. Kat Ofis mührü",
+     "oda_adi": "Giriş",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 979
+    },
+    {
+     "ad": "bp_kapı41",
+     "konum": [
+      606.0,
+      825.0,
+      648.0
+     ],
+     "yon": 0.0,
+     "anahtar": "2. Kat güvenlik odası anahtarı",
+     "muhur": "2. Kat Güvenlik Odası mührü",
+     "oda_adi": "Giriş",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 1725
+    },
+    {
+     "ad": "bp_kapı24",
+     "konum": [
+      1650.6,
+      1569.1,
+      644.0
+     ],
+     "yon": 90.0,
+     "anahtar": "2. Kat güvenlik odası anahtarı",
+     "muhur": "2. Kat Güvenlik Odası mührü",
+     "oda_adi": "Giriş",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 619
+    },
+    {
+     "ad": "bp_kapı9_Ayna2",
+     "konum": [
+      1915.0,
+      3686.0,
+      646.0
+     ],
+     "yon": 90.0,
+     "anahtar": "2. Kat çocuk odası anahtarı",
+     "muhur": "2. Kat Çocuk Odası mührü",
+     "oda_adi": "Giriş",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 2989
+    },
+    {
+     "ad": "bp_kapı26",
+     "konum": [
+      2384.8,
+      2257.9,
+      648.4
+     ],
+     "yon": 0.0,
+     "anahtar": "2. Kat yatak odası anahtarı",
+     "muhur": "2. Kat Yatak Odası mührü",
+     "oda_adi": "Yatak Odası",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Yatak Odası",
+      "Koridor"
+     ],
+     "eslesen": "bp_kapı29",
+     "baslangictan_yurume_cm": 1006
+    },
+    {
+     "ad": "bp_kapı29",
+     "konum": [
+      2525.2,
+      3019.2,
+      648.0
+     ],
+     "yon": 180.0,
+     "anahtar": "2. Kat yatak odası anahtarı",
+     "muhur": "2. Kat Yatak Odası mührü",
+     "oda_adi": "Yatak Odası",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Yatak Odası",
+      "Koridor"
+     ],
+     "eslesen": "bp_kapı26",
+     "baslangictan_yurume_cm": 1919
+    },
+    {
+     "ad": "bp_kapı32",
+     "konum": [
+      1387.2,
+      3222.2,
+      646.0
+     ],
+     "yon": 180.0,
+     "anahtar": "2. Kat kütüphane anahtarı",
+     "muhur": "2. Kat Kütüphane mührü",
+     "oda_adi": "Kütüphane",
+     "tur": "oda-oda",
+     "bagli": [
+      "Kütüphane",
+      "Tapınak"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 3842
+    },
+    {
+     "ad": "bp_kapı30",
+     "konum": [
+      767.0,
+      1148.0,
+      645.0
+     ],
+     "yon": 90.0,
+     "anahtar": "2. Kat güvenlik odası anahtarı",
+     "muhur": "2. Kat Güvenlik Odası mührü",
+     "oda_adi": "Giriş",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 1339
+    },
+    {
+     "ad": "bp_kapı5",
+     "konum": [
+      1702.8,
+      825.2,
+      648.0
+     ],
+     "yon": 0.0,
+     "anahtar": "2. Kat merdiven anahtarı",
+     "muhur": "2. Kat Merdiven mührü",
+     "oda_adi": "Merdiven",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Merdiven",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 1368
+    },
+    {
+     "ad": "bp_kapı27",
+     "konum": [
+      562.0,
+      864.0,
+      647.0
+     ],
+     "yon": 90.0,
+     "anahtar": "2. Kat depo anahtarı",
+     "muhur": "2. Kat Depo mührü",
+     "oda_adi": "Depo",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Depo",
+      "Koridor"
+     ],
+     "eslesen": "bp_kapı36",
+     "baslangictan_yurume_cm": 1702
+    },
+    {
+     "ad": "bp_kapı36",
+     "konum": [
+      317.2,
+      1316.2,
+      647.0
+     ],
+     "yon": 180.0,
+     "anahtar": "2. Kat depo anahtarı",
+     "muhur": "2. Kat Depo mührü",
+     "oda_adi": "Depo",
+     "tur": "oda-oda",
+     "bagli": [
+      "Depo",
+      "Salon"
+     ],
+     "eslesen": "bp_kapı27",
+     "baslangictan_yurume_cm": 2218
+    },
+    {
+     "ad": "bp_kapı25",
+     "konum": [
+      709.2,
+      2878.2,
+      644.7
+     ],
+     "yon": 180.0,
+     "anahtar": "2. Kat mutfak anahtarı",
+     "muhur": "2. Kat Mutfak mührü",
+     "oda_adi": "Mutfak",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Mutfak",
+      "Koridor"
+     ],
+     "eslesen": "bp_kapı28",
+     "baslangictan_yurume_cm": 2895
+    },
+    {
+     "ad": "bp_kapı28",
+     "konum": [
+      763.0,
+      3638.0,
+      641.0
+     ],
+     "yon": -90.0,
+     "anahtar": "2. Kat mutfak anahtarı",
+     "muhur": "2. Kat Mutfak mührü",
+     "oda_adi": "Mutfak",
+     "tur": "oda-oda",
+     "bagli": [
+      "Mutfak",
+      "Tapınak"
+     ],
+     "eslesen": "bp_kapı25",
+     "baslangictan_yurume_cm": 4340
+    },
+    {
+     "ad": "bp_kapı33",
+     "konum": [
+      553.8,
+      2228.8,
+      644.7
+     ],
+     "yon": 90.0,
+     "anahtar": "2. Kat salon anahtarı",
+     "muhur": "2. Kat Salon mührü",
+     "oda_adi": "Salon",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Salon",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 2322
+    },
+    {
+     "ad": "bp_kapı39",
+     "konum": [
+      2040.8,
+      1844.2,
+      646.0
+     ],
+     "yon": 0.0,
+     "anahtar": "2. Kat ofis anahtarı",
+     "muhur": "2. Kat Ofis mührü",
+     "oda_adi": "Ofis",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Ofis",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 679
+    },
+    {
+     "ad": "bp_kapı40",
+     "konum": [
+      1352.8,
+      2257.2,
+      648.0
+     ],
+     "yon": 0.0,
+     "anahtar": "koridor anahtarı",
+     "muhur": "",
+     "oda_adi": "Koridor",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 201
+    },
+    {
+     "ad": "bp_kapı35",
+     "konum": [
+      907.8,
+      1844.2,
+      648.0
+     ],
+     "yon": 0.0,
+     "anahtar": "2. Kat güvenlik odası anahtarı",
+     "muhur": "2. Kat Güvenlik Odası mührü",
+     "oda_adi": "Koridor",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 639
+    },
+    {
+     "ad": "bp_kapı31",
+     "konum": [
+      1709.8,
+      1844.2,
+      648.0
+     ],
+     "yon": 0.0,
+     "anahtar": "koridor anahtarı",
+     "muhur": "",
+     "oda_adi": "Koridor",
+     "tur": "koridor-kilit",
+     "bagli": [
+      "Koridor",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 359
+    },
+    {
+     "ad": "bp_kapı38",
+     "konum": [
+      1604.2,
+      3712.2,
+      646.0
+     ],
+     "yon": 90.0,
+     "anahtar": "2. Kat tapınak anahtarı",
+     "muhur": "2. Kat Tapınak mührü",
+     "oda_adi": "Tapınak",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Tapınak",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 3262
+    },
+    {
+     "ad": "bp_kapı34",
+     "konum": [
+      2132.8,
+      869.2,
+      648.0
+     ],
+     "yon": 90.0,
+     "anahtar": "2. Kat lavabo anahtarı",
+     "muhur": "2. Kat Lavabo mührü",
+     "oda_adi": "Lavabo",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Lavabo",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 1537
+    },
+    {
+     "ad": "bp_kapı37",
+     "konum": [
+      2204.2,
+      3293.2,
+      648.0
+     ],
+     "yon": 180.0,
+     "anahtar": "2. Kat çocuk odası anahtarı",
+     "muhur": "2. Kat Çocuk Odası mührü",
+     "oda_adi": "Çocuk Odası",
+     "tur": "oda-koridor",
+     "bagli": [
+      "Çocuk Odası",
+      "Koridor"
+     ],
+     "eslesen": null,
+     "baslangictan_yurume_cm": 2324
+    }
+   ],
+   "koridor_iskelet": [
+    [
+     732,
+     809,
+     1252,
+     809
+    ],
+    [
+     1292,
+     809,
+     1632,
+     809
+    ],
+    [
+     1772,
+     809,
+     1972,
+     809
+    ],
+    [
+     672,
+     909,
+     1732,
+     909
+    ],
+    [
+     1812,
+     929,
+     2012,
+     929
+    ],
+    [
+     2152,
+     1009,
+     2552,
+     1009
+    ],
+    [
+     1952,
+     1049,
+     2552,
+     1049
+    ],
+    [
+     672,
+     1169,
+     912,
+     1169
+    ],
+    [
+     92,
+     1289,
+     252,
+     1289
+    ],
+    [
+     372,
+     1289,
+     532,
+     1289
+    ],
+    [
+     272,
+     1309,
+     352,
+     1309
+    ],
+    [
+     1792,
+     1309,
+     1892,
+     1309
+    ],
+    [
+     1372,
+     1569,
+     1792,
+     1569
+    ],
+    [
+     1612,
+     1809,
+     1732,
+     1809
+    ],
+    [
+     2112,
+     1829,
+     2552,
+     1829
+    ],
+    [
+     972,
+     2049,
+     2372,
+     2049
+    ],
+    [
+     1952,
+     2289,
+     2312,
+     2289
+    ],
+    [
+     2452,
+     2289,
+     2552,
+     2289
+    ],
+    [
+     92,
+     2849,
+     532,
+     2849
+    ],
+    [
+     1952,
+     2989,
+     2452,
+     2989
+    ],
+    [
+     2192,
+     3149,
+     2452,
+     3149
+    ],
+    [
+     1332,
+     3229,
+     1432,
+     3229
+    ],
+    [
+     792,
+     3249,
+     1332,
+     3249
+    ],
+    [
+     1452,
+     3249,
+     1572,
+     3249
+    ],
+    [
+     1932,
+     3309,
+     2132,
+     3309
+    ],
+    [
+     2272,
+     3309,
+     2552,
+     3309
+    ],
+    [
+     1612,
+     3709,
+     1712,
+     3709
+    ],
+    [
+     792,
+     3829,
+     1572,
+     3829
+    ],
+    [
+     1932,
+     3829,
+     2552,
+     3829
+    ],
+    [
+     92,
+     589,
+     92,
+     1289
+    ],
+    [
+     92,
+     1349,
+     92,
+     2849
+    ],
+    [
+     532,
+     589,
+     532,
+     769
+    ],
+    [
+     532,
+     929,
+     532,
+     1289
+    ],
+    [
+     532,
+     1349,
+     532,
+     2169
+    ],
+    [
+     532,
+     2289,
+     532,
+     2849
+    ],
+    [
+     652,
+     629,
+     652,
+     809
+    ],
+    [
+     652,
+     1349,
+     652,
+     2769
+    ],
+    [
+     672,
+     909,
+     672,
+     1329
+    ],
+    [
+     772,
+     3569,
+     772,
+     3689
+    ],
+    [
+     792,
+     2609,
+     792,
+     2809
+    ],
+    [
+     792,
+     2949,
+     792,
+     3189
+    ],
+    [
+     792,
+     3249,
+     792,
+     3569
+    ],
+    [
+     792,
+     3709,
+     792,
+     3829
+    ],
+    [
+     932,
+     1749,
+     932,
+     2009
+    ],
+    [
+     952,
+     1649,
+     952,
+     1729
+    ],
+    [
+     1352,
+     2049,
+     1352,
+     2249
+    ],
+    [
+     1572,
+     3249,
+     1572,
+     3649
+    ],
+    [
+     1572,
+     3749,
+     1572,
+     3829
+    ],
+    [
+     1712,
+     1809,
+     1712,
+     2049
+    ],
+    [
+     1792,
+     949,
+     1792,
+     1689
+    ],
+    [
+     1932,
+     3309,
+     1932,
+     3629
+    ],
+    [
+     1952,
+     1049,
+     1952,
+     1249
+    ],
+    [
+     1952,
+     1369,
+     1952,
+     1829
+    ],
+    [
+     1952,
+     2289,
+     1952,
+     2989
+    ],
+    [
+     1972,
+     589,
+     1972,
+     809
+    ],
+    [
+     2032,
+     1909,
+     2032,
+     2049
+    ],
+    [
+     2092,
+     649,
+     2092,
+     749
+    ],
+    [
+     2112,
+     769,
+     2112,
+     869
+    ],
+    [
+     2152,
+     929,
+     2152,
+     1009
+    ],
+    [
+     2212,
+     3149,
+     2212,
+     3229
+    ],
+    [
+     2372,
+     2049,
+     2372,
+     2229
+    ],
+    [
+     2492,
+     3029,
+     2492,
+     3109
+    ],
+    [
+     2552,
+     589,
+     2552,
+     1009
+    ],
+    [
+     2552,
+     1049,
+     2552,
+     1829
+    ],
+    [
+     2552,
+     2289,
+     2552,
+     2949
+    ],
+    [
+     2552,
+     3309,
+     2552,
+     3829
+    ]
+   ],
+   "metrik": {
+    "cikmaz_uc": 14,
+    "kavsak": 24,
+    "en_uzun_duz_cm": 1520,
+    "halka": 8,
+    "koridor_alan_m2": 292.4
+   },
+   "merdiven_rampa_kutu": [
+    900,
+    559,
+    1321,
+    822
+   ],
+   "duvar_kutu_sayisi": 93
+  }
+ }
+}

@@ -1,0 +1,235 @@
+{
+ "1salon": {
+  "yer": {
+   "StaticMeshActor_UAID_580205FF822F94FB02_1579830617": [
+    422.0,
+    2118.0,
+    354.0,
+    0.0,
+    0.0,
+    90.0
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1784798321": [
+    422.0,
+    2118.0,
+    354.0,
+    0.0,
+    0.0,
+    90.0
+   ],
+   "StaticMeshActor_UAID_580205FF822FD41503_1784798322": [
+    422.0,
+    2118.0,
+    354.0,
+    0.0,
+    0.0,
+    90.0
+   ],
+   "StaticMeshActor_UAID_580205FF822F94FB02_1791345619": [
+    408.0,
+    2117.0,
+    450.0,
+    0.0,
+    0.0,
+    180.0
+   ],
+   "StaticMeshActor_UAID_580205FF822F94FB02_1896184620": [
+    419.0,
+    1998.0,
+    449.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "MediaPlate_UAID_580205FF822F930303_1858966922": [
+    392.5,
+    2106.7,
+    480.3,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1301014420": [
+    67.48946924414486,
+    2118.36,
+    515.0,
+    0.0,
+    0.0,
+    -90.0
+   ],
+   "StaticMeshActor_UAID_580205FF822F9D0403_1469863165": [
+    67.2965284883976,
+    1708.4393424987793,
+    525.0,
+    0.0,
+    0.0,
+    -90.0
+   ]
+  },
+  "gizli": {
+   "StaticMeshActor_UAID_580205FF822F171703_1679298179": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F9A0403_1301014420": [
+    "/Game/PolyHaven/Ev/hanging_picture_frame_01/hanging_picture_frame_01_2k/Materials/hanging_picture_frame_01_glass",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_01/hanging_picture_frame_01_2k/Materials/hanging_picture_frame_01_artwork",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_01/hanging_picture_frame_01_2k/Materials/hanging_picture_frame_01"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1187886366": [
+    "/Game/PolyHaven/Ev/hanging_picture_frame_02/hanging_picture_frame_02_2k/Materials/hanging_picture_frame_02_artwork",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_02/hanging_picture_frame_02_2k/Materials/hanging_picture_frame_02",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_02/hanging_picture_frame_02_2k/Materials/hanging_picture_frame_02_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9D0403_1469863165": [
+    "/Game/PolyHaven/Ev/hanging_picture_frame_02/hanging_picture_frame_02_2k/Materials/hanging_picture_frame_02_artwork",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_02/hanging_picture_frame_02_2k/Materials/hanging_picture_frame_02",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_02/hanging_picture_frame_02_2k/Materials/hanging_picture_frame_02_glass"
+   ]
+  }
+ },
+ "1mutfak": {
+  "gizli": {
+   "StaticMeshActor_UAID_580205FF822F880F03_1794823591": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F880F03_1794429543": [
+    "QUERY_AND_PHYSICS"
+   ]
+  }
+ },
+ "1yatak": {
+  "gizli": {
+   "StaticMeshActor_UAID_580205FF822FE5FA02_2008772817": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1290264789": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F9A0403_1301061422": [
+    "/Game/PolyHaven/Ev/hanging_picture_frame_01/hanging_picture_frame_01_2k/Materials/hanging_picture_frame_01_glass",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_01/hanging_picture_frame_01_2k/Materials/hanging_picture_frame_01_artwork",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_01/hanging_picture_frame_01_2k/Materials/hanging_picture_frame_01"
+   ]
+  },
+  "yer": {
+   "StaticMeshActor_UAID_580205FF822FA51B03_1353804406": [
+    2340.0,
+    2700.0,
+    351.5,
+    0.0,
+    -6.0,
+    0.0
+   ]
+  }
+ },
+ "1cocuk": {
+  "gizli": {
+   "StaticMeshActor_UAID_580205FF822F85FB02_2133120959": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F87FB02_1643104317": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1213458384": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F84FB02_1361511786": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "yer": {
+   "StaticMeshActor_UAID_580205FF822FA51B03_1353783405": [
+    2247.0,
+    3569.0,
+    351.5,
+    0.0,
+    8.0,
+    0.0
+   ]
+  }
+ },
+ "1ofis": {
+  "gizli": {
+   "StaticMeshActor_UAID_580205FF822FAD2003_1194398095": [
+    "QUERY_AND_PHYSICS"
+   ]
+  }
+ },
+ "2salon": {
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F9A0403_1301027421": [
+    "/Game/PolyHaven/Ev/hanging_picture_frame_01/hanging_picture_frame_01_2k/Materials/hanging_picture_frame_01_glass",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_01/hanging_picture_frame_01_2k/Materials/hanging_picture_frame_01_artwork",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_01/hanging_picture_frame_01_2k/Materials/hanging_picture_frame_01"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9A0403_1187901367": [
+    "/Game/PolyHaven/Ev/hanging_picture_frame_02/hanging_picture_frame_02_2k/Materials/hanging_picture_frame_02_artwork",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_02/hanging_picture_frame_02_2k/Materials/hanging_picture_frame_02",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_02/hanging_picture_frame_02_2k/Materials/hanging_picture_frame_02_glass"
+   ],
+   "StaticMeshActor_UAID_580205FF822F9D0403_1469878166": [
+    "/Game/PolyHaven/Ev/hanging_picture_frame_02/hanging_picture_frame_02_2k/Materials/hanging_picture_frame_02_artwork",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_02/hanging_picture_frame_02_2k/Materials/hanging_picture_frame_02",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_02/hanging_picture_frame_02_2k/Materials/hanging_picture_frame_02_glass"
+   ]
+  }
+ },
+ "2mutfak": {
+  "gizli": {
+   "StaticMeshActor_UAID_580205FF822F880F03_1794831592": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F880F03_1794438544": [
+    "QUERY_AND_PHYSICS"
+   ]
+  }
+ },
+ "2yatak": {
+  "gizli": {
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147510039": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F860F03_1290291790": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "mat": {
+   "StaticMeshActor_UAID_580205FF822F9A0403_1301076423": [
+    "/Game/PolyHaven/Ev/hanging_picture_frame_01/hanging_picture_frame_01_2k/Materials/hanging_picture_frame_01_glass",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_01/hanging_picture_frame_01_2k/Materials/hanging_picture_frame_01_artwork",
+    "/Game/PolyHaven/Ev/hanging_picture_frame_01/hanging_picture_frame_01_2k/Materials/hanging_picture_frame_01"
+   ]
+  }
+ },
+ "2cocuk": {
+  "gizli": {
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147569067": [
+    "QUERY_AND_PHYSICS"
+   ],
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147459004": [
+    "QUERY_AND_PHYSICS"
+   ]
+  },
+  "yer": {
+   "StaticMeshActor_UAID_580205FF822FAD2003_1194185084": [
+    2247.0,
+    3569.0,
+    644.5,
+    0.0,
+    8.0,
+    0.0
+   ]
+  }
+ },
+ "2kutuphane": {
+  "gizli": {
+   "StaticMeshActor_UAID_580205FF822F4F0303_1147470011": [
+    "QUERY_AND_PHYSICS"
+   ]
+  }
+ }
+}

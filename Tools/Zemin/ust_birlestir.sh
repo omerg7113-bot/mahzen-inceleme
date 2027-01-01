@@ -1,0 +1,1 @@
+cd "$(dirname "$0")/../../Saved/Zemin24/ic"; ffmpeg -loglevel error -y -i u0.png -i u1.png -i u2.png -i u3.png -i u4.png -i u5.png -filter_complex "xstack=inputs=6:layout=0_0|960_0|0_540|960_540|0_1080|960_1080,scale=1600:-1" ../../Doku/$1.jpg 2>/dev/null

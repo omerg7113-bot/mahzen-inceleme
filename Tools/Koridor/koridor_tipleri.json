@@ -1,0 +1,115 @@
+{
+ "varsayilan": "ANA",
+ "koridorlar": [
+  {
+   "ad": "AnaHol",
+   "tip": "ANA",
+   "dikdortgen": [
+    561,
+    1851,
+    2571,
+    2252
+   ]
+  },
+  {
+   "ad": "DoguKoridoru",
+   "tip": "ANA",
+   "dikdortgen": [
+    1660,
+    2280,
+    1905,
+    4075
+   ]
+  },
+  {
+   "ad": "SagKoridor",
+   "tip": "ANA",
+   "dikdortgen": [
+    1654,
+    1035,
+    1927,
+    1795
+   ]
+  },
+  {
+   "ad": "GuneyKoridoru",
+   "tip": "ANA",
+   "dikdortgen": [
+    800,
+    2326,
+    1560,
+    2563
+   ]
+  },
+  {
+   "ad": "SalonMutfak",
+   "tip": "ANA",
+   "dikdortgen": [
+    -173,
+    3127,
+    560,
+    3351
+   ]
+  },
+  {
+   "ad": "Bati1",
+   "tip": "SERVIS",
+   "dikdortgen": [
+    567,
+    880,
+    760,
+    1840
+   ]
+  },
+  {
+   "ad": "Bati2",
+   "tip": "SERVIS",
+   "dikdortgen": [
+    567,
+    2262,
+    760,
+    3110
+   ]
+  },
+  {
+   "ad": "DepoSalon",
+   "tip": "SERVIS",
+   "dikdortgen": [
+    67,
+    1326,
+    560,
+    1546
+   ]
+  },
+  {
+   "ad": "MutfakTapinak",
+   "tip": "SERVIS",
+   "dikdortgen": [
+    534,
+    3357,
+    754,
+    4075
+   ]
+  },
+  {
+   "ad": "KutuphaneTapinak",
+   "tip": "TEHLIKELI",
+   "dikdortgen": [
+    774,
+    3227,
+    1600,
+    3451
+   ]
+  },
+  {
+   "ad": "YatakCocuk",
+   "tip": "TEHLIKELI",
+   "dikdortgen": [
+    1945,
+    3024,
+    2545,
+    3285
+   ]
+  }
+ ]
+}

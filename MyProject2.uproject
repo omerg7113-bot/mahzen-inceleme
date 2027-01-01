@@ -1,0 +1,63 @@
+﻿{
+    "FileVersion":  3,
+    "EngineAssociation":  "5.6",
+    "Category":  "",
+    "Description":  "",
+    "Modules":  [
+                    {
+                        "Name":  "MyProject2",
+                        "Type":  "Runtime",
+                        "LoadingPhase":  "Default",
+                        "AdditionalDependencies":  [
+                                                       "Engine"
+                                                   ]
+                    }
+                ],
+    "Plugins":  [
+                    {
+                        "Name":  "ModelingToolsEditorMode",
+                        "Enabled":  true,
+                        "TargetAllowList":  [
+                                                "Editor"
+                                            ]
+                    },
+                    {
+                        "Name":  "UnrealMCPython",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "OnlineSubsystem",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "OnlineSubsystemUtils",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "OnlineSubsystemSteam",
+                        "Enabled":  true,
+                        "TargetAllowList":  [
+                                                "Game",
+                                                "Client",
+                                                "Server"
+                                            ]
+                    },
+                    {
+                        "Name":  "SteamSockets",
+                        "Enabled":  true,
+                        "TargetAllowList":  [
+                                                "Game",
+                                                "Client",
+                                                "Server"
+                                            ]
+                    },
+                    {
+                        "Name":  "MetaHumanCoreTech",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "MetaHumanCharacter",
+                        "Enabled":  true
+                    }
+                ]
+}

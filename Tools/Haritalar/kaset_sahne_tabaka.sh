@@ -1,0 +1,4 @@
+# secilen kasetlerin taze karelerini ayri tabakalara dizer: kaset_sahne_tabaka.sh <beklenen BITTI sayisi> <kaset no...>
+cd "$(dirname "$0")/../.."; B=$1; shift; R="${TEMP:-/tmp}/k_sahne"; touch -d "-12 seconds" "$R"; F=$(ls /c/Users/KULLANICI/AppData/Local/Microsoft/WinGet/Packages/Gyan*/*/bin/ffmpeg.exe|head -1)
+for i in $(seq 1 90); do [ $(grep -c "KasetKare BITTI" Saved/Logs/MyProject2.log) -ge $B ] && break; sleep 1; done; grep -c "KasetKare BITTI" Saved/Logs/MyProject2.log; cd Saved/Karakol/kaset
+for no in "$@"; do (L=(); fc=""; v=""; lay=""; n=0; for f in $(find . -name "k$(printf %02d $no)_*.png" -newer "$R" | sort); do L+=(-i $f); fc+="[$n]scale=480:270,eq=gamma=1.5[v$n];"; v+="[v$n]"; lay+="$((n%4*480))_$((n/4*270))|"; n=$((n+1)); done; echo "$no: $n"; [ $n -gt 1 ] && "$F" -v error -y "${L[@]}" -filter_complex "$fc${v}xstack=inputs=$n:layout=${lay%|}:fill=black" -frames:v 1 -update 1 s$no.png) & done; wait
