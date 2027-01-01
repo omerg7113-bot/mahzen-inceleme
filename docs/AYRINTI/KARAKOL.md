@@ -68,9 +68,9 @@ Her oyunda bunlardan **8'i** gelir: 4 ipuçlu, 4 üzücü. Kayıtlarda abla, kuc
 | 00:45 | Jeneratör | 20 sn | Yürürken ışıklar gidip gelir. Korkuyla geri çekilir, dizleri çöker ve bayılır. Bebek yanında ağlar. |
 | 00:55 | Depo | 18 sn | Kapıya koşup yumruklar: **"Yardım edin!"** Gücü tükenince kapıya yaslanıp hıçkırır. |
 | 01:05 | Garaj | 18 sn | Bebeği bırakıp iki eliyle garaj kapısını yumruklar. Açılmayınca bebeği alır, kapıya yaslanıp ağlar. |
-| 01:20 | Eski hücreler **(İ)** | 20 sn | Duvara resim çizer. Bebek ayağa kalkıp yürür ve bir yeri gösterir. Kız sonunda resmin önünde başını eğer. |
+| 01:20 | Eski hücreler **(İ)** | 20 sn | Yerdeki kâğıda resim çizer. Bebek ayağa kalkıp yürür ve bir yeri gösterir. Kız sonunda resmin önünde başını eğer. |
 | 01:40 | Arşiv | 20 sn | Yürürken karşısında karanlık bir gölge belirir. Geri çekilir, çöker ve bayılır. Kayıtlarda başka birinin göründüğü tek an. |
-| 02:00 | Kapatılan dosya | 17 sn | Dosyalara uzanır, gördüğüne "hayır" der, yaslanıp ağlar ve donup kalır. |
+| 02:00 | Kapatılan dosya | 17 sn | Panodaki kâğıtlara uzanır, gördüğüne "hayır" der, yaslanıp ağlar ve donup kalır. |
 | 02:30 | Kamera odası | 17 sn | Ekranların karşısında donup kalır. Bir fısıltıyla döner ve kameraya el sallar. |
 
 **Kayıtların tekniği**

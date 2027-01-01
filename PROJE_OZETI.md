@@ -7,7 +7,8 @@
 ## Hikâye, kısaca
 Terk edilmiş iki kız kardeş, biri bebek, üzerlerindeki lanet yüzünden herkesten kaçıyor. Oyuncular onları arayan özel polis ekibi. Mahzen'den Karakol'a, oradan yurda ve sonunda bir otele kadar izlerini sürüyorlar. Tamamı: [docs/HIKAYE.md](docs/HIKAYE.md) (**sürpriz bozar**).
 
-## Ayrıntılı belgeler
+
+
 **Yapay zekâ için tek dosya:** [https://raw.githubusercontent.com/omerg7113-bot/mahzen-inceleme/main/MAHZEN_HEPSI.txt](https://raw.githubusercontent.com/omerg7113-bot/mahzen-inceleme/main/MAHZEN_HEPSI.txt) (teknik ek: [MAHZEN_TEKNIK.txt](https://raw.githubusercontent.com/omerg7113-bot/mahzen-inceleme/main/MAHZEN_TEKNIK.txt))
 
 | Belge | İçinde ne var? |
