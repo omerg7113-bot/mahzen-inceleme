@@ -1,0 +1,133 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>GorevSurprizleri.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="GorevSurprizleri.cpp.html">Önceki: GorevSurprizleri.cpp</a><a href="GuvenlikKameraAgi.cpp.html">Sonraki: GuvenlikKameraAgi.cpp</a></div><h1>GorevSurprizleri.h <small>133 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "Engine/HitResult.h"
+#include "GorevSurprizleri.generated.h"
+
+class AActor;
+class APawn;
+class AGorevYoneticisi;
+
+/**
+ * Görev sürprizleri (25.11): her oyunda 11 odadan 3-4'ü (tohumla, sunucuda) seçilir; seçilen odanın görevi bitince ya da
+ * belirli bir olay olunca kısa bir korku/gerilim anı oynar. Seçim `surpriz.&lt;oda&gt;` bayrağı olarak yayılır, herkes aynı listeyi görür;
+ * etkiler her makinede yerel (ses, sarsıntı, ışık, görsel) çalışır; yalnız mutfak dolaplarını açmak sunucuda yürür.
+ *
+ * Esinlenen kalıplar: Resident Evil (rahatladığın anda şok), P.T. (ceset, bebek), Amnesia (çıkışı kesen, arkandan gelen şeyler),
+ * Dead Space (kovuktan çıkan şey), Outlast (kamera/batarya), Silent Hill (telsiz paraziti), Phasmophobia (ışık titremesi).
+ *
+ * Test: `mahzen.SurprizHepsi 1` (varsayılan GEÇİCİ 1: 11 odanın hepsi seçili), `mahzen.surpriz &lt;oda&gt;` anında oynatır, `mahzen.surpriz liste`.
+ * Odalar: depo cocuk salon yatak kutuphane ofis guvenlik lavabo mutfak merdiven tapinak
+ */
+class UPrimitiveComponent;
+
+UCLASS()
+class MYPROJECT2_API UGorevSurprizleri : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+	/** Odanın sürprizini hemen oynatır (test / konsol). */
+	void Calistir(const FString&amp; Oda);
+
+	/** Ceset jumpscare testi (`mahzen.CesetJumpscare`): görevi yapmadan, odada olma şartı aramadan en yakın oyuncuya saldırtır. Her çağrıda yeniden oynar. */
+	void LavaboTestBaslat();
+
+private:
+	struct FGecikmeli { double Zaman; TFunction&lt;void()&gt; Is; };
+	struct FIsik { TWeakObjectPtr&lt;class ULightComponent&gt; Isik; float Hedef = 0.f; };
+
+	void Secim(AGorevYoneticisi* Y);
+	void Tarama(AGorevYoneticisi* Y);
+	void Sonra(float Sn, TFunction&lt;void()&gt; Is);
+
+	// ortak etkiler
+	void Ses(const TCHAR* Yol, float Seviye, float Perde = 1.f, bool bSiddetli = false, const FVector* Konum = nullptr);
+	void Sarsinti(float Siddet, float Sure);
+	void Karartma(float Sure);
+	AActor* EtiketAktoru(const FString&amp; Onek) const;
+
+	// odaya özel
+	void CesetAtilimi();
+	void LavaboBaslat();
+	void LavaboTick(double T, float Dt);
+	void CesetIskeletHazirla();
+	void RafDevir();
+	void RafDagit();
+	void RafSifirla();
+	void RafSerbest();
+	void RafCarpma();
+	UFUNCTION()
+	void RafCarpti(UPrimitiveComponent* HitComp, AActor* Other, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult&amp; Hit);
+	void OrumcekFirlat();
+	void MumlariSondur();
+
+	bool bSecildi = false;
+	bool bIlkTarama = false;
+	TSet&lt;FString&gt; Tetiklendi;
+	TArray&lt;FGecikmeli&gt; Bekleyenler;
+
+	float SarsintiKalan = 0.f, SarsintiSure = 1.f, SarsintiSiddet = 0.f;
+
+	TArray&lt;FIsik&gt; Karartilanlar;
+	double KarartmaBitis = 0.0;
+
+	TWeakObjectPtr&lt;AActor&gt; Ceset;
+	FTransform CesetTaban;
+	double CesetBaslangic = -100.0;
+	// Lavabo sahnesi (26.11): gorev bitince ortulu ceset kimildar, doğrulur, atilir; oyuncu yere duser; 2 anahtar uzatilir; biri alinca ceset solar.
+	bool bLavabo = false;
+	double LavaboT0 = 0.0;
+	bool bLavaboDusme = false, bLavaboAnahtar = false, bLavaboSolma = false;
+	double LavaboSolmaT0 = 0.0;
+	bool bCesetOrijinalVar = false;
+	FTransform CesetOrijinal;
+	bool bDusuyor = false;
+	double DusmeT0 = 0.0;
+	float UygulananDusme = 0.f;
+	double LavaboTestBas = -1.0;   // test: oyuncuyu lavaboya koyma saati
+	bool bLavaboKon1 = false, bLavaboKon2 = false;
+	TWeakObjectPtr&lt;AActor&gt; KuvetPerdesi;   // kuvet perdesi: sahne baslayinca acilir (ceset gorunsun)
+	FTransform PerdeOrijinal;
+	FVector PerdeMerkez = FVector::ZeroVector, PerdeYari = FVector::ZeroVector;
+	bool bPerdeVar = false;
+	bool bIskeletli = false, bCesetIskeletHazir = false;
+	int32 LavaboAnimAsama = 0;
+	// 27.11: sahne kuvete BAKINCA baslar (Faz 0 = bekle, 1 = firlama/yuz yapismasi/kararma/dusme/anahtar)
+	int32 LavaboFaz = 0;
+	bool bLavaboVurus = false, bLavaboKarardi = false, bLavaboAcildi = false, bLavaboYerlesti = false;
+	FVector LavaboYerlesme = FVector::ZeroVector;   // (eski, kullanilmiyor)
+	float LavaboYerlesmeYaw = 0.f;
+	// 27.11 ceset jumpscare: hedef oyuncu (odadaki en yakin), tek seferlik, sessizlik/ses sifirlama
+	TWeakObjectPtr&lt;APawn&gt; LavaboHedef;
+	bool bLavaboZorla = false, bLavaboBitti = false, bLavaboSessiz = false;
+	void LavaboSesAc();
+	void LavaboTemizle();
+	double LavaboDusT0 = 0.0;
+	float UygulananRoll = 0.f;
+	FVector LavaboDonmusKonum = FVector::ZeroVector, LavaboYerAyak = FVector::ZeroVector;
+	float LavaboYerYaw = 0.f;
+	bool bLavaboFadeAktif = false, bLavaboHareketKilit = false;
+	TWeakObjectPtr&lt;class UCameraComponent&gt; LavaboKamera;
+	FVector KameraOrj = FVector::ZeroVector;
+	TWeakObjectPtr&lt;class UAudioComponent&gt; LavaboNabiz;
+	TWeakObjectPtr&lt;AActor&gt; LavaboRimIsik;
+	UPROPERTY() TObjectPtr&lt;class UMaterialInstanceDynamic&gt; LavaboPPMat;
+	TWeakObjectPtr&lt;AActor&gt; LavaboAnahtarAktor[2];
+	FVector LavaboGidis = FVector::ZeroVector;   // atilma anindaki oyuncuya dogru yer degistirme
+
+	TWeakObjectPtr&lt;AActor&gt; Raf;
+	FVector RafBaslangic = FVector::ZeroVector, RafSon = FVector::ZeroVector;
+	FRotator RafSonDonus = FRotator::ZeroRotator;
+	FQuat RafTaban = FQuat::Identity;
+	FVector RafSonPivot = FVector::ZeroVector;
+	double RafZamani = -100.0;
+	bool bRafCarpti = false;
+	bool bRafEgil = false;
+	double RafSonTok = -100.0;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="GorevSurprizleri.cpp.html">Önceki: GorevSurprizleri.cpp</a><a href="GuvenlikKameraAgi.cpp.html">Sonraki: GuvenlikKameraAgi.cpp</a></div></main></body></html>

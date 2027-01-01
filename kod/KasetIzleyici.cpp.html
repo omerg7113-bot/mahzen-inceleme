@@ -1,0 +1,1165 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KasetIzleyici.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KarakolDava.h.html">Önceki: KarakolDava.h</a><a href="KasetIzleyici.h.html">Sonraki: KasetIzleyici.h</a></div><h1>KasetIzleyici.cpp <small>1165 satır</small></h1><pre>#include "KasetIzleyici.h"
+#include "KarakolDava.h"
+#include "KizHedefSecici.h"
+#include "MahzenHarita.h"
+
+#include "Animation/AnimSequence.h"
+#include "Components/AudioComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "EngineUtils.h"
+#include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Engine/Font.h"
+#include "EtkilesimIpucuHUD.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "ImageUtils.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetRenderingLibrary.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Rendering/DrawElements.h"
+#include "Rendering/SkeletalMeshLODRenderData.h"
+#include "Rendering/SkeletalMeshRenderData.h"
+#include "Rendering/SlateRenderer.h"
+#include "Sound/SoundWaveProcedural.h"
+#include "Styling/CoreStyle.h"
+#include "UObject/StrongObjectPtr.h"
+#include "Widgets/SLeafWidget.h"
+
+void GorunurIsikGozu(const FVector&amp; Yer);   // IsikButcesi.cpp
+
+static TAutoConsoleVariable&lt;int32&gt; CVarKasetAcilis(TEXT("mahzen.KasetAcilis"), 0, TEXT("Karakol acilinca 21 kaydin hepsi kendiliginden gelsin (1/0, yalniz inceleme icin)."));
+
+static TAutoConsoleVariable&lt;float&gt; CVarSaatIsik(TEXT("mahzen.SaatIsik"), 60.f, TEXT("Eldeki cep saatini aydinlatan kucuk isik."));
+
+namespace KasetNS
+{
+	// --- durus: butun alanlar tek sayi dizisi, boylece iki durus arasi gecis tek dongudur. Olculer cm (oyundaki boyda).
+	enum EAlan { KX, KY, KZ, KEgim, KDon, KYan, Bel, BelYan, BelDon, Bas, BasDon, BasYan, LX, LY, LZ, RX, RY, RZ, FLX, FLY, FLZ, FRX, FRY, FRZ,
+		BX, BY, BZ, BebYat, Devril, Titre, Hickir, Sallan, SallanHz, BSalla, BSallaHz, Vur, VurHz, Dirsek, Diz, DizYuk, Isaret, IsX, IsY, IsZ, BebAyak, AlanSayisi };
+	struct FPoz { float A[AlanSayisi]; int32 LU = 0, RU = 0, BU = 1; int32 Tm[2] = { 0, 0 }; };   // Tm: sol/sag elin temasi: 1 bebek 2 yuz 3 kulak 4 yumruk-kapi 5 avuc-duvar 6 parmak ucu 7 yere avuc 8 cizer 9 acik el
+	struct FAnahtar { float T = 0, D = .8f; FPoz P; FVector2D Yer = FVector2D::ZeroVector; float Yon = 0; float Yol = 0; };
+	struct FSes { float T = 0; FString Ad; float Siddet = 1, Bas = 0, Sure = 0; bool bCaldi = false; };
+	struct FIsik { FVector Yer; float Guc = 0; FLinearColor Renk; float Titre = 0; };
+	struct FEsya { FString Yol; FVector A, B, Olcek; FRotator RA, RB; float T0 = 0, T1 = 0, G0 = -1, G1 = 999; FLinearColor Renk; bool bRenk = false; int32 El = 0; float H0 = 0, H1 = 0; FVector O = FVector::ZeroVector; };
+	struct FYakin { float T0, T1; FVector Yer; float Fov; };   // kamera bu noktaya doner ve yaklasir
+	struct FFigur { FVector Yer = FVector::ZeroVector; FVector Yer2 = FVector::ZeroVector; float Yon = 0, T0 = 0, T1 = 0; bool bVar = false; };
+	/** Ipuclu kaset: kritik esyanin odadaki yeri ve ona bakilan/gosterilen anlar. Kim: 1 kiz bakar 2 kiz eliyle gosterir 3 bebek gosterir */
+	struct FIpucu { FVector Yer = FVector::ZeroVector; float Yon = 0; int32 Kim = 0; TArray&lt;FVector2D&gt; An; };
+	struct FKaset
+	{
+		FIpucu Ipucu;
+		FString Oda, Saat; float Sure = 18, Fov = 62, Ir = 60; FVector Zemin, Kam, Bak;
+		TArray&lt;FAnahtar&gt; Anahtar; TArray&lt;FSes&gt; Ses; TArray&lt;FIsik&gt; Isik; TArray&lt;FEsya&gt; Esya; TArray&lt;FVector2D&gt; Karart; TArray&lt;TPair&lt;FVector2D, FString&gt;&gt; Yazi; FFigur Golge, Adam; TArray&lt;FYakin&gt; Yakin;
+		float KucukT = 6; bool bBebek = true;
+	};
+
+	struct FRig
+	{
+		TWeakObjectPtr&lt;UPoseableMeshComponent&gt; M; TArray&lt;FTransform&gt; Ref, L, C; TArray&lt;int32&gt; Ata;
+		int32 Pelvis = -1, Boyun = -1, Kafa = -1, Bel[5], Omuz[2], Kol[2], El[2], But[2], Baldir[2], Ayak[2]; float PelvisZ = 0;
+	};
+
+	enum class EMod : uint8 { Kapali, Liste, Oynat };
+
+	class SKasetEkran;
+	class SSaatYazi;
+	class SDolapEkran;
+
+	struct FKritik { FString Oda; FVector Yer = FVector::ZeroVector; FTransform Durus; TWeakObjectPtr&lt;AActor&gt; A, Kopya, Bavulda; bool bAlindi = false, bKondu = false; };
+	struct FGosterim { float W = 0; int32 Kim = 0; FVector P = FVector::ZeroVector; };
+
+	struct FDurum
+	{
+		FKritik Es[4]; TSet&lt;FString&gt; Izlenen; TArray&lt;FString&gt; Secili; bool bSecildi = false, bHepsi = false; int32 Elde = -1, Gorulen = -1; float EldeT = 0; TWeakObjectPtr&lt;UPointLightComponent&gt; EldeIsik; TSharedPtr&lt;SEtkilesimIpucu&gt; EsyaIpucu; TSharedPtr&lt;SSaatYazi&gt; SaatYazi;
+		TMap&lt;FString, FString&gt; Saatler; TWeakObjectPtr&lt;AActor&gt; Dolap; TWeakObjectPtr&lt;USceneComponent&gt; GozMentese[8]; TWeakObjectPtr&lt;UStaticMeshComponent&gt; GozKapak[8]; TWeakObjectPtr&lt;UTextRenderComponent&gt; GozYazi[8]; TWeakObjectPtr&lt;UPointLightComponent&gt; DolapIsik;
+		bool bDolapKuruldu = false, bGirDogru = false, bBavulKapandi = false; float GozAci[8] = {}, GirBekle = 0; int32 GozSecili = -1, GozBakilan = -1, Yanlis = 0; FString Girilen; TSharedPtr&lt;SDolapEkran&gt; DolapEkran; TSharedPtr&lt;SEtkilesimIpucu&gt; DolapIpucu;
+		TWeakObjectPtr&lt;AActor&gt; Bavul; bool bBavulGorulur = false; TSharedPtr&lt;SEtkilesimIpucu&gt; BavulIpucu; FGosterim Gos;
+		TWeakObjectPtr&lt;UWorld&gt; W; TWeakObjectPtr&lt;AKarakolDava&gt; Dv; TWeakObjectPtr&lt;AActor&gt; Sahip;
+		TArray&lt;FKaset&gt; K; EMod Mod = EMod::Kapali; int32 Sec = 0; float T = 0; float Acik = 0; bool bOtoAcildi = false; float Bekle = 0;
+		FRig Kiz, Golge; FRig Adam; TArray&lt;FVector&gt; YuzB, BebB; FString TemasYazi;
+		FRig Bebek; TArray&lt;TWeakObjectPtr&lt;UStaticMeshComponent&gt;&gt; Esyalar;
+		TWeakObjectPtr&lt;USceneCaptureComponent2D&gt; Goz; TWeakObjectPtr&lt;USpotLightComponent&gt; Ir; TWeakObjectPtr&lt;UPointLightComponent&gt; Lamba[3];
+		TStrongObjectPtr&lt;UTextureRenderTarget2D&gt; Buyuk; TArray&lt;TStrongObjectPtr&lt;UTextureRenderTarget2D&gt;&gt; Kucuk; TArray&lt;bool&gt; KucukHazir;
+		TStrongObjectPtr&lt;UTexture2D&gt; Kar, Cizgi; TArray&lt;TWeakObjectPtr&lt;UAudioComponent&gt;&gt; Calan;
+		TStrongObjectPtr&lt;UFont&gt; Daktilo; TSharedPtr&lt;SKasetEkran&gt; Ekran; float KareBirikim = 0; int32 Kurulu = -1; TArray&lt;FIntPoint&gt; KareSira; int32 KareBekle = 0;
+	};
+	static FDurum* D = nullptr;
+
+	static const FVector F(0, 1, 0), R(-1, 0, 0), U(0, 0, 1);   // modelin onu +Y, solu +X
+	static FQuat One(float Dr) { return FQuat(R, FMath::DegreesToRadians(Dr)); }
+	static FQuat Saga(float Dr) { return FQuat(-F, FMath::DegreesToRadians(Dr)); }
+	static FQuat Don(float Dr) { return FQuat(U, FMath::DegreesToRadians(Dr)); }
+
+	// --- kucuk json okuyucu (Json modulu bagli degil; eklemek tam derleme isterdi)
+	struct FJsonValue; 
+	struct FJsonObject
+	{
+		TMap&lt;FString, TSharedPtr&lt;FJsonValue&gt;&gt; Values;
+		bool HasField(const TCHAR* A) const { return Values.Contains(A); }
+		bool TryGetNumberField(const TCHAR* A, double&amp; X) const; bool TryGetArrayField(const TCHAR* A, const TArray&lt;TSharedPtr&lt;FJsonValue&gt;&gt;*&amp; X) const; bool TryGetObjectField(const TCHAR* A, const TSharedPtr&lt;FJsonObject&gt;*&amp; X) const;
+		FString GetStringField(const TCHAR* A) const; const TArray&lt;TSharedPtr&lt;FJsonValue&gt;&gt;&amp; GetArrayField(const TCHAR* A) const; TSharedPtr&lt;FJsonObject&gt; GetObjectField(const TCHAR* A) const;
+	};
+	struct FJsonValue
+	{
+		int32 Tur = 0; double N = 0; FString S; TArray&lt;TSharedPtr&lt;FJsonValue&gt;&gt; Dz; TSharedPtr&lt;FJsonObject&gt; O;   // 1 sayi 2 yazi 3 dizi 4 nesne
+		double AsNumber() const { return N; } const FString&amp; AsString() const { return S; } const TArray&lt;TSharedPtr&lt;FJsonValue&gt;&gt;&amp; AsArray() const { return Dz; } const TSharedPtr&lt;FJsonObject&gt;&amp; AsObject() const { return O; }
+	};
+	bool FJsonObject::TryGetNumberField(const TCHAR* A, double&amp; X) const { const TSharedPtr&lt;FJsonValue&gt;* V = Values.Find(A); if (!V || (*V)-&gt;Tur != 1) { return false; } X = (*V)-&gt;N; return true; }
+	bool FJsonObject::TryGetArrayField(const TCHAR* A, const TArray&lt;TSharedPtr&lt;FJsonValue&gt;&gt;*&amp; X) const { const TSharedPtr&lt;FJsonValue&gt;* V = Values.Find(A); if (!V || (*V)-&gt;Tur != 3) { return false; } X = &amp;(*V)-&gt;Dz; return true; }
+	bool FJsonObject::TryGetObjectField(const TCHAR* A, const TSharedPtr&lt;FJsonObject&gt;*&amp; X) const { const TSharedPtr&lt;FJsonValue&gt;* V = Values.Find(A); if (!V || (*V)-&gt;Tur != 4) { return false; } X = &amp;(*V)-&gt;O; return true; }
+	FString FJsonObject::GetStringField(const TCHAR* A) const { const TSharedPtr&lt;FJsonValue&gt;* V = Values.Find(A); return V ? (*V)-&gt;S : FString(); }
+	const TArray&lt;TSharedPtr&lt;FJsonValue&gt;&gt;&amp; FJsonObject::GetArrayField(const TCHAR* A) const { static const TArray&lt;TSharedPtr&lt;FJsonValue&gt;&gt; Bos; const TSharedPtr&lt;FJsonValue&gt;* V = Values.Find(A); return V ? (*V)-&gt;Dz : Bos; }
+	TSharedPtr&lt;FJsonObject&gt; FJsonObject::GetObjectField(const TCHAR* A) const { const TSharedPtr&lt;FJsonValue&gt;* V = Values.Find(A); return V &amp;&amp; (*V)-&gt;O ? (*V)-&gt;O : MakeShared&lt;FJsonObject&gt;(); }
+	static TSharedPtr&lt;FJsonValue&gt; JsonOku(const TCHAR*&amp; P)
+	{
+		auto Atla = [&amp;P] { while (*P &amp;&amp; (FChar::IsWhitespace(*P) || *P == ',' || *P == ':')) { ++P; } };
+		auto Yazi = [&amp;P] { FString S; ++P; while (*P &amp;&amp; *P != '"') { if (*P == '\\' &amp;&amp; P[1]) { ++P; } S.AppendChar(*P++); } if (*P) { ++P; } return S; };
+		Atla(); if (!*P) { return nullptr; } TSharedPtr&lt;FJsonValue&gt; V = MakeShared&lt;FJsonValue&gt;();
+		if (*P == '"') { V-&gt;Tur = 2; V-&gt;S = Yazi(); }
+		else if (*P == '[') { V-&gt;Tur = 3; ++P; for (Atla(); *P &amp;&amp; *P != ']'; Atla()) { TSharedPtr&lt;FJsonValue&gt; X = JsonOku(P); if (!X) { return nullptr; } V-&gt;Dz.Add(X); } if (*P) { ++P; } }
+		else if (*P == '{') { V-&gt;Tur = 4; V-&gt;O = MakeShared&lt;FJsonObject&gt;(); ++P; for (Atla(); *P == '"'; Atla()) { const FString A = Yazi(); TSharedPtr&lt;FJsonValue&gt; X = JsonOku(P); if (!X) { return nullptr; } V-&gt;O-&gt;Values.Add(A, X); } if (*P != '}') { return nullptr; } ++P; }
+		else { FString X; while (*P &amp;&amp; (FChar::IsDigit(*P) || *P == '-' || *P == '+' || *P == '.' || *P == 'e' || *P == 'E')) { X.AppendChar(*P++); } if (X.IsEmpty()) { return nullptr; } V-&gt;Tur = 1; V-&gt;N = FCString::Atod(*X); }
+		return V;
+	}
+
+	static FVector Vek(const TSharedPtr&lt;FJsonObject&gt;&amp; O, const TCHAR* Ad, const FVector&amp; V = FVector::ZeroVector)
+	{
+		const TArray&lt;TSharedPtr&lt;FJsonValue&gt;&gt;* A; if (!O-&gt;TryGetArrayField(Ad, A) || A-&gt;Num() &lt; 3) { return V; }
+		return FVector((*A)[0]-&gt;AsNumber(), (*A)[1]-&gt;AsNumber(), (*A)[2]-&gt;AsNumber());
+	}
+	static double Say(const TSharedPtr&lt;FJsonObject&gt;&amp; O, const TCHAR* Ad, double V) { double X; return O-&gt;TryGetNumberField(Ad, X) ? X : V; }
+	static void Koy(const TSharedPtr&lt;FJsonObject&gt;&amp; O, const TCHAR* Ad, FPoz&amp; P, int32 I, int32 N)
+	{
+		const TArray&lt;TSharedPtr&lt;FJsonValue&gt;&gt;* A; double X;
+		if (O-&gt;TryGetArrayField(Ad, A)) { for (int32 k = 0; k &lt; FMath::Min(N, A-&gt;Num()); ++k) { P.A[I + k] = (*A)[k]-&gt;AsNumber(); } }
+		else if (O-&gt;TryGetNumberField(Ad, X)) { P.A[I] = X; }
+	}
+	static void PozOku(const TSharedPtr&lt;FJsonObject&gt;&amp; O, FPoz&amp; P)
+	{
+		Koy(O, TEXT("k"), P, KX, 3); Koy(O, TEXT("ke"), P, KEgim, 3); Koy(O, TEXT("b"), P, Bel, 3); Koy(O, TEXT("h"), P, Bas, 3);
+		Koy(O, TEXT("l"), P, LX, 3); Koy(O, TEXT("r"), P, RX, 3); Koy(O, TEXT("fl"), P, FLX, 3); Koy(O, TEXT("fr"), P, FRX, 3);
+		Koy(O, TEXT("bb"), P, BX, 3); Koy(O, TEXT("by"), P, BebYat, 1); Koy(O, TEXT("dev"), P, Devril, 1); Koy(O, TEXT("titre"), P, Titre, 1); Koy(O, TEXT("hic"), P, Hickir, 1);
+		Koy(O, TEXT("sal"), P, Sallan, 2); Koy(O, TEXT("bsal"), P, BSalla, 2); Koy(O, TEXT("vur"), P, Vur, 2); Koy(O, TEXT("dir"), P, Dirsek, 1); Koy(O, TEXT("diz"), P, Diz, 2); Koy(O, TEXT("is"), P, Isaret, 4); Koy(O, TEXT("ay"), P, BebAyak, 1);
+		{ const TArray&lt;TSharedPtr&lt;FJsonValue&gt;&gt;* X; if (O-&gt;TryGetArrayField(TEXT("t"), X) &amp;&amp; X-&gt;Num() == 2) { P.Tm[0] = (*X)[0]-&gt;AsNumber(); P.Tm[1] = (*X)[1]-&gt;AsNumber(); } }
+		P.LU = Say(O, TEXT("lu"), P.LU); P.RU = Say(O, TEXT("ru"), P.RU); P.BU = Say(O, TEXT("bu"), P.BU);
+	}
+	static FFigur FigurOku(const TSharedPtr&lt;FJsonObject&gt;&amp; O, const TCHAR* Ad)
+	{
+		FFigur G; const TSharedPtr&lt;FJsonObject&gt;* X;
+		if (O-&gt;TryGetObjectField(Ad, X)) { G.bVar = true; G.Yer = Vek(*X, TEXT("yer")); G.Yer2 = Vek(*X, TEXT("yer2"), G.Yer); G.Yon = Say(*X, TEXT("yon"), 0); G.T0 = Say(*X, TEXT("t0"), 0); G.T1 = Say(*X, TEXT("t1"), 99); }
+		return G;
+	}
+	static bool KokOku(const FString&amp; S, TSharedPtr&lt;FJsonObject&gt;&amp; J) { const TCHAR* P = *S; const TSharedPtr&lt;FJsonValue&gt; V = JsonOku(P); J = V ? V-&gt;O : nullptr; return J.IsValid(); }
+	static bool Oku(TArray&lt;FKaset&gt;&amp; Out)
+	{
+		FString S; TSharedPtr&lt;FJsonObject&gt; J;
+		if (!FFileHelper::LoadFileToString(S, *(FPaths::ProjectContentDir() / TEXT("Kaset/kasetler.json"))) || !KokOku(S, J))
+		{ UE_LOG(LogTemp, Warning, TEXT("Kaset: kasetler.json okunamadi")); return false; }
+		TMap&lt;FString, FPoz&gt; Pz; FPoz Temel; FMemory::Memzero(Temel.A, sizeof(Temel.A)); Temel.A[KZ] = -1; Temel.A[FLY] = -9; Temel.A[FRY] = 9; Temel.A[SallanHz] = .35f; Temel.A[BSallaHz] = .9f; Temel.A[VurHz] = 1.4f;
+		const TSharedPtr&lt;FJsonObject&gt; PO = J-&gt;GetObjectField(TEXT("pozlar"));
+		if (PO-&gt;HasField(TEXT("TEMEL"))) { PozOku(PO-&gt;GetObjectField(TEXT("TEMEL")), Temel); }
+		for (const auto&amp; E : PO-&gt;Values) { FPoz P = Temel; PozOku(E.Value-&gt;AsObject(), P); Pz.Add(FString(E.Key), P); }
+		Out.Reset();
+		for (const TSharedPtr&lt;FJsonValue&gt;&amp; V : J-&gt;GetArrayField(TEXT("kasetler")))
+		{
+			const TSharedPtr&lt;FJsonObject&gt; O = V-&gt;AsObject(); FKaset K; const TArray&lt;TSharedPtr&lt;FJsonValue&gt;&gt;* A;
+			K.Oda = O-&gt;GetStringField(TEXT("oda")); K.Saat = O-&gt;GetStringField(TEXT("saat")); K.Sure = Say(O, TEXT("sure"), 18); K.Fov = Say(O, TEXT("fov"), 62); K.Ir = Say(O, TEXT("ir"), 60); K.KucukT = Say(O, TEXT("kucuk"), 6);
+			K.Zemin = Vek(O, TEXT("zemin")); K.Kam = Vek(O, TEXT("kam")); K.Bak = Vek(O, TEXT("bak")); K.bBebek = Say(O, TEXT("bebek"), 1) &gt; .5;
+			K.Golge = FigurOku(O, TEXT("golge")); K.Adam = FigurOku(O, TEXT("adam"));
+			for (const TSharedPtr&lt;FJsonValue&gt;&amp; X : O-&gt;GetArrayField(TEXT("anahtar")))
+			{
+				const TSharedPtr&lt;FJsonObject&gt; Q = X-&gt;AsObject(); FAnahtar N; FString Ad = Q-&gt;GetStringField(TEXT("p"));
+				if (const FPoz* P = Pz.Find(Ad)) { N.P = *P; } else { N.P = Temel; UE_LOG(LogTemp, Warning, TEXT("Kaset: durus yok: %s"), *Ad); }
+				PozOku(Q, N.P); N.T = Say(Q, TEXT("t"), 0); N.D = FMath::Max(.05, Say(Q, TEXT("d"), .8)); const FAnahtar* O2 = K.Anahtar.Num() ? &amp;K.Anahtar.Last() : nullptr;
+				N.Yer.X = Say(Q, TEXT("x"), O2 ? O2-&gt;Yer.X : 0); N.Yer.Y = Say(Q, TEXT("y"), O2 ? O2-&gt;Yer.Y : 0); N.Yon = Say(Q, TEXT("yon"), O2 ? O2-&gt;Yon : 0);
+				if (O2) { N.Yol = O2-&gt;Yol + (N.Yer - O2-&gt;Yer).Size(); N.Yon = O2-&gt;Yon + FMath::FindDeltaAngleDegrees(O2-&gt;Yon, N.Yon); }
+				K.Anahtar.Add(N);
+			}
+			if (O-&gt;TryGetArrayField(TEXT("ses"), A)) { for (const auto&amp; X : *A) { const auto&amp; Q = X-&gt;AsArray(); FSes N; N.T = Q[0]-&gt;AsNumber(); N.Ad = Q[1]-&gt;AsString(); if (Q.Num() &gt; 2) { N.Siddet = Q[2]-&gt;AsNumber(); } if (Q.Num() &gt; 3) { N.Bas = Q[3]-&gt;AsNumber(); } if (Q.Num() &gt; 4) { N.Sure = Q[4]-&gt;AsNumber(); } K.Ses.Add(N); } }
+			if (O-&gt;TryGetArrayField(TEXT("isik"), A)) { for (const auto&amp; X : *A) { const auto&amp; Q = X-&gt;AsArray(); FIsik N; N.Yer = FVector(Q[0]-&gt;AsNumber(), Q[1]-&gt;AsNumber(), Q[2]-&gt;AsNumber()); N.Guc = Q[3]-&gt;AsNumber(); N.Renk = FLinearColor(Q[4]-&gt;AsNumber(), Q[5]-&gt;AsNumber(), Q[6]-&gt;AsNumber()); N.Titre = Q.Num() &gt; 7 ? Q[7]-&gt;AsNumber() : 0; K.Isik.Add(N); } }
+			if (O-&gt;TryGetArrayField(TEXT("yakin"), A)) { for (const auto&amp; X : *A) { const auto&amp; Q = X-&gt;AsArray(); K.Yakin.Add({ (float)Q[0]-&gt;AsNumber(), (float)Q[1]-&gt;AsNumber(), FVector(Q[2]-&gt;AsNumber(), Q[3]-&gt;AsNumber(), Q[4]-&gt;AsNumber()), (float)Q[5]-&gt;AsNumber() }); } }
+			if (O-&gt;TryGetArrayField(TEXT("karart"), A)) { for (const auto&amp; X : *A) { K.Karart.Add(FVector2D(X-&gt;AsArray()[0]-&gt;AsNumber(), X-&gt;AsArray()[1]-&gt;AsNumber())); } }
+			if (O-&gt;TryGetArrayField(TEXT("yazi"), A)) { for (const auto&amp; X : *A) { K.Yazi.Add({ FVector2D(X-&gt;AsArray()[0]-&gt;AsNumber(), X-&gt;AsArray()[1]-&gt;AsNumber()), X-&gt;AsArray()[2]-&gt;AsString() }); } }
+			if (O-&gt;TryGetArrayField(TEXT("esya"), A)) { for (const auto&amp; X : *A)
+			{
+				const TSharedPtr&lt;FJsonObject&gt; Q = X-&gt;AsObject(); FEsya N; N.Yol = Q-&gt;GetStringField(TEXT("m")); N.A = Vek(Q, TEXT("a")); N.B = Vek(Q, TEXT("b"), N.A); N.Olcek = Vek(Q, TEXT("s"), FVector::OneVector);
+				const FVector Ra = Vek(Q, TEXT("ra")), Rb = Vek(Q, TEXT("rb"), Ra), Rn = Vek(Q, TEXT("renk"), FVector(-1)); N.RA = FRotator(Ra.X, Ra.Y, Ra.Z); N.RB = FRotator(Rb.X, Rb.Y, Rb.Z); N.T0 = Say(Q, TEXT("t0"), 0); N.T1 = Say(Q, TEXT("t1"), N.T0); N.G0 = Say(Q, TEXT("g0"), -1); N.G1 = Say(Q, TEXT("g1"), 999); N.El = Say(Q, TEXT("el"), 0); N.H0 = Say(Q, TEXT("h0"), 0); N.H1 = Say(Q, TEXT("h1"), 999); N.O = Vek(Q, TEXT("o"));
+				N.bRenk = Rn.X &gt;= 0; N.Renk = FLinearColor(Rn.X, Rn.Y, Rn.Z); K.Esya.Add(N);
+			} }
+			const TSharedPtr&lt;FJsonObject&gt;* Ip; if (O-&gt;TryGetObjectField(TEXT("ipucu"), Ip))
+			{
+				K.Ipucu.Yer = Vek(*Ip, TEXT("yer")); K.Ipucu.Yon = Say(*Ip, TEXT("yon"), 0); K.Ipucu.Kim = Say(*Ip, TEXT("kim"), 1);
+				for (const TSharedPtr&lt;FJsonValue&gt;&amp; Vi : (*Ip)-&gt;GetArrayField(TEXT("an"))) { const TArray&lt;TSharedPtr&lt;FJsonValue&gt;&gt;&amp; X = Vi-&gt;AsArray(); if (X.Num() &gt; 1) { K.Ipucu.An.Add(FVector2D(X[0]-&gt;AsNumber(), X[1]-&gt;AsNumber())); } }
+			}
+			if (K.Anahtar.Num()) { Out.Add(K); }
+		}
+		return Out.Num() &gt; 0;
+	}
+
+	// ---------------------------------------------------------------- iskelet
+	static void Hesapla(FRig&amp; G, int32 Bas0 = 0) { for (int32 i = Bas0; i &lt; G.L.Num(); ++i) { G.C[i] = G.Ata[i] &gt;= 0 ? G.L[i] * G.C[G.Ata[i]] : G.L[i]; } }
+	static void Cevir(FRig&amp; G, int32 B, const FQuat&amp; Q) { if (B &lt; 0) { return; } const FQuat P = G.Ata[B] &gt;= 0 ? G.C[G.Ata[B]].GetRotation() : FQuat::Identity; G.L[B].SetRotation((P.Inverse() * Q * G.C[B].GetRotation()).GetNormalized()); Hesapla(G, B); }
+	static void Yonelt(FRig&amp; G, int32 B, int32 Cocuk, const FVector&amp; Hedef) { const FVector A = G.C[Cocuk].GetLocation() - G.C[B].GetLocation(), H = Hedef - G.C[B].GetLocation(); if (!A.IsNearlyZero() &amp;&amp; !H.IsNearlyZero()) { Cevir(G, B, FQuat::FindBetweenVectors(A, H)); } }
+	static void IkiKemik(FRig&amp; G, int32 A, int32 B, int32 Cc, const FVector&amp; Hedef, const FVector&amp; Kutup)
+	{
+		if (A &lt; 0 || B &lt; 0 || Cc &lt; 0) { return; }
+		const FVector S = G.C[A].GetLocation(); const double a = (G.C[B].GetLocation() - S).Size(), b = (G.C[Cc].GetLocation() - G.C[B].GetLocation()).Size();
+		FVector Y = Hedef - S; double m = Y.Size(); if (m &lt; 1e-3) { return; } Y /= m; m = FMath::Clamp(m, FMath::Abs(a - b) + .5, (a + b) * .998);
+		const double c = FMath::Clamp((a * a + m * m - b * b) / (2 * a * m), -1., 1.); FVector P = (Kutup - Y * (Kutup | Y)).GetSafeNormal(); if (P.IsZero()) { P = FVector::CrossProduct(Y, R).GetSafeNormal(); }
+		Yonelt(G, A, B, S + Y * (a * c) + P * (a * FMath::Sqrt(FMath::Max(0., 1 - c * c)))); Yonelt(G, B, Cc, S + Y * m);
+	}
+	static bool RigKur(FRig&amp; G, UPoseableMeshComponent* M, USkeletalMesh* Ms)
+	{
+		G.M = M; const FReferenceSkeleton&amp; RS = Ms-&gt;GetRefSkeleton(); G.Ref = RS.GetRefBonePose(); G.L = G.Ref; G.C.SetNum(G.Ref.Num()); G.Ata.SetNum(G.Ref.Num());
+		for (int32 i = 0; i &lt; G.Ref.Num(); ++i) { G.Ata[i] = RS.GetParentIndex(i); }
+		auto B = [&amp;RS](const TCHAR* N) { return RS.FindBoneIndex(FName(N)); };
+		G.Pelvis = B(TEXT("pelvis")); G.Boyun = B(TEXT("neck_01")); G.Kafa = B(TEXT("head"));
+		for (int32 i = 0; i &lt; 5; ++i) { G.Bel[i] = B(*FString::Printf(TEXT("spine_0%d"), i + 1)); }
+		for (int32 i = 0; i &lt; 2; ++i) { const TCHAR* E = i ? TEXT("_r") : TEXT("_l"); auto X = [&amp;](const TCHAR* N) { return B(*(FString(N) + E)); }; G.Omuz[i] = X(TEXT("clavicle")); G.Kol[i] = X(TEXT("upperarm")); G.El[i] = X(TEXT("hand")); G.But[i] = X(TEXT("thigh")); G.Baldir[i] = X(TEXT("calf")); G.Ayak[i] = X(TEXT("foot")); }
+		if (G.Pelvis &lt; 0)
+		{
+			G.Pelvis = B(TEXT("Hips")); G.Boyun = B(TEXT("neck")); G.Kafa = B(TEXT("Head")); const TCHAR* Bl[5] = { TEXT("Spine02"), TEXT("Spine01"), TEXT("Spine"), TEXT("-"), TEXT("-") }; for (int32 i = 0; i &lt; 5; ++i) { G.Bel[i] = B(Bl[i]); }
+			for (int32 i = 0; i &lt; 2; ++i) { const TCHAR* E = i ? TEXT("Right") : TEXT("Left"); auto X = [&amp;](const TCHAR* N) { return B(*(FString(E) + N)); }; G.Omuz[i] = X(TEXT("Shoulder")); G.Kol[i] = X(TEXT("Arm")); G.El[i] = X(TEXT("Hand")); G.But[i] = X(TEXT("UpLeg")); G.Baldir[i] = X(TEXT("Leg")); G.Ayak[i] = X(TEXT("Foot")); }
+		}
+		Hesapla(G); G.PelvisZ = G.Pelvis &gt;= 0 ? G.C[G.Pelvis].GetLocation().Z : 0;
+		return G.Pelvis &gt;= 0 &amp;&amp; G.Kafa &gt;= 0 &amp;&amp; G.Ayak[0] &gt;= 0 &amp;&amp; G.El[0] &gt;= 0;
+	}
+	static int32 OnKol(const FRig&amp; G, int32 i) { return G.Ata[G.El[i]]; }
+
+	static FVector UzayNokta(const FRig&amp; G, int32 Uzay, const FVector&amp; P, const TArray&lt;FTransform&gt;&amp; Rc, float K)
+	{
+		const FVector V = (F * P.X + R * P.Y + U * P.Z) * K; const int32 B = Uzay == 2 ? G.Kafa : G.Bel[4] &gt;= 0 ? G.Bel[4] : G.Bel[2];
+		if (Uzay == 0) { return V; }
+		return G.C[B].GetLocation() + (G.C[B].GetRotation() * Rc[B].GetRotation().Inverse()).RotateVector(V);
+	}
+	/** Avucu Hedefe cevirir (bilek ekseninde) ve parmaklari kivirir; W 0..1. */
+	static void Kavra(FRig&amp; G, int32 i, const FVector&amp; Hedef, float W, float Kivrim)
+	{
+		const USkinnedMeshComponent* M = G.M.Get(); if (!M || W &lt; .01f) { return; } const TCHAR* E = i ? TEXT("_r") : TEXT("_l"); auto B = [&amp;](const FString&amp; N) { return M-&gt;GetBoneIndex(FName(*(N + E))); };
+		const int32 H = G.El[i], Is = B(TEXT("index_01")), Sr = B(TEXT("pinky_01")), Or = B(TEXT("middle_01")); if (H &lt; 0 || Is &lt; 0 || Sr &lt; 0 || Or &lt; 0) { return; }
+		auto Avuc = [&amp;]() { const FVector O = G.C[H].GetLocation(); return (FVector::CrossProduct(G.C[Is].GetLocation() - O, G.C[Sr].GetLocation() - O) * (i ? -1. : 1.)).GetSafeNormal(); };
+		const FVector Ek = (G.C[Or].GetLocation() - G.C[H].GetLocation()).GetSafeNormal(), N0 = FVector::VectorPlaneProject(Avuc(), Ek).GetSafeNormal(), N1 = FVector::VectorPlaneProject(Hedef - G.C[Or].GetLocation(), Ek).GetSafeNormal();
+		if (!N0.IsZero() &amp;&amp; !N1.IsZero()) { double Ac = FMath::Atan2(FVector::CrossProduct(N0, N1) | Ek, N0 | N1); if (FMath::Abs(Ac) &gt; 1.5) { Ac = FMath::Sign(Ac) * 1.5 * (PI - FMath::Abs(Ac)) / (PI - 1.5); } Cevir(G, H, FQuat(Ek, Ac * W)); }
+		const FVector N = Avuc(), Km = FVector::CrossProduct((G.C[Or].GetLocation() - G.C[H].GetLocation()).GetSafeNormal(), N).GetSafeNormal();
+		for (const TCHAR* Pr : { TEXT("index"), TEXT("middle"), TEXT("ring"), TEXT("pinky") }) { for (int32 k = 1; k &lt;= 3; ++k) { Cevir(G, B(FString::Printf(TEXT("%s_0%d"), Pr, k)), FQuat(Km, FMath::DegreesToRadians(Kivrim * W))); } }
+	}
+	// --- temas: avuc gercek yuzeye oturur, parmaklar degdigi yerde durur
+	static void BulutAl(USkinnedMeshComponent* M, TArray&lt;FVector&gt;&amp; Out, double Aralik, int32 Malzeme, TFunctionRef&lt;bool(const FVector&amp;)&gt; Sec)
+	{
+		Out.Reset(); FSkeletalMeshRenderData* RD = M-&gt;GetSkeletalMeshRenderData(); FSkinWeightVertexBuffer* Ag = M-&gt;GetSkinWeightBuffer(0); if (!RD || !RD-&gt;LODRenderData.Num() || !Ag) { return; }
+		const FSkeletalMeshLODRenderData&amp; L = RD-&gt;LODRenderData[0]; TArray&lt;FMatrix44f&gt; Rl; TArray&lt;FVector3f&gt; Ps; M-&gt;CacheRefToLocalMatrices(Rl); USkinnedMeshComponent::ComputeSkinnedPositions(M, Ps, Rl, L, *Ag);
+		TSet&lt;FIntVector&gt; Var; for (const FSkelMeshRenderSection&amp; Bl : L.RenderSections) { if (Malzeme &gt;= 0 &amp;&amp; Bl.MaterialIndex != Malzeme) { continue; } for (uint32 k = Bl.BaseVertexIndex; k &lt; Bl.BaseVertexIndex + Bl.NumVertices &amp;&amp; k &lt; uint32(Ps.Num()); ++k) { const FVector P(Ps[k]); bool bV = false; if (!Sec(P)) { continue; } Var.Add(FIntVector(FMath::FloorToInt(P.X / Aralik), FMath::FloorToInt(P.Y / Aralik), FMath::FloorToInt(P.Z / Aralik)), &amp;bV); if (!bV) { Out.Add(P); } } }
+	}
+	/** Isinin bulutla ilk karsilastigi uzaklik; yoksa 1e9. */
+	static double Isin(const TArray&lt;FVector&gt;&amp; B, const FTransform&amp; X, const FVector&amp; O, const FVector&amp; Yn, double Yc)
+	{
+		const double Ol = X.GetScale3D().X; const FVector o = X.InverseTransformPosition(O), y = X.InverseTransformVectorNoScale(Yn); const double c = FMath::Square(Yc / Ol); double En = 1e9;
+		for (const FVector&amp; P : B) { const FVector v = P - o; const double t = v | y; if (t &gt; 0 &amp;&amp; t * Ol &lt; En &amp;&amp; (v - y * t).SizeSquared() &lt; c) { En = t * Ol; } } return En;
+	}
+	static bool Yakin(const TArray&lt;FVector&gt;&amp; B, const FTransform&amp; X, const FVector&amp; O, double Yc) { const FVector o = X.InverseTransformPosition(O); const double c = FMath::Square(Yc / X.GetScale3D().X); for (const FVector&amp; P : B) { if (FVector::DistSquared(P, o) &lt; c) { return true; } } return false; }
+	struct FElKemik { int32 H = -1, Is = -1, Sr = -1, Or = -1; };
+	static int32 KemikBul(const FRig&amp; G, const FString&amp; N) { return G.M.Get()-&gt;GetBoneIndex(FName(*N)); }
+	static FElKemik ElKemik(const FRig&amp; G, int32 i) { const TCHAR* E = i ? TEXT("_r") : TEXT("_l"); return { G.El[i], KemikBul(G, FString(TEXT("index_01")) + E), KemikBul(G, FString(TEXT("pinky_01")) + E), KemikBul(G, FString(TEXT("middle_01")) + E) }; }
+	static FVector AvucYon(const FRig&amp; G, const FElKemik&amp; E, int32 i) { const FVector O = G.C[E.H].GetLocation(); return (FVector::CrossProduct(G.C[E.Is].GetLocation() - O, G.C[E.Sr].GetLocation() - O) * (i ? -1. : 1.)).GetSafeNormal(); }
+	/** Bilegi yerine goturur, eli verilen yone cevirir; burulmayi on kola dagitir. */
+	static void ElKoy(FRig&amp; G, int32 i, const FVector&amp; Bilek, const FQuat&amp; Donus, const FVector&amp; Dirsek_)
+	{
+		IkiKemik(G, G.Kol[i], OnKol(G, i), G.El[i], Bilek, Dirsek_); const FQuat Dq = (Donus * G.C[G.El[i]].GetRotation().Inverse()).GetNormalized(); const int32 On = OnKol(G, i); const FVector Ek = (G.C[G.El[i]].GetLocation() - G.C[On].GetLocation()).GetSafeNormal();
+		FQuat Sw, Tw; Dq.ToSwingTwist(Ek, Sw, Tw); const float Bu = FMath::UnwindRadians(Tw.GetTwistAngle(Ek)); const TCHAR* E = i ? TEXT("_r") : TEXT("_l");
+		Cevir(G, KemikBul(G, FString(TEXT("lowerarm_twist_01")) + E), FQuat(Ek, Bu * .65f)); Cevir(G, KemikBul(G, FString(TEXT("lowerarm_twist_02")) + E), FQuat(Ek, Bu * .3f)); Cevir(G, G.El[i], Dq);
+	}
+	static FQuat ElDonus(const FRig&amp; G, const FElKemik&amp; E, int32 i, const FVector&amp; Parmak, const FVector&amp; Avuc)
+	{
+		const FVector Ek = (G.C[E.Or].GetLocation() - G.C[E.H].GetLocation()).GetSafeNormal(); return FRotationMatrix::MakeFromXZ(Parmak, Avuc).ToQuat() * FRotationMatrix::MakeFromXZ(Ek, AvucYon(G, E, i)).ToQuat().Inverse() * G.C[E.H].GetRotation();
+	}
+	/** Parmaklari kivirir; Dokun verilirse her bogum degdigi yerde durur. */
+	static void Parmaklar(FRig&amp; G, const FElKemik&amp; E, int32 i, float Dr, TFunctionRef&lt;bool(const FVector&amp;)&gt; Dokun, float W, bool bIsaretDe = true)
+	{
+		const FVector N = AvucYon(G, E, i), Km = FVector::CrossProduct((G.C[E.Or].GetLocation() - G.C[E.H].GetLocation()).GetSafeNormal(), N).GetSafeNormal(); const TCHAR* Ek = i ? TEXT("_r") : TEXT("_l");
+		for (const TCHAR* Pr : { TEXT("index"), TEXT("middle"), TEXT("ring"), TEXT("pinky") })
+		{
+			if (!bIsaretDe &amp;&amp; FCString::Strcmp(Pr, TEXT("index")) == 0) { continue; }
+			int32 B[3]; for (int32 k = 0; k &lt; 3; ++k) { B[k] = KemikBul(G, FString::Printf(TEXT("%s_0%d%s"), Pr, k + 1, Ek)); } if (B[0] &lt; 0 || B[1] &lt; 0 || B[2] &lt; 0) { continue; }
+			for (int32 k = 0; k &lt; 3; ++k)
+			{
+				const int32 Ad = 8; for (int32 n = 0; n &lt; Ad; ++n)
+				{
+					const FVector P = G.C[B[k]].GetLocation(), Uc = k &lt; 2 ? G.C[B[k + 1]].GetLocation() : P + (P - G.C[B[1]].GetLocation()) * .9; if (Dokun(Uc) || Dokun((P + Uc) * .5)) { break; } Cevir(G, B[k], FQuat(Km, FMath::DegreesToRadians(Dr * W / Ad)));
+				}
+			}
+		}
+	}
+	static void Temas(FRig&amp; G, int32 i, int32 Tur, float W, const TArray&lt;FTransform&gt;&amp; Rc, float K, const FTransform* Beb, const FTransform* Ct, float Geri, const FVector&amp; Dir)
+	{
+		if (Tur == 0 || W &lt; .01f || !G.M.IsValid()) { return; } const FElKemik E = ElKemik(G, i); if (E.H &lt; 0 || E.Is &lt; 0 || E.Sr &lt; 0 || E.Or &lt; 0) { return; }
+		const float Yn = i ? 1.f : -1.f; const FVector H0 = G.C[E.H].GetLocation(); const double Ub = (G.C[E.Or].GetLocation() - H0).Size(), Kl = 1.3 * K; const FQuat Q0 = G.C[E.H].GetRotation(); auto Hic = [](const FVector&amp;) { return false; };
+		auto Git = [&amp;](const FVector&amp; Bl, const FQuat&amp; Q) { ElKoy(G, i, FMath::Lerp(H0, Bl, (double)W), FQuat::Slerp(Q0, Q, W), Dir); };
+		if (Tur == 1 &amp;&amp; Beb)
+		{
+			const FVector Hd = Beb-&gt;GetLocation() + (i ? FVector::ZeroVector : U * 4 * K); Kavra(G, i, Hd, W, 0); if (!D-&gt;BebB.Num()) { Kavra(G, i, Hd, W, 17); return; }
+			const FQuat Q = G.C[E.H].GetRotation(); const FVector N = AvucYon(G, E, i), C = FMath::Lerp(G.C[E.H].GetLocation(), G.C[E.Or].GetLocation(), .75); const double t = Isin(D-&gt;BebB, *Beb, C - N * 14 * K, N, 2.4 * K) - 14 * K;
+			if (t &lt; 30) { ElKoy(G, i, G.C[E.H].GetLocation() + N * FMath::Clamp(t - Kl, -10. * K, 10. * K) * W, Q, Dir); }
+			Parmaklar(G, E, i, 34, [&amp;](const FVector&amp; P) { return Yakin(D-&gt;BebB, *Beb, P, 1.1 * K); }, W); return;
+		}
+		if (Tur == 2 || Tur == 3)
+		{
+			const FQuat Hq = G.C[G.Kafa].GetRotation() * Rc[G.Kafa].GetRotation().Inverse(); const FTransform X(Hq, G.C[G.Kafa].GetLocation()); const FVector Rk = Rc[G.Kafa].GetLocation(); auto Yr = [&amp;](double One_, double Yan, double Z) { return X.TransformPosition(F * One_ + R * Yan + U * (Z - Rk.Z) - F * (Rk | F)); };
+			FVector N, Fd, C; if (Tur == 2) { N = Hq.RotateVector(-F * .93 - R * (Yn * .36)); Fd = Hq.RotateVector(U * .93 - R * (Yn * .3) - F * .12); C = Yr(16, Yn * 5.2, 163.5); } else { N = Hq.RotateVector(-R * Yn); Fd = Hq.RotateVector(U * .86 - F * .5); C = Yr(3.5, Yn * 8, 166); }
+			N = N.GetSafeNormal(); Fd = (Fd - N * (Fd | N)).GetSafeNormal(); const double t = D-&gt;YuzB.Num() ? Isin(D-&gt;YuzB, X, C - N * 16, N, 2.2) - 16 : 0; if (t &lt; 20) { C += N * t; } C -= N * Kl;
+			Git(C - Fd * Ub * .75, ElDonus(G, E, i, Fd, N)); Parmaklar(G, E, i, Tur == 2 ? 24 : 20, [&amp;](const FVector&amp; P) { return Yakin(D-&gt;YuzB, X, P, 1.15); }, W); return;
+		}
+		if (Tur == 9) { Git(H0, ElDonus(G, E, i, (U * 1. + R * (Yn * .15)).GetSafeNormal(), F)); Parmaklar(G, E, i, 6, Hic, W); return; }
+		if (Tur == 7 || Tur == 8)
+		{
+			const bool bC = Tur == 8; const FVector Yo = (F * .9 - R * (Yn * .35)).GetSafeNormal(), Fd = bC ? (Yo - U * .75).GetSafeNormal() : Yo, N = (-U - Fd * (-U | Fd)).GetSafeNormal(); FVector Bl = H0; Bl.Z = bC ? 12.5 * K : 2.6 * K; Git(Bl, ElDonus(G, E, i, Fd, N)); Parmaklar(G, E, i, bC ? 30 : 5, bC ? TFunctionRef&lt;bool(const FVector&amp;)&gt;([](const FVector&amp; P) { return P.Z &lt; .9; }) : TFunctionRef&lt;bool(const FVector&amp;)&gt;(Hic), W); return;
+		}
+		// onundeki gercek yuzey
+		const FVector Om = G.C[G.Kol[i]].GetLocation(); FVector S = H0; S.Y = FMath::Min(Om.Y, H0.Y - 5); FVector Yz = H0, Nr = -F; bool bV = false;
+		if (Ct &amp;&amp; D-&gt;W.IsValid())
+		{
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(KasetTemas), true, D-&gt;Sahip.Get()); if (const APawn* P = UGameplayStatics::GetPlayerPawn(D-&gt;W.Get(), 0)) { Q.AddIgnoredActor(P); } FHitResult V;
+			if (D-&gt;W-&gt;LineTraceSingleByChannel(V, Ct-&gt;TransformPosition(S), Ct-&gt;TransformPosition(S + F * 95 * K), ECC_Visibility, Q)) { Yz = Ct-&gt;InverseTransformPosition(V.ImpactPoint); Nr = Ct-&gt;InverseTransformVectorNoScale(V.ImpactNormal).GetSafeNormal(); bV = (Yz - Om).Size() &lt; 74 * K &amp;&amp; (Nr | F) &lt; -.35; }
+		}
+		if (Tur == 6 || !bV)
+		{
+			FVector Fd = (H0 - Om).GetSafeNormal(); Fd = (Fd + F * .5 + U * .08).GetSafeNormal(); const FVector N0 = (-U * .75 - R * (Yn * .65)).GetSafeNormal(), N = (N0 - Fd * (N0 | Fd)).GetSafeNormal(); FVector Bl = H0;
+			if (bV) { const double Uz = 16.5 * K * FMath::Max(.3, Fd | F), On = Yz.Y - Uz; if (On &lt; H0.Y + 14 * K) { Bl.Y = On; } } Git(Bl, ElDonus(G, E, i, Fd, N)); Parmaklar(G, E, i, 11, Hic, W); if (i == 1 || Tur != 1) { D-&gt;TemasYazi += FString::Printf(TEXT(" el%d uzan yuzey=%d"), i, bV); } return;
+		}
+		const bool bYum = Tur == 4; const FVector N = -Nr, Fd0 = U * .95 - R * (Yn * .22), Fd = (Fd0 - N * (Fd0 | N)).GetSafeNormal(); FVector P = Yz - N * (bYum ? 3.6 * K : Kl); P += (Nr * 1. + U * .5) * Geri * K;
+		Git(P - Fd * Ub * .75, ElDonus(G, E, i, Fd, N)); Parmaklar(G, E, i, bYum ? 78 : 3, Hic, W);
+		if (bYum) { const TCHAR* Ek = i ? TEXT("_r") : TEXT("_l"); const FVector Eks = (G.C[E.Or].GetLocation() - G.C[E.H].GetLocation()).GetSafeNormal(); Cevir(G, KemikBul(G, FString(TEXT("thumb_02")) + Ek), FQuat(Eks, FMath::DegreesToRadians(-Yn * 35 * W))); }
+		D-&gt;TemasYazi += FString::Printf(TEXT(" el%d duvar artik=%.1f"), i, (G.C[E.H].GetLocation() - (P - Fd * Ub * .75)).Size() / K);
+	}
+	/** Duzensiz bakinma: her aralikta yeni bir yone hizla doner ve bekler; bazen huysuzca iki yana sallar. -1..1 */
+	static float Bakinma(float T, float Tohum, float Aralik)
+	{
+		auto H = [Tohum](int32 k) { const float X = FMath::Sin(k * 12.9898f + Tohum * 78.233f) * 43758.547f; return X - FMath::FloorToFloat(X); };
+		auto Hd = [&amp;H](int32 k) { const float X = H(k); return X &lt; .3f ? 0.f : (X - .65f) / .35f; };
+		const float U0 = T / Aralik + Tohum; const int32 k = FMath::FloorToInt(U0); const float Gc = (U0 - k) * Aralik;
+		float V = FMath::Lerp(Hd(k - 1), Hd(k), FMath::SmoothStep(0.f, .42f, Gc));
+		if (H(k + 500) &gt; .68f) { const float Z = FMath::Clamp((Gc - .5f) / 1.3f, 0.f, 1.f); V += .55f * FMath::Sin(Z * PI) * FMath::Sin(Z * 6 * PI); }
+		return FMath::Clamp(V, -1.2f, 1.2f);
+	}
+	static float Puruz(float T, float S) { return FMath::PerlinNoise1D(T + S * 17.3f); }
+
+	/** Durusu iskelete uygular; Beb: kundagin bilesen uzayindaki yeri. A ve B duruslari arasinda S oraniyla gecer. */
+	static void Uygula(FRig&amp; G, const FPoz&amp; PA, const FPoz&amp; PB, float S, float T, float Olcek, float Hiz, float Yol, FTransform* Beb, const FTransform* Ct = nullptr)
+	{
+		UPoseableMeshComponent* M = G.M.Get(); if (!M) { return; }
+		const float K = 1.f / Olcek; float V[AlanSayisi]; const float Boy = G.PelvisZ / K;
+		for (int32 i = 0; i &lt; AlanSayisi; ++i) { const float X = i == KZ &amp;&amp; PA.A[i] &lt; 0 ? Boy : PA.A[i], Y = i == KZ &amp;&amp; PB.A[i] &lt; 0 ? Boy : PB.A[i]; V[i] = FMath::Lerp(X, Y, S); }
+		TArray&lt;FTransform&gt; Rc; G.L = G.Ref; Hesapla(G); Rc = G.C;
+		const float Nefes = FMath::Sin(T * 2.1f), Ti = V[Titre], Hk = V[Hickir] * FMath::Pow(FMath::Max(0.f, FMath::Sin(T * 5.2f + 1.4f * FMath::Sin(T * .9f))), 3.f);
+		const float Sl = FMath::Lerp(PA.A[Sallan] * FMath::Sin(2 * PI * PA.A[SallanHz] * T), PB.A[Sallan] * FMath::Sin(2 * PI * PB.A[SallanHz] * T), S), Yr = FMath::Clamp(Hiz / 55.f, 0.f, 1.f), Adim = FMath::Lerp(58.f, 120.f, FMath::Clamp((Hiz - 80) / 160.f, 0.f, 1.f)), Fz = Yol / Adim * PI;
+		// govde
+		G.L[G.Pelvis].SetLocation(G.Ata[G.Pelvis] &gt;= 0 ? G.C[G.Ata[G.Pelvis]].InverseTransformPosition((F * (V[KX] + Sl * .25f) + R * V[KY] + U * (V[KZ] + Yr * 2.f * FMath::Cos(2 * Fz) - Yr * 2.5f)) * K) : (F * V[KX] + R * V[KY] + U * V[KZ]) * K); Hesapla(G);
+		Cevir(G, G.Pelvis, Don(V[KDon] + Yr * 6 * FMath::Sin(Fz)) * Saga(V[KYan]) * One(V[KEgim] + Sl * .5f + Yr * FMath::Clamp(Hiz / 22.f, 0.f, 13.f)));
+		for (int32 i = 0; i &lt; 5; ++i) { Cevir(G, G.Bel[i], Don(V[BelDon] / 5 - Yr * 1.6f * FMath::Sin(Fz)) * Saga((V[BelYan] + Ti * .3f * Puruz(T * 1.5f, i)) / 5) * One((V[Bel] + Nefes * 1.2f + Hk * 2.5f + Sl * .5f) / 5)); }
+		auto Serbest = [](const FPoz&amp; P) { return P.LU == 2 || P.RU == 2 || P.A[BSalla] &gt; 0 ? 0.f : FMath::Clamp(P.A[Titre] / .25f, 0.f, 1.f); };   // DONUK (titre 0) kimildamaz
+		const float Sb = Beb ? FMath::Lerp(Serbest(PA), Serbest(PB), S) : 0.f, Tm = 1.7f;
+		const float Bd = 32 * Sb * Bakinma(T, Tm, 2.6f) + V[BasDon] + FMath::Lerp(PA.A[BSalla] * FMath::Sin(2 * PI * PA.A[BSallaHz] * T), PB.A[BSalla] * FMath::Sin(2 * PI * PB.A[BSallaHz] * T), S) + 2.5f * Puruz(T * .7f, 3) + Ti * .8f * Puruz(T * 3, 5);
+		for (const int32 B : { G.Boyun, G.Kafa }) { Cevir(G, B, Don(Bd / 2) * Saga(V[BasYan] / 2) * One((V[Bas] + Hk * 6 + 2 * Puruz(T * .6f, 9)) / 2)); }
+		if (Beb &amp;&amp; Ct &amp;&amp; D-&gt;Gos.W &gt; .01f)
+		{
+			const FVector P = Ct-&gt;InverseTransformPosition(D-&gt;Gos.P); const float Pay[2] = { .45f, 1.f }; const int32 Kb[2] = { G.Boyun, G.Kafa };
+			for (int32 i = 0; i &lt; 2; ++i)
+			{
+				const FVector On = (G.C[G.Kafa].GetRotation() * Rc[G.Kafa].GetRotation().Inverse()).RotateVector(F), Hd = (P - G.C[G.Kafa].GetLocation() - U * 4).GetSafeNormal(); const FQuat Q = FQuat::FindBetweenVectors(On, Hd); const float Ac = FMath::RadiansToDegrees(Q.GetAngle());
+				Cevir(G, Kb[i], FQuat::Slerp(FQuat::Identity, Q, D-&gt;Gos.W * Pay[i] * FMath::Min(1.f, 70.f / FMath::Max(1.f, Ac))));
+			}
+		}
+		// bacaklar
+		for (int32 i = 0; i &lt; 2; ++i)
+		{
+			const int32 I = i ? FRX : FLX; const float Yn = i ? 1.f : -1.f, Fa = Fz + (i ? PI : 0); FVector P(V[I], V[I + 1], V[I + 2]);
+			if (Yr &gt; 0) { P.X = FMath::Lerp(P.X, FMath::Sin(Fa) * Adim * .42f, Yr); P.Y = FMath::Lerp(P.Y, Yn * 8.f, Yr); P.Z = FMath::Lerp(P.Z, FMath::Max(0.f, FMath::Cos(Fa)) * (7 + Hiz * .06f), Yr); }
+			const float Bilek = Rc[G.Ayak[i]].GetLocation().Z; const FVector H = (F * P.X + R * P.Y + U * P.Z) * K + U * Bilek + F * (Rc[G.Ayak[i]].GetLocation() | F);
+			const FVector Kt = F + U * V[DizYuk] + R * (Yn * (.12f + V[Diz]));
+			IkiKemik(G, G.But[i], G.Baldir[i], G.Ayak[i], H, Kt);
+			const FQuat Ay = One(Yr * 22 * -FMath::Sin(Fa)) * Don(Yn * V[Diz] * 20); Cevir(G, G.Ayak[i], Ay * Rc[G.Ayak[i]].GetRotation() * G.C[G.Ayak[i]].GetRotation().Inverse());
+		}
+		// kollar
+		const FQuat Gog = G.C[G.Bel[4] &gt;= 0 ? G.Bel[4] : G.Bel[2]].GetRotation() * Rc[G.Bel[4] &gt;= 0 ? G.Bel[4] : G.Bel[2]].GetRotation().Inverse();
+		for (int32 i = 0; i &lt; 2; ++i)
+		{
+			const int32 I = i ? RX : LX; const float Yn = i ? 1.f : -1.f; auto Nokta = [&amp;](const FPoz&amp; P) { return UzayNokta(G, i ? P.RU : P.LU, FVector(P.A[I], P.A[I + 1], P.A[I + 2]), Rc, K); };
+			FVector H = FMath::Lerp(Nokta(PA), Nokta(PB), (double)S);
+			if (V[Vur] &gt; .01f) { const float Fa = T * (PB.A[Vur] &gt; .01f ? PB : PA).A[VurHz] + (i ? 0.f : .5f), Fr = FMath::Frac(Fa); const float G2 = Fr &lt; .72f ? FMath::Sin(Fr / .72f * PI * .5f) : FMath::Max(0.f, 1 - (Fr - .72f) / .1f); if (i == 1 || V[Vur] &gt; 20.f) { const float Bu = FMath::Fmod(V[Vur], 20.f); H += (-F * Bu + U * Bu * .7f) * G2 * K; } }
+			if (V[Vur] &lt; .01f &amp;&amp; Yr &gt; .05f &amp;&amp; V[BebYat] &lt; -5) { H += F * FMath::Sin(Fz + (i ? 0 : PI)) * 18 * Yr * K; }
+			IkiKemik(G, G.Kol[i], OnKol(G, i), G.El[i], H, Gog.RotateVector(-U * .9f + R * (Yn * (.45f + V[Dirsek])) - F * .25f));
+		}
+		if (Beb)
+		{
+			auto Yer = [&amp;](const FPoz&amp; P) { return UzayNokta(G, P.BU ? 1 : 0, FVector(P.A[BX], P.A[BY], P.A[BZ]), Rc, K); };
+			auto Dn = [&amp;](const FPoz&amp; P) { return P.BU == 0 &amp;&amp; P.A[BebYat] &lt; -100 ? Don(P.A[BebYat] + 200) : P.BU == 2 ? Gog * Don(180) * One(P.A[BebYat]) : P.BU == 0 ? Don(P.A[BebYat]) * One(90) : Gog * Saga(P.A[BebYat]); };   // 0: dik, -80: basi sol kolda yatik; yerde: sirtustu; yerde -200+aci: oturur
+			*Beb = FTransform(FQuat::Slerp(Dn(PA), Dn(PB), S), FMath::Lerp(Yer(PA), Yer(PB), (double)S), FVector(K));
+			// eller bebegin yakinindaysa avuc ona doner, parmaklar kavrar
+			auto Tutar = [](const FPoz&amp; P, int32 i) { const int32 I = i ? RX : LX, Us = i ? P.RU : P.LU; return Us == (P.BU ? 1 : 0) &amp;&amp; FVector(P.A[I] - P.A[BX], P.A[I + 1] - P.A[BY], P.A[I + 2] - P.A[BZ]).Size() &lt; 26 ? 1.f : 0.f; };
+			D-&gt;TemasYazi.Reset();
+			for (int32 i = 0; i &lt; 2; ++i)
+			{
+				auto Tr = [&amp;](const FPoz&amp; P) { return P.Tm[i] ? P.Tm[i] : Tutar(P, i) &gt; 0 ? 1 : 0; }; const int32 Ta = Tr(PA), Tb = Tr(PB), Tu = S &lt; .5f ? Ta : Tb; const float W = Ta == Tb ? 1.f : FMath::SmoothStep(0.f, 1.f, FMath::Abs(2 * S - 1));
+				float Gr = 0; if (V[Vur] &gt; .01f &amp;&amp; (i == 1 || V[Vur] &gt; 20.f)) { const float Fr = FMath::Frac(T * (PB.A[Vur] &gt; .01f ? PB : PA).A[VurHz] + (i ? 0.f : .5f)); Gr = FMath::Fmod(V[Vur], 20.f) * (Fr &lt; .72f ? FMath::Sin(Fr / .72f * PI * .5f) : FMath::Max(0.f, 1 - (Fr - .72f) / .1f)); }
+				Temas(G, i, Tu, W, Rc, K, Beb, Ct, Gr, Gog.RotateVector(-U * .9f + R * ((i ? 1.f : -1.f) * (.45f + V[Dirsek])) - F * .25f));
+			}
+		}
+		if (Beb &amp;&amp; Ct &amp;&amp; D-&gt;Gos.W &gt; .01f &amp;&amp; D-&gt;Gos.Kim == 2)
+		{
+			const FElKemik E = ElKemik(G, 1); const FVector P = Ct-&gt;InverseTransformPosition(D-&gt;Gos.P), S0 = G.C[G.Kol[1]].GetLocation(), Yo = (P - S0).GetSafeNormal(), N0 = -U * .6 + R * -.8, N = (N0 - Yo * (N0 | Yo)).GetSafeNormal(); const double Uz = (P - S0).Size();
+			if (E.H &gt;= 0 &amp;&amp; E.Or &gt;= 0 &amp;&amp; E.Is &gt;= 0 &amp;&amp; E.Sr &gt;= 0)
+			{
+				const FVector H = G.C[E.H].GetLocation(), Bl = S0 + Yo * FMath::Clamp(Uz - 21 * K, 24. * K, 53. * K); const FQuat Q0 = G.C[E.H].GetRotation(); const float W = D-&gt;Gos.W;
+				ElKoy(G, 1, FMath::Lerp(H, Bl, (double)W), FQuat::Slerp(Q0, ElDonus(G, E, 1, Yo, N), W), -U + R * .5 - F * .2); Parmaklar(G, E, 1, 58, [](const FVector&amp;) { return false; }, W, false);
+			}
+		}
+		if (M-&gt;BoneSpaceTransforms.Num() == G.L.Num()) { M-&gt;BoneSpaceTransforms = G.L; M-&gt;MarkRefreshTransformDirty(); M-&gt;RefreshBoneTransforms(); }
+	}
+
+	static float KareSaat(const FKaset&amp; K, float T, FAnahtar&amp; Out, FPoz&amp; A, FPoz&amp; B, float&amp; S, float&amp; Yol)
+	{
+		int32 i = 0; while (i + 1 &lt; K.Anahtar.Num() &amp;&amp; K.Anahtar[i + 1].T &lt;= T) { ++i; }
+		const FAnahtar&amp; N = K.Anahtar[i]; const FAnahtar&amp; O = K.Anahtar[FMath::Max(0, i - 1)]; const float X = i == 0 ? 1.f : FMath::Clamp((T - N.T) / N.D, 0.f, 1.f), Uz = N.Yol - O.Yol;
+		const float Y = Uz &gt; 40 ? X : FMath::SmoothStep(0.f, 1.f, X); Out.Yer = FMath::Lerp(O.Yer, N.Yer, (double)Y); Out.Yon = FMath::Lerp(O.Yon, N.Yon, FMath::SmoothStep(0.f, 1.f, FMath::Clamp((T - N.T) / FMath::Min(N.D, .9f), 0.f, 1.f) * (i ? 1.f : 0.f) + (i ? 0.f : 1.f)));
+		Yol = O.Yol + Uz * Y; A = O.P; B = N.P; S = i == 0 ? 1.f : FMath::SmoothStep(0.f, 1.f, FMath::Clamp((T - N.T) / FMath::Min(N.D, 1.1f), 0.f, 1.f));
+		return i &gt; 0 &amp;&amp; X &lt; 1 &amp;&amp; Uz &gt; 12 ? Uz / N.D * FMath::Clamp(FMath::Min((T - N.T) / .25f, (N.D - (T - N.T)) / .25f), 0.f, 1.f) : 0.f;
+	}
+
+	/** bu=3: bebegin yeri oda olcusunde ve yonu (by) dunyaya gore verilir; kiz donse de bebek yerinde kalir, iki bu=3 arasinda yurur. Adim: yurunen yol (cm). */
+	static void BebekYer(const FKaset&amp; K, float T, const FAnahtar&amp; N, FPoz&amp; A, FPoz&amp; B, float&amp; Adim)
+	{
+		Adim = 0; int32 i = 0; while (i + 1 &lt; K.Anahtar.Num() &amp;&amp; K.Anahtar[i + 1].T &lt;= T) { ++i; }
+		if (A.BU == 3 &amp;&amp; B.BU == 3)
+		{
+			const float q = FMath::Clamp((T - K.Anahtar[i].T) / K.Anahtar[i].D, 0.f, 1.f), e = FMath::SmoothStep(0.f, 1.f, q), Uz = FVector2D(B.A[BX] - A.A[BX], B.A[BY] - A.A[BY]).Size(), Yo = A.A[BebYat] + FMath::FindDeltaAngleDegrees(A.A[BebYat], B.A[BebYat]) * FMath::Clamp(e * 2.5f, 0.f, 1.f);
+			if (Uz &gt; 6 &amp;&amp; q &gt; 0 &amp;&amp; q &lt; 1) { Adim = Uz * e; }
+			for (const int32 X : { BX, BY, BZ }) { const float V = FMath::Lerp(A.A[X], B.A[X], e); A.A[X] = B.A[X] = V; } A.A[BebYat] = B.A[BebYat] = Yo;
+		}
+		for (FPoz* P : { &amp;A, &amp;B })
+		{
+			if (P-&gt;BU != 3) { continue; }
+			const FVector L = FRotator(0, N.Yon - 90, 0).Quaternion().UnrotateVector(FVector(P-&gt;A[BX] - N.Yer.X, P-&gt;A[BY] - N.Yer.Y, P-&gt;A[BZ])); P-&gt;A[BX] = L | F; P-&gt;A[BY] = L | R; P-&gt;A[BZ] = L.Z;
+			float Y = FMath::UnwindDegrees(P-&gt;A[BebYat] - N.Yon); if (Y &gt; 95) { Y -= 360; } P-&gt;A[BebYat] = Y - 200; P-&gt;BU = 0;
+		}
+	}
+
+	static UMaterialInstanceDynamic* Renkli(const FLinearColor&amp; C)
+	{
+		UMaterialInterface* M = LoadObject&lt;UMaterialInterface&gt;(nullptr, TEXT("/Game/Kaset/M_KasetRenk.M_KasetRenk")); UMaterialInstanceDynamic* X = M ? UMaterialInstanceDynamic::Create(M, D-&gt;Sahip.Get()) : nullptr;
+		if (X) { X-&gt;SetVectorParameterValue(TEXT("Renk"), C); } return X;
+	}
+	template&lt;class T&gt; static T* Bilesen(AActor* A) { T* X = NewObject&lt;T&gt;(A); X-&gt;SetupAttachment(A-&gt;GetRootComponent()); X-&gt;SetMobility(EComponentMobility::Movable); X-&gt;RegisterComponent(); A-&gt;AddInstanceComponent(X); return X; }
+	static void Kayitlik(UPrimitiveComponent* P) { P-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision); P-&gt;SetVisibleInSceneCaptureOnly(true); P-&gt;SetCanEverAffectNavigation(false); P-&gt;SetVisibility(false); }
+
+	static bool SahneKur()
+	{
+		UWorld* W = D-&gt;W.Get(); if (D-&gt;Sahip.IsValid()) { return true; }
+		UClass* KS = LoadClass&lt;ACharacter&gt;(nullptr, TEXT("/Game/blueprint/kızyurume.kızyurume_C")); const ACharacter* KC = KS ? KS-&gt;GetDefaultObject&lt;ACharacter&gt;() : nullptr;
+		USkeletalMesh* Ms = KC ? KC-&gt;GetMesh()-&gt;GetSkeletalMeshAsset() : nullptr; if (!Ms) { UE_LOG(LogTemp, Warning, TEXT("Kaset: kizin modeli bulunamadi")); return false; }
+		AActor* A = W-&gt;SpawnActor&lt;AActor&gt;(); USceneComponent* Kok = NewObject&lt;USceneComponent&gt;(A); A-&gt;SetRootComponent(Kok); Kok-&gt;SetMobility(EComponentMobility::Movable); Kok-&gt;RegisterComponent(); D-&gt;Sahip = A;
+		for (int32 n = 0; n &lt; 2; ++n)
+		{
+			UPoseableMeshComponent* P = Bilesen&lt;UPoseableMeshComponent&gt;(A); P-&gt;SetSkinnedAssetAndUpdate(Ms); P-&gt;SetForcedLOD(1); P-&gt;bUseAttachParentBound = false; P-&gt;SetBoundsScale(3); Kayitlik(P);
+			UMaterialInterface* Kara = n ? Renkli(FLinearColor(.002f, .002f, .003f)) : nullptr;
+			for (int32 i = 0; i &lt; KC-&gt;GetMesh()-&gt;GetNumMaterials(); ++i) { P-&gt;SetMaterial(i, n ? Kara : Ms-&gt;GetMaterials().IsValidIndex(i) ? Ms-&gt;GetMaterials()[i].MaterialInterface.Get() : KC-&gt;GetMesh()-&gt;GetMaterial(i)); }   // Blueprint'te kafada eski modelin dokusu kalmis; modelin kendi malzemesi kullanilir
+			if (!RigKur(n ? D-&gt;Golge : D-&gt;Kiz, P, Ms)) { UE_LOG(LogTemp, Warning, TEXT("Kaset: iskelet eksik")); return false; }
+			if (!n) { P-&gt;BoneSpaceTransforms = D-&gt;Kiz.Ref; P-&gt;MarkRefreshTransformDirty(); P-&gt;RefreshBoneTransforms(); BulutAl(P, D-&gt;YuzB, .8, 0, [](const FVector&amp; X) { return X.Z &gt; 154 &amp;&amp; X.Z &lt; 184 &amp;&amp; FMath::Abs(X.X) &lt; 11; }); const FVector Kf = D-&gt;Kiz.C[D-&gt;Kiz.Kafa].GetLocation(); FBox Kt(D-&gt;YuzB); for (FVector&amp; X : D-&gt;YuzB) { X -= Kf; } UE_LOG(LogTemp, Log, TEXT("Kaset: yuz yuzeyi %d nokta %s"), D-&gt;YuzB.Num(), *Kt.ToString()); }
+			UE_LOG(LogTemp, Log, TEXT("Kaset: iskelet %d kemik, dizi %d, kalca %.0f, kafa %.0f"), Ms-&gt;GetRefSkeleton().GetNum(), P-&gt;BoneSpaceTransforms.Num(), D-&gt;Kiz.PelvisZ, D-&gt;Kiz.C[D-&gt;Kiz.Kafa].GetLocation().Z);
+		}
+		if (USkeletalMesh* AM = LoadObject&lt;USkeletalMesh&gt;(nullptr, TEXT("/Game/Oyuncu/Beyefendi/SK_Beyefendi.SK_Beyefendi")))
+		{
+			UPoseableMeshComponent* P = Bilesen&lt;UPoseableMeshComponent&gt;(A); P-&gt;SetSkinnedAssetAndUpdate(AM); for (int32 i = 0; i &lt; FMath::Max(1, P-&gt;GetNumMaterials()); ++i) { P-&gt;SetMaterial(i, Renkli(FLinearColor(.018f, .02f, .028f))); } P-&gt;SetBoundsScale(3); Kayitlik(P); const bool bOk = RigKur(D-&gt;Adam, P, AM);
+			UE_LOG(LogTemp, Log, TEXT("Kaset: adam %d, kalca %.1f, kafa %.1f"), bOk, D-&gt;Adam.PelvisZ, D-&gt;Adam.Kafa &gt;= 0 ? D-&gt;Adam.C[D-&gt;Adam.Kafa].GetLocation().Z : -1.); if (!bOk) { D-&gt;Adam.M.Reset(); }
+		}
+		// kucaktaki bebek: Mahzen'de feneri kapan bebegin ayni modeli
+		if (USkeletalMesh* BM = LoadObject&lt;USkeletalMesh&gt;(nullptr, TEXT("/Game/BebekAnim/Cursed/SKM_CursedDoll.SKM_CursedDoll")))
+		{
+			UPoseableMeshComponent* P = Bilesen&lt;UPoseableMeshComponent&gt;(A); P-&gt;SetSkinnedAssetAndUpdate(BM); P-&gt;SetBoundsScale(3); Kayitlik(P); const bool bOk = RigKur(D-&gt;Bebek, P, BM);
+			UE_LOG(LogTemp, Log, TEXT("Kaset: bebek %d, kalca %.1f, kafa kemigi %d"), bOk, D-&gt;Bebek.PelvisZ, D-&gt;Bebek.Kafa);
+		}
+		for (int32 i = 0; i &lt; 3; ++i) { UPointLightComponent* L = Bilesen&lt;UPointLightComponent&gt;(A); L-&gt;bUseInverseSquaredFalloff = false; L-&gt;LightFalloffExponent = 2.2f; L-&gt;SetAttenuationRadius(900); L-&gt;SetSourceRadius(6); L-&gt;SetCastShadows(i == 0); L-&gt;SetVisibility(false); D-&gt;Lamba[i] = L; }
+		USceneCaptureComponent2D* Y = Bilesen&lt;USceneCaptureComponent2D&gt;(A); D-&gt;Goz = Y;
+		Y-&gt;CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR; Y-&gt;bCaptureEveryFrame = false; Y-&gt;bCaptureOnMovement = false; Y-&gt;bAlwaysPersistRenderingState = true; Y-&gt;MaxViewDistanceOverride = 3500;
+		Y-&gt;ShowFlags.SetAntiAliasing(true); Y-&gt;ShowFlags.SetTemporalAA(false); Y-&gt;ShowFlags.SetMotionBlur(false); Y-&gt;ShowFlags.SetBloom(false); Y-&gt;ShowFlags.SetScreenSpaceReflections(false); Y-&gt;ShowFlags.SetAmbientOcclusion(true);
+		Y-&gt;ShowFlags.SetGlobalIllumination(false); Y-&gt;ShowFlags.SetLensFlares(false); Y-&gt;ShowFlags.SetVolumetricFog(false); Y-&gt;ShowFlags.SetDepthOfField(false);
+		FPostProcessSettings&amp; PP = Y-&gt;PostProcessSettings; PP.bOverride_DynamicGlobalIlluminationMethod = true; PP.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::None; PP.bOverride_ReflectionMethod = true; PP.ReflectionMethod = EReflectionMethod::None;
+		PP.bOverride_BloomIntensity = true; PP.BloomIntensity = 0; PP.bOverride_MotionBlurAmount = true; PP.MotionBlurAmount = 0; PP.bOverride_VignetteIntensity = true; PP.VignetteIntensity = .5f; PP.bOverride_AutoExposureMethod = true; PP.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+		PP.bOverride_ColorSaturation = true; PP.ColorSaturation = FVector4(.22, .22, .22, 1); PP.bOverride_ColorContrast = true; PP.ColorContrast = FVector4(1.08, 1.08, 1.08, 1);
+		USpotLightComponent* I = Bilesen&lt;USpotLightComponent&gt;(A); I-&gt;SetCastShadows(false); I-&gt;bUseInverseSquaredFalloff = false; I-&gt;LightFalloffExponent = 1.4f; I-&gt;SetAttenuationRadius(1500); I-&gt;SetOuterConeAngle(70); I-&gt;SetInnerConeAngle(8); I-&gt;SetLightColor(FLinearColor(.8f, .88f, 1)); I-&gt;SetVisibility(false); D-&gt;Ir = I;
+		return true;
+	}
+
+	static int32 KritikNo(const FKaset&amp; K, int32 n) { if (!K.Ipucu.Kim) { return -1; } for (int32 i = 0; i &lt; 4; ++i) { if (D-&gt;Es[i].Oda == K.Oda) { return i; } } return !D-&gt;bHepsi ? -1 : K.Oda == TEXT("Nezarethane") ? 3 : n % 4; }
+	static FTransform KritikDurus(int32 i, const FVector&amp; Yer, float Yon);
+	static float KritikYon(int32 i, const FKaset&amp; K) { return i == 2 ? float((K.Kam - K.Ipucu.Yer).Rotation().Yaw) + 15 : K.Ipucu.Yon; }   // fotografin onu kayda donuk
+	static AActor* KritikGovde(int32 i);
+	static void GosKur(const FKaset&amp; K, int32 n, float T)
+	{
+		D-&gt;Gos = FGosterim(); if (KritikNo(K, n) &lt; 0) { return; } D-&gt;Gos.Kim = K.Ipucu.Kim; D-&gt;Gos.P = K.Zemin + K.Ipucu.Yer + FVector(0, 0, 5);
+		for (const FVector2D&amp; X : K.Ipucu.An) { D-&gt;Gos.W = FMath::Max(D-&gt;Gos.W, FMath::SmoothStep(0.f, 1.f, FMath::Clamp(float(T - X.X) / .7f, 0.f, 1.f)) * (1 - FMath::SmoothStep(0.f, 1.f, FMath::Clamp(float(T - X.Y) / .7f, 0.f, 1.f)))); }
+	}
+	static bool&amp; KareVideo() { static bool b = false; return b; }
+	static bool Karanlik(const FKaset&amp; K, float T) { for (const FVector2D&amp; X : K.Karart) { if (T &gt;= X.X &amp;&amp; T &lt; X.Y) { return true; } } return false; }
+
+	/** n numarali kasetin T anini hedefe ceker. */
+	static void Cek(int32 n, float T, UTextureRenderTarget2D* Hedef)
+	{
+		if (!D-&gt;K.IsValidIndex(n) || !SahneKur() || !D-&gt;Goz.IsValid()) { return; }
+		const FKaset&amp; K = D-&gt;K[n]; const float Olcek = .9f; UPoseableMeshComponent* M = D-&gt;Kiz.M.Get(); if (!M) { return; }
+		if (D-&gt;Kurulu != n)
+		{
+			D-&gt;Kurulu = n; for (auto&amp; E : D-&gt;Esyalar) { if (E.IsValid()) { E-&gt;DestroyComponent(); } } D-&gt;Esyalar.Reset();
+			for (const FEsya&amp; E : K.Esya) { UStaticMeshComponent* S = Bilesen&lt;UStaticMeshComponent&gt;(D-&gt;Sahip.Get()); S-&gt;SetStaticMesh(LoadObject&lt;UStaticMesh&gt;(nullptr, *E.Yol)); if (E.bRenk) { S-&gt;SetMaterial(0, Renkli(E.Renk)); } Kayitlik(S); D-&gt;Esyalar.Add(S); }
+		}
+		FAnahtar N; FPoz A, B; float S = 0, Yol = 0; const float Hiz = KareSaat(K, T, N, A, B, S, Yol); float BebAdim = 0; BebekYer(K, T, N, A, B, BebAdim); FTransform Beb;
+		const float Dv = FMath::Lerp(A.A[Devril], B.A[Devril], S); const FQuat Yn = FRotator(0, N.Yon - 90, 0).Quaternion(); const FQuat Q = Yn * Saga(Dv);
+		const FTransform Ct(Q, K.Zemin + FVector(N.Yer.X, N.Yer.Y, 19.5 * FMath::Sin(FMath::DegreesToRadians(FMath::Abs(Dv)))), FVector(Olcek)); GosKur(K, n, T); Uygula(D-&gt;Kiz, A, B, S, T, Olcek, Hiz, Yol, &amp;Beb, &amp;Ct);
+		{ const int32 Kn = KritikNo(K, n); for (int32 i = 0; i &lt; 4; ++i) { AActor* X = D-&gt;Es[i].Kopya.Get(); if (!X &amp;&amp; i == Kn) { X = KritikGovde(i); D-&gt;Es[i].Kopya = X; TArray&lt;UStaticMeshComponent*&gt; C; X-&gt;GetComponents(C); for (UStaticMeshComponent* Y : C) { Y-&gt;SetVisibleInSceneCaptureOnly(true); } } if (X) { X-&gt;SetActorHiddenInGame(i != Kn); if (i == Kn) { X-&gt;SetActorTransform(KritikDurus(i, K.Zemin + K.Ipucu.Yer, KritikYon(i, K))); } } } } M-&gt;SetWorldTransform(Ct); M-&gt;SetVisibility(true);
+		if (UPoseableMeshComponent* X = D-&gt;Bebek.M.Get())
+		{
+			X-&gt;SetVisibility(K.bBebek); FRig&amp; G = D-&gt;Bebek; G.L = G.Ref; Hesapla(G);
+			const bool bGb = D-&gt;Gos.Kim == 3 &amp;&amp; D-&gt;Gos.W &gt; .001f; const float Bk0 = .135f, Is = bGb ? D-&gt;Gos.W : FMath::Lerp(A.A[Isaret], B.A[Isaret], S), Ay = FMath::Lerp(A.A[BebAyak], B.A[BebAyak], S), Fb = BebAdim / 7.f * PI, Yb = BebAdim &gt; 0 ? 1.f : 0.f;
+			const FTransform BT = FTransform(Saga(8 * Yb * FMath::Sin(Fb)), FVector(0, 0, (-134.f + 13 * Ay + 5 * Yb * FMath::Abs(FMath::Sin(Fb))) * Bk0), FVector(Bk0)) * Beb * Ct;
+			if (Ay &gt; .01f) { for (int32 i = 0; i &lt; 2; ++i) { const float Yv = i ? 1.f : -1.f; IkiKemik(G, G.But[i], G.Baldir[i], G.Ayak[i], FMath::Lerp(G.C[G.Ayak[i]].GetLocation(), R * Yv * 20 + U * 9 + F * (8 + 16 * Yb * Yv * FMath::Sin(Fb)), (double)Ay), F + R * Yv * .3); } }
+			const float Sr = FMath::Lerp(A.BU == 2 ? 1.f : 0.f, B.BU == 2 ? 1.f : 0.f, S);   // sarilma: kollar boynuna, bacaklar beline, yanak omuza
+			if (Sr &gt; .01f)
+			{
+				for (int32 i = 0; i &lt; 2; ++i)
+				{
+					const float Yv = i ? 1.f : -1.f;
+					IkiKemik(G, G.Kol[i], OnKol(G, i), G.El[i], FMath::Lerp(G.C[G.El[i]].GetLocation(), F * 48 + R * Yv * 34 + U * 132, (double)Sr), R * Yv - U * .5);
+					IkiKemik(G, G.But[i], G.Baldir[i], G.Ayak[i], FMath::Lerp(G.C[G.Ayak[i]].GetLocation(), F * 42 + R * Yv * 52 + U * 42, (double)Sr), R * Yv + F * .6);
+				}
+				Cevir(G, G.Kafa, FQuat::Slerp(FQuat::Identity, Don(-58) * One(8), Sr * (1 - Is)));
+			}
+			{ const float Bs = 1 - .85f * Is; Cevir(G, G.Kafa, Don(40 * Bs * Bakinma(T, 4.3f + n * .37f, 2.1f)) * One(8 * Bs + 9 * Bs * Bakinma(T, 9.1f + n * .37f, 2.9f))); }
+			if (Is &gt; .01f)
+			{
+				const FPoz&amp; H = B.A[Isaret] &gt; .01f ? B : A; const FVector P = BT.InverseTransformPosition(bGb ? D-&gt;Gos.P : K.Zemin + FVector(H.A[IsX], H.A[IsY], H.A[IsZ])); const int32 i = P.X &lt; 0 ? 1 : 0; const FVector S0 = G.C[G.Kol[i]].GetLocation(), Yo = (P - S0).GetSafeNormal();
+				IkiKemik(G, G.Kol[i], OnKol(G, i), G.El[i], FMath::Lerp(G.C[G.El[i]].GetLocation(), S0 + Yo * (64 + 3 * FMath::Sin(T * 7)), (double)Is), -U);
+				Cevir(G, G.Kafa, Don(FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(-P.X, P.Y)), -75.0, 75.0) * Is));
+			}
+			if (X-&gt;BoneSpaceTransforms.Num() == G.L.Num()) { X-&gt;BoneSpaceTransforms = G.L; X-&gt;MarkRefreshTransformDirty(); X-&gt;RefreshBoneTransforms(); }
+			if (Sr &gt; .99f &amp;&amp; Is &lt; .01f &amp;&amp; !D-&gt;BebB.Num()) { BulutAl(X, D-&gt;BebB, 7, -1, [](const FVector&amp;) { return true; }); const FTransform Yl(FQuat::Identity, FVector(0, 0, -134.f * Bk0), FVector(Bk0)); for (FVector&amp; P : D-&gt;BebB) { P = Yl.TransformPosition(P); } UE_LOG(LogTemp, Log, TEXT("Kaset: bebek yuzeyi %d nokta"), D-&gt;BebB.Num()); }
+			X-&gt;SetWorldTransform(BT);
+		}
+		for (int32 i = 0; i &lt; K.Esya.Num(); ++i) { const FEsya&amp; E = K.Esya[i]; if (UStaticMeshComponent* X = D-&gt;Esyalar[i].Get()) { const float a = E.T1 &gt; E.T0 ? FMath::Clamp((T - E.T0) / (E.T1 - E.T0), 0.f, 1.f) : 0.f; X-&gt;SetVisibility(T &gt;= E.G0 &amp;&amp; T &lt; E.G1); FVector P = K.Zemin + FMath::Lerp(E.A, E.B, (double)a); if (E.El &amp;&amp; T &gt;= E.H0 &amp;&amp; T &lt; E.H1) { P = Ct.TransformPosition(D-&gt;Kiz.C[D-&gt;Kiz.El[E.El == 1 ? 1 : 0]].GetLocation()) + E.O; } X-&gt;SetWorldTransform(FTransform(FQuat::Slerp(E.RA.Quaternion(), E.RB.Quaternion(), a), P, E.Olcek)); } }
+		if (UPoseableMeshComponent* G = D-&gt;Golge.M.Get())
+		{
+			const bool bG = K.Golge.bVar &amp;&amp; T &gt;= K.Golge.T0 &amp;&amp; T &lt; K.Golge.T1; G-&gt;SetVisibility(bG);
+			if (bG) { FPoz P; FMemory::Memzero(P.A, sizeof(P.A)); P.A[KZ] = -1; P.A[FLY] = -9; P.A[FRY] = 9; P.A[Bas] = 28; P.A[Bel] = 10; P.A[LX] = 6; P.A[LY] = -24; P.A[LZ] = 62; P.A[RX] = 6; P.A[RY] = 24; P.A[RZ] = 62; Uygula(D-&gt;Golge, P, P, 1, T, 1.12f, 0, 0, nullptr);
+				const float a = FMath::Clamp((T - K.Golge.T0) / FMath::Max(.1f, K.Golge.T1 - K.Golge.T0), 0.f, 1.f); G-&gt;SetWorldTransform(FTransform(FRotator(0, K.Golge.Yon - 90, 0), K.Zemin + FMath::Lerp(K.Golge.Yer, K.Golge.Yer2, (double)a), FVector(1.12f))); }
+		}
+		if (UPoseableMeshComponent* G = D-&gt;Adam.M.Get())
+		{
+			const bool bG = K.Adam.bVar &amp;&amp; T &gt;= K.Adam.T0 &amp;&amp; T &lt; K.Adam.T1; G-&gt;SetVisibility(bG);
+			if (bG)
+			{
+				FPoz P; FMemory::Memzero(P.A, sizeof(P.A)); P.A[KZ] = -1; P.A[FLY] = -11; P.A[FRY] = 11; P.A[Bas] = 12; P.A[LX] = -6; P.A[LY] = -24; P.A[LZ] = -52; P.A[RX] = 24; P.A[RY] = 12; P.A[RZ] = -30; P.LU = P.RU = 1; P.A[SallanHz] = .2f; P.A[BasDon] = 14 * FMath::Sin(T * .5f);
+				const float Uz = (K.Adam.Yer2 - K.Adam.Yer).Size(), Sr = Uz &gt; 20 ? FMath::Min(Uz / 85.f, FMath::Max(.2f, K.Adam.T1 - K.Adam.T0)) : 1.f, a = FMath::Clamp((T - K.Adam.T0) / Sr, 0.f, 1.f);
+				Uygula(D-&gt;Adam, P, P, 1, T, 1, a &lt; 1 &amp;&amp; Uz &gt; 20 ? Uz / Sr : 0, Uz * a, nullptr); G-&gt;SetWorldTransform(FTransform(FRotator(0, K.Adam.Yon - 90, 0), K.Zemin + FMath::Lerp(K.Adam.Yer, K.Adam.Yer2, (double)a)));
+			}
+		}
+		const bool bKara = Karanlik(K, T); const FVector Goz = K.Zemin + K.Kam; FQuat Bq = (K.Bak - K.Kam).ToOrientationQuat(); float Fv = K.Fov;
+		for (const FYakin&amp; Z : K.Yakin) { const float w = FMath::SmoothStep(0.f, 1.f, FMath::Clamp((T - Z.T0) / 1.5f, 0.f, 1.f)) * (1 - FMath::SmoothStep(0.f, 1.f, FMath::Clamp((T - Z.T1) / 1.5f, 0.f, 1.f))); if (w &gt; 0) { Bq = FQuat::Slerp(Bq, (Z.Yer - K.Kam).ToOrientationQuat(), w); Fv = FMath::Lerp(Fv, Z.Fov, w); } }
+		FRotator Bk = Bq.Rotator(); Bk.Roll = 0;
+		for (int32 i = 0; i &lt; 3; ++i) { if (UPointLightComponent* L = D-&gt;Lamba[i].Get()) { const bool bV = K.Isik.IsValidIndex(i) &amp;&amp; !bKara; if (bV) { const FIsik&amp; X = K.Isik[i]; float G = X.Guc; if (X.Titre &gt; 0) { G *= 1 - X.Titre * FMath::Clamp(.5f + 1.6f * Puruz(T * 9, 40 + i), 0.f, 1.f); } L-&gt;SetWorldLocation(K.Zemin + X.Yer); L-&gt;SetLightColor(X.Renk); L-&gt;SetIntensity(G); } L-&gt;SetVisibility(bV); } }
+		USpotLightComponent* I = D-&gt;Ir.Get(); if (I) { I-&gt;SetWorldLocationAndRotation(Goz, Bk); I-&gt;SetIntensity(K.Ir * (bKara ? .3f : 1.f)); I-&gt;SetVisibility(true); }
+		USceneCaptureComponent2D* Y = D-&gt;Goz.Get(); Y-&gt;FOVAngle = Fv; Y-&gt;TextureTarget = Hedef; Y-&gt;SetWorldLocationAndRotation(Goz, Bk); GorunurIsikGozu(Goz); Y-&gt;CaptureScene();
+		if (I) { I-&gt;SetVisibility(false); } for (auto&amp; L : D-&gt;Lamba) { if (L.IsValid()) { L-&gt;SetVisibility(false); } }
+	}
+
+	// ---------------------------------------------------------------- ses
+	static void SesKes() { for (auto&amp; C : D-&gt;Calan) { if (C.IsValid()) { C-&gt;Stop(); } } D-&gt;Calan.Reset(); }
+	static void SesCal(const FSes&amp; S)
+	{
+		UWorld* W = D-&gt;W.Get(); if (!W) { return; }
+		if (S.Ad.StartsWith(TEXT("/"))) { if (USoundBase* X = LoadObject&lt;USoundBase&gt;(nullptr, *S.Ad)) { D-&gt;Calan.Add(UGameplayStatics::SpawnSound2D(W, X, S.Siddet, 1, 0, nullptr, false, true)); } return; }
+		TArray&lt;uint8&gt; V; if (!FFileHelper::LoadFileToArray(V, *(FPaths::ProjectContentDir() / TEXT("Kaset") / S.Ad + TEXT(".wav"))) || V.Num() &lt; 100) { UE_LOG(LogTemp, Warning, TEXT("Kaset: ses yok %s"), *S.Ad); return; }
+		int32 i = 12; while (i + 8 &lt; V.Num() &amp;&amp; FMemory::Memcmp(&amp;V[i], "data", 4) != 0) { i += 8 + *reinterpret_cast&lt;const int32*&gt;(&amp;V[i + 4]); } i += 8;
+		const int32 Hz = 22050, B0 = i + FMath::RoundToInt(S.Bas * Hz) * 2; int32 N = V.Num() - B0; if (S.Sure &gt; 0) { N = FMath::Min(N, FMath::RoundToInt(S.Sure * Hz) * 2); } if (N &lt; 4) { return; }
+		int16* O = reinterpret_cast&lt;int16*&gt;(&amp;V[B0]); const int32 Adt = N / 2, Yu = FMath::Min(Adt / 4, 2600), Yc = FMath::Min(Adt / 3, 15000); for (int32 k = 0; k &lt; Yu; ++k) { O[k] = O[k] * k / Yu; } for (int32 k = 0; k &lt; Yc; ++k) { O[Adt - 1 - k] = int16(O[Adt - 1 - k] * float(k) / Yc); }
+		USoundWaveProcedural* P = NewObject&lt;USoundWaveProcedural&gt;(); P-&gt;SetSampleRate(Hz); P-&gt;NumChannels = 1; P-&gt;Duration = Adt / float(Hz); P-&gt;SoundGroup = SOUNDGROUP_Default; P-&gt;bLooping = false; P-&gt;QueueAudio(&amp;V[B0], Adt * 2);
+		D-&gt;Calan.Add(UGameplayStatics::SpawnSound2D(W, P, S.Siddet, 1, 0, nullptr, false, true));
+	}
+
+	/** Kayıttaki saat, sahnenin önemli anı görülünce okunur. İşaret eden kayıtlarda ilk işaretin sonu, üzücülerde yarısı. */
+	static float SaatAni(const FKaset&amp; K) { return K.Ipucu.An.Num() ? FMath::Max(6.f, float(K.Ipucu.An[0].Y)) : K.Sure * .5f; }
+	static void Baslat(int32 n) { if (!D || !D-&gt;K.Num()) { return; } SesKes(); D-&gt;Sec = (n + D-&gt;K.Num()) % D-&gt;K.Num(); D-&gt;Mod = EMod::Oynat; D-&gt;T = 0; D-&gt;KareBirikim = 1; for (FSes&amp; S : D-&gt;K[D-&gt;Sec].Ses) { S.bCaldi = false; } FSes H; H.Ad = TEXT("takil"); H.Siddet = .25f; SesCal(H); UE_LOG(LogTemp, Log, TEXT("Kaset: %d %s"), D-&gt;Sec + 1, *D-&gt;K[D-&gt;Sec].Oda); }
+	static void Listeye() { if (D) { SesKes(); D-&gt;Mod = EMod::Liste; } }
+	static void Kapat();
+
+	// ---------------------------------------------------------------- ekran
+	class SKasetEkran : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SKasetEkran) {} SLATE_END_ARGS()
+		void Construct(const FArguments&amp;) { SetCanTick(false); }
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(100, 100); }
+		virtual bool SupportsKeyboardFocus() const override { return true; }
+		virtual FCursorReply OnCursorQuery(const FGeometry&amp;, const FPointerEvent&amp;) const override { return FCursorReply::Cursor(EMouseCursor::Default); }
+		static int32 Sutun() { return D &amp;&amp; D-&gt;K.Num() &lt;= 4 ? 2 : D &amp;&amp; D-&gt;K.Num() &lt;= 8 ? 4 : 7; }
+		static void Kutu(const FVector2D&amp; B, int32 i, FVector2D&amp; P, FVector2D&amp; S) { const int32 Su = Sutun(); const double G = Su == 2 ? FMath::Min(B.X * .34, B.Y * .66) : B.X * .92 / Su, H = G * .5625, X0 = Su == 2 ? B.X * .5 - G : B.X * .04; S = FVector2D(G - 12, H - 7); P = FVector2D(X0 + (i % Su) * G + 6, B.Y * .145 + (i / Su) * (H + 34)); }
+		int32 Altinda(const FGeometry&amp; G, const FPointerEvent&amp; E) const { const FVector2D X = G.AbsoluteToLocal(E.GetScreenSpacePosition()); for (int32 i = 0; D &amp;&amp; i &lt; D-&gt;K.Num(); ++i) { FVector2D P, S; Kutu(G.GetLocalSize(), i, P, S); if (X.X &gt;= P.X &amp;&amp; X.X &lt;= P.X + S.X &amp;&amp; X.Y &gt;= P.Y &amp;&amp; X.Y &lt;= P.Y + S.Y) { return i; } } return -1; }
+		virtual FReply OnMouseMove(const FGeometry&amp; G, const FPointerEvent&amp; E) override { if (D &amp;&amp; D-&gt;Mod == EMod::Liste) { const int32 i = Altinda(G, E); if (i &gt;= 0) { D-&gt;Sec = i; } } return FReply::Handled(); }
+		virtual FReply OnMouseButtonDown(const FGeometry&amp; G, const FPointerEvent&amp; E) override
+		{
+			if (D &amp;&amp; E.GetEffectingButton() == EKeys::RightMouseButton) { Listeye(); }
+			else if (D &amp;&amp; D-&gt;Mod == EMod::Liste) { const int32 i = Altinda(G, E); if (i &gt;= 0) { Baslat(i); } }
+			return FReply::Handled().SetUserFocus(AsShared());
+		}
+		virtual FReply OnKeyDown(const FGeometry&amp;, const FKeyEvent&amp; E) override
+		{
+			const FKey K = E.GetKey(); if (!D) { return FReply::Unhandled(); }
+			if (K == EKeys::End || (K == EKeys::F &amp;&amp; D &amp;&amp; D-&gt;Mod == EMod::Liste &amp;&amp; !E.IsRepeat())) { Kapat(); return FReply::Handled(); }
+			if (D-&gt;Mod == EMod::Liste)
+			{
+				const int32 N = D-&gt;K.Num(); int32 Y = K == EKeys::Right ? 1 : K == EKeys::Left ? -1 : K == EKeys::Down ? Sutun() : K == EKeys::Up ? -Sutun() : 0;
+				if (Y) { D-&gt;Sec = FMath::Clamp(D-&gt;Sec + Y, 0, N - 1); return FReply::Handled(); } if (K == EKeys::Enter || K == EKeys::SpaceBar) { Baslat(D-&gt;Sec); return FReply::Handled(); }
+			}
+			else if (K == EKeys::SpaceBar || K == EKeys::Right) { Baslat(D-&gt;Sec + 1); return FReply::Handled(); }
+			else if (K == EKeys::Left) { Baslat(D-&gt;Sec - 1); return FReply::Handled(); }
+			else if (K == EKeys::R) { Baslat(D-&gt;Sec); return FReply::Handled(); }
+			else if (K == EKeys::BackSpace) { Listeye(); return FReply::Handled(); }
+			return K == EKeys::Escape || K.IsModifierKey() || K == EKeys::F8 || K == EKeys::Tilde ? FReply::Unhandled() : FReply::Handled();
+		}
+		virtual int32 OnPaint(const FPaintArgs&amp;, const FGeometry&amp; G, const FSlateRect&amp;, FSlateWindowElementList&amp; O, int32 L, const FWidgetStyle&amp;, bool) const override
+		{
+			if (!D || D-&gt;Mod == EMod::Kapali) { return L; }
+			const FVector2D B = G.GetLocalSize(); const FSlateBrush* Bz = FCoreStyle::Get().GetBrush("WhiteBrush"); const float Zm = FPlatformTime::Seconds() - GStartTime; const float Ol = B.Y / 1080.f;
+			auto Dol = [&amp;](FVector2D P, FVector2D S, FLinearColor C) { FSlateDrawElement::MakeBox(O, ++L, G.ToPaintGeometry(FVector2f(S), FSlateLayoutTransform(FVector2f(P))), Bz, ESlateDrawEffect::None, C); };
+			auto Res = [&amp;](UObject* T, FVector2D P, FVector2D S, FLinearColor C, FBox2f Uv, bool bAlfasiz) { FSlateBrush X; X.SetResourceObject(T); X.ImageSize = FVector2f(256, 256); X.SetUVRegion(Uv); FSlateDrawElement::MakeBox(O, ++L, G.ToPaintGeometry(FVector2f(S), FSlateLayoutTransform(FVector2f(P))), &amp;X, bAlfasiz ? ESlateDrawEffect::IgnoreTextureAlpha : ESlateDrawEffect::None, C); };
+			auto Yz = [&amp;](const FString&amp; S, FVector2D P, int32 Bo, FLinearColor C, const TCHAR* Tip = TEXT("Bold"), int32 Orta = 0)
+			{
+				const bool bOsd = FCString::Strcmp(Tip, TEXT("Mono")) == 0; const int32 Pt = FMath::Max(7, FMath::RoundToInt(Bo * Ol));
+				const FSlateFontInfo Fn = !bOsd &amp;&amp; D-&gt;Daktilo ? FSlateFontInfo(D-&gt;Daktilo.Get(), Pt) : FCoreStyle::GetDefaultFontStyle(Tip, Pt); if (Orta) { P.X -= FSlateApplication::Get().GetRenderer()-&gt;GetFontMeasureService()-&gt;Measure(S, Fn).X * (Orta == 1 ? .5 : 1.); }
+				auto Bas1 = [&amp;](FVector2D Q, FLinearColor R1) { FSlateDrawElement::MakeText(O, ++L, G.ToPaintGeometry(FVector2f(B), FSlateLayoutTransform(FVector2f(Q))), S, Fn, ESlateDrawEffect::None, R1); };
+				Bas1(P + FVector2D(2, 2) * Ol, FLinearColor(0, 0, 0, .8f * C.A));
+				if (bOsd)
+				{
+					// eski kaset yazisi: renk kaymasi, satir titremesi, ara sira soluklasma
+					const float N1 = FMath::PerlinNoise1D(Zm * 5.3f + P.Y * .1f), Ky = (1.6f + 5.f * FMath::Max(0.f, N1 - .35f)) * Ol; P.X += (FMath::FRand() &gt; .965f ? 7.f : N1 * .8f) * Ol; C.A *= .82f + .18f * FMath::PerlinNoise1D(Zm * 9.f);
+					Bas1(P - FVector2D(Ky, 0), FLinearColor(1, .12f, .1f, .5f * C.A)); Bas1(P + FVector2D(Ky, .6 * Ol), FLinearColor(.1f, .55f, 1, .45f * C.A)); Bas1(P + FVector2D(0, 1.4 * Ol), C.CopyWithNewOpacity(.3f * C.A));
+				}
+				Bas1(P, C);
+			};
+			const FBox2f Tam(FVector2f(0, 0), FVector2f(1, 1)); auto Karli = [&amp;](FVector2D P, FVector2D S, float A, float Boyut) { const FVector2f Kay(FMath::FRand(), FMath::FRand()); Res(D-&gt;Kar.Get(), P, S, FLinearColor(1, 1, 1, A), FBox2f(Kay, Kay + FVector2f(S.X / Boyut, S.Y / Boyut)), false); };
+			const FLinearColor Beyaz(.86f, .9f, .86f, 1), Soluk(.5f, .54f, .52f, 1);
+			Dol(FVector2D(0, 0), B, FLinearColor(0, 0, 0, 1));
+			if (D-&gt;Mod == EMod::Liste)
+			{
+				Karli(FVector2D(0, 0), B, .035f, 700 * Ol);
+				Yz(TEXT("KAYIP ÇOCUKLAR DOSYASI"), FVector2D(B.X * .04 + 6, B.Y * .026), 34, FLinearColor(.72f, .66f, .54f, 1)); Yz(TEXT("12 Kasım 1994 gecesi.  Karakoldan kalan son kayıtlar."), FVector2D(B.X * .04 + 6, B.Y * .083), 16, FLinearColor(.42f, .39f, .33f, 1));
+				Yz(TEXT("Seç: fare ya da oklar      İzle: Enter      Kapat: F"), FVector2D(B.X * .96 - 6, B.Y * .087), 13, FLinearColor(.3f, .28f, .24f, 1), TEXT("Regular"), 2);
+				for (int32 i = 0; i &lt; D-&gt;K.Num(); ++i)
+				{
+					FVector2D P, S; Kutu(B, i, P, S); const bool bS = i == D-&gt;Sec; if (bS) { Dol(P - FVector2D(4, 4), S + FVector2D(8, 8), FLinearColor(.42f, .05f, .035f, 1)); }
+					if (D-&gt;KucukHazir.IsValidIndex(i) &amp;&amp; D-&gt;KucukHazir[i]) { Res(D-&gt;Kucuk[i].Get(), P, S, FLinearColor::White, Tam, true); Karli(P, S, .10f, 256); } else { Dol(P, S, FLinearColor(.03f, .03f, .03f, 1)); Karli(P, S, .5f, 256); }
+					Yz(FString::Printf(TEXT("%02d  %s"), i + 1, *D-&gt;K[i].Oda), P + FVector2D(2, S.Y + 5), 13, bS ? FLinearColor(.95f, .87f, .7f, 1) : FLinearColor(.5f, .46f, .39f, 1)); Yz(D-&gt;Izlenen.Contains(D-&gt;K[i].Oda) ? D-&gt;K[i].Saat : FString(TEXT("--:--")), P + FVector2D(S.X - 2, S.Y + 5), 13, bS ? FLinearColor(.8f, .16f, .1f, 1) : FLinearColor(.34f, .31f, .27f, 1), TEXT("Regular"), 2);
+				}
+				return L;
+			}
+			const FKaset&amp; K = D-&gt;K[D-&gt;Sec]; const float T = D-&gt;T; FVector2D S(B.X, B.X * .5625); if (S.Y &gt; B.Y) { S = FVector2D(B.Y / .5625, B.Y); } const FVector2D P = (B - S) * .5; const bool bBitti = T &gt;= K.Sure;
+			// kare ici titreme, izleme hatasi ve ara sira kayma
+			const float Bz2 = FMath::PerlinNoise1D(Zm * 1.7f); const bool bKay = T &lt; .45f || (FMath::PerlinNoise1D(T * 2.3f + D-&gt;Sec * 9.1f) &gt; .62f) || Karanlik(K, T + .12f) != Karanlik(K, T);
+			if (!bBitti)
+			{
+				if (bKay) { for (int32 i = 0; i &lt; 27; ++i) { const float y0 = i / 27.f, y1 = (i + 1) / 27.f, kx = (FMath::PerlinNoise1D(i * .8f + Zm * 11) * .05f + (FMath::FRand() &gt; .9f ? .06f : 0.f)); Res(D-&gt;Buyuk.Get(), P + FVector2D(kx * S.X, y0 * S.Y), FVector2D(S.X, S.Y / 27 + 1), FLinearColor(.95f, .97f, .95f, 1), FBox2f(FVector2f(0, y0), FVector2f(1, y1)), true); } }
+				else { const FVector2D Kx(Bz2 * 2.2f, FMath::FRand() &gt; .97f ? 5 : 0); Res(D-&gt;Buyuk.Get(), P + Kx, S, FLinearColor(.93f, .97f, .93f, 1), Tam, true); Res(D-&gt;Buyuk.Get(), P + Kx + FVector2D(5, 1) * Ol, S, FLinearColor(1, .8f, .75f, .22f), Tam, true); }
+			}
+			Karli(P, S, bBitti ? .85f : bKay ? .3f : .11f + .05f * FMath::Abs(Bz2), 620 * Ol);
+			const float Bant = FMath::Frac(Zm * .07f); Karli(P + FVector2D(0, Bant * S.Y), FVector2D(S.X, S.Y * .035), .28f, 420 * Ol); Karli(P + FVector2D(0, S.Y * .972), FVector2D(S.X, S.Y * .028), .55f, 260 * Ol);
+			Res(D-&gt;Cizgi.Get(), P, S, FLinearColor(1, 1, 1, .32f), FBox2f(FVector2f(0, 0), FVector2f(1, S.Y / (4 * Ol))), false);
+			// sol ust: tarih, saat, oda
+			const TArray&lt;FString&gt; Pr = [&amp;] { TArray&lt;FString&gt; X; K.Saat.ParseIntoArray(X, TEXT(":")); return X; }(); const int32 Sn = Pr.Num() == 2 ? FCString::Atoi(*Pr[0]) * 3600 + FCString::Atoi(*Pr[1]) * 60 + FMath::FloorToInt(FMath::Min(T, K.Sure)) : 0;
+			const FVector2D Kose = P + FVector2D(S.X * .035, S.Y * .05); const FLinearColor Osd(.88f, .95f, .9f, bKay ? .6f : .95f);
+			if (T &gt;= SaatAni(K)) { D-&gt;Izlenen.Add(K.Oda); }
+			const bool bSaat = D-&gt;Izlenen.Contains(K.Oda); const float Bz3 = bSaat ? 0.f : FMath::PerlinNoise1D(Zm * 9.f) * 5.f * Ol;
+			Yz(bSaat ? FString::Printf(TEXT("12.11.1994  %02d:%02d:%02d"), Sn / 3600 % 24, Sn / 60 % 60, Sn % 60) : FString(TEXT("12.11.1994  --:--:--")), Kose + FVector2D(Bz3, 0), 27, bSaat ? Osd : Osd * FLinearColor(1, 1, 1, .55f + .3f * FMath::PerlinNoise1D(Zm * 13.f)), TEXT("Mono")); FString Bh = K.Oda; for (TCHAR&amp; C : Bh.GetCharArray()) { const TCHAR* const Kc = TEXT("iışğüöç"); const TCHAR* const By = TEXT("İIŞĞÜÖÇ"); bool bB = false; for (int32 i = 0; i &lt; 7; ++i) { if (C == Kc[i]) { C = By[i]; bB = true; break; } } if (!bB) { C = FChar::ToUpper(C); } }
+			Yz(Bh, Kose + FVector2D(0, 42 * Ol), 27, Osd, TEXT("Mono"));
+			if (!bBitti &amp;&amp; FMath::Frac(Zm) &lt; .6f) { Yz(TEXT("● KAYIT"), P + FVector2D(S.X * .965, S.Y * .05), 24, FLinearColor(.95f, .16f, .12f, .95f), TEXT("Mono"), 2); }
+			if (bBitti) { Yz(TEXT("KASET BİTTİ"), B * .5 - FVector2D(0, 30 * Ol), 34, Beyaz, TEXT("Mono"), 1); }
+			for (const auto&amp; X : K.Yazi) { if (T &gt;= X.Key.X &amp;&amp; T &lt; X.Key.Y) { Yz(X.Value, FVector2D(B.X * .5, P.Y + S.Y * .83), 27, FLinearColor(.86f, .82f, .72f, 1), TEXT("Regular"), 1); } }
+			Dol(FVector2D(0, B.Y - 5 * Ol), FVector2D(B.X * FMath::Clamp(T / K.Sure, 0.f, 1.f), 5 * Ol), FLinearColor(.8f, .2f, .15f, .9f));
+			{ const float Gr = FMath::Clamp((5.f - T) / 1.5f, 0.f, 1.f), Ga = bBitti ? 1.f : FMath::Max(Gr, .0f); if (Ga &gt; .01f) { Yz(FString::Printf(TEXT("%d / %d      Boşluk: sonraki      Sol ok: önceki      R: baştan      Backspace: liste"), D-&gt;Sec + 1, D-&gt;K.Num()), FVector2D(B.X * .5, B.Y - 40 * Ol), 14, FLinearColor(.5f, .47f, .4f, .8f * Ga), TEXT("Regular"), 1); } }
+			return L;
+		}
+	};
+
+	static void Giris(bool bAc)
+	{
+		APlayerController* PC = D &amp;&amp; D-&gt;W.IsValid() ? D-&gt;W-&gt;GetFirstPlayerController() : nullptr; if (!PC) { return; }
+		PC-&gt;SetIgnoreMoveInput(bAc); PC-&gt;SetIgnoreLookInput(bAc); PC-&gt;bShowMouseCursor = bAc;
+		if (bAc) { FInputModeUIOnly M; M.SetWidgetToFocus(D-&gt;Ekran); PC-&gt;SetInputMode(M); } else { PC-&gt;SetInputMode(FInputModeGameOnly()); }
+	}
+	static void Ac()
+	{
+		if (!D || D-&gt;Mod != EMod::Kapali || !GEngine || !GEngine-&gt;GameViewport) { return; }
+		if (!Oku(D-&gt;K) || !SahneKur()) { return; } if (!D-&gt;bHepsi &amp;&amp; D-&gt;bSecildi) { D-&gt;K.RemoveAll([](const FKaset&amp; X) { return !D-&gt;Secili.Contains(X.Oda); }); } for (FKaset&amp; X : D-&gt;K) { if (const FString* Sa = D-&gt;Saatler.Find(X.Oda)) { X.Saat = *Sa; } }
+		D-&gt;Daktilo.Reset(LoadObject&lt;UFont&gt;(nullptr, TEXT("/Game/Mahzen/UI/F_Mahzen.F_Mahzen"))); D-&gt;Kurulu = -1; D-&gt;Mod = EMod::Liste; D-&gt;Sec = 0; D-&gt;KucukHazir.Init(false, D-&gt;K.Num()); D-&gt;Bekle = .6f;
+		auto Rt = [](int32 X, int32 Y) { UTextureRenderTarget2D* H = NewObject&lt;UTextureRenderTarget2D&gt;(GetTransientPackage()); H-&gt;RenderTargetFormat = RTF_RGBA8; H-&gt;ClearColor = FLinearColor::Black; H-&gt;InitAutoFormat(X, Y); H-&gt;UpdateResourceImmediate(true); return H; };
+		if (!D-&gt;Buyuk) { D-&gt;Buyuk.Reset(Rt(1536, 864)); } while (D-&gt;Kucuk.Num() &lt; D-&gt;K.Num()) { D-&gt;Kucuk.Add(TStrongObjectPtr&lt;UTextureRenderTarget2D&gt;(Rt(384, 216))); }
+		if (!D-&gt;Kar)
+		{
+			auto Doku = [](int32 X, int32 Y, TFunctionRef&lt;FColor(int32, int32)&gt; Fn) { UTexture2D* T = UTexture2D::CreateTransient(X, Y, PF_B8G8R8A8); T-&gt;AddressX = TA_Wrap; T-&gt;AddressY = TA_Wrap; T-&gt;Filter = TF_Bilinear; T-&gt;SRGB = true; FColor* V = static_cast&lt;FColor*&gt;(T-&gt;GetPlatformData()-&gt;Mips[0].BulkData.Lock(LOCK_READ_WRITE)); for (int32 y = 0; y &lt; Y; ++y) { for (int32 x = 0; x &lt; X; ++x) { V[y * X + x] = Fn(x, y); } } T-&gt;GetPlatformData()-&gt;Mips[0].BulkData.Unlock(); T-&gt;UpdateResource(); return T; };
+			D-&gt;Kar.Reset(Doku(256, 256, [](int32, int32) { const uint8 G = FMath::RandRange(20, 235); return FColor(G, G, G, 255); })); D-&gt;Cizgi.Reset(Doku(4, 4, [](int32, int32 y) { return FColor(0, 0, 0, y &lt; 2 ? 0 : 200); }));
+		}
+		SAssignNew(D-&gt;Ekran, SKasetEkran).Visibility(EVisibility::Visible); GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(D-&gt;Ekran.ToSharedRef(), 90); Giris(true); UE_LOG(LogTemp, Log, TEXT("Kaset: %d kayit acildi"), D-&gt;K.Num()); for (const FKaset&amp; X : D-&gt;K) { UE_LOG(LogTemp, Log, TEXT("Kaset saati: %s %s ipucu %d"), *X.Oda, *X.Saat, X.Ipucu.Kim); }
+	}
+	static void Kapat()
+	{
+		if (!D || D-&gt;Mod == EMod::Kapali) { return; } SesKes(); D-&gt;Mod = EMod::Kapali; if (D-&gt;Ekran &amp;&amp; GEngine &amp;&amp; GEngine-&gt;GameViewport) { GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(D-&gt;Ekran.ToSharedRef()); }
+		Giris(false); D-&gt;Ekran.Reset(); if (D-&gt;Sahip.IsValid()) { D-&gt;Sahip-&gt;Destroy(); } D-&gt;Sahip.Reset(); D-&gt;Esyalar.Reset(); D-&gt;Kurulu = -1; for (FKritik&amp; E : D-&gt;Es) { if (AActor* X = E.Kopya.Get()) { X-&gt;Destroy(); } E.Kopya.Reset(); }
+	}
+	static void Birak(UWorld* W, bool, bool) { if (D &amp;&amp; D-&gt;W.Get() == W) { FDurum* X = D; D = nullptr; delete X; } }
+
+#if !UE_BUILD_SHIPPING
+	/** Durus otururken (gecis bitmis) ellerin ve bebegin kareden kareye titremesi: 24 kare/sn, dunya cm ve derece. */
+	static void TitremeOlc()
+	{
+		if (!SahneKur()) { return; }
+		for (int32 n = 0; n &lt; D-&gt;K.Num(); ++n)
+		{
+			const FKaset&amp; K = D-&gt;K[n]; FVector P[3][3]; FQuat Q[3]; double Mx[3] = {}, Dn[3] = {}, Zm[3] = {}, Dz[3] = {}; int32 Ad[3] = {}, Say2 = 0; const double Bas = FPlatformTime::Seconds(); int32 Kr = 0;
+			for (float T = 0; T &lt; K.Sure; T += 1 / 24.f, ++Kr)
+			{
+				FAnahtar N; FPoz A, B; float S = 0, Yol = 0; const float Hiz = KareSaat(K, T, N, A, B, S, Yol); float BebAdim = 0; BebekYer(K, T, N, A, B, BebAdim); FTransform Beb; const FTransform Ct(FRotator(0, N.Yon - 90, 0).Quaternion(), K.Zemin + FVector(N.Yer.X, N.Yer.Y, 0), FVector(.9));
+				GosKur(K, n, T); Uygula(D-&gt;Kiz, A, B, S, T, .9f, Hiz, Yol, &amp;Beb, &amp;Ct); const FRig&amp; G = D-&gt;Kiz; const FVector X[3] = { Beb.GetLocation(), G.C[G.El[0]].GetLocation(), G.C[G.El[1]].GetLocation() }; const FQuat Y[3] = { Beb.GetRotation(), G.C[G.El[0]].GetRotation(), G.C[G.El[1]].GetRotation() };
+				Say2 = S &gt;= .999f &amp;&amp; Hiz &lt; 1 &amp;&amp; (D-&gt;Gos.W &lt; .001f || D-&gt;Gos.W &gt; .999f) ? Say2 + 1 : 0;
+				for (int32 i = 0; i &lt; 3; ++i)
+				{
+					P[i][0] = P[i][1]; P[i][1] = P[i][2]; P[i][2] = X[i]; const double Dc = FMath::RadiansToDegrees(Q[i].AngularDistance(Y[i])); Q[i] = Y[i]; const bool bVr = i &gt; 0 &amp;&amp; B.A[Vur] &gt; .01f &amp;&amp; (i == 2 || B.A[Vur] &gt; 20);
+					if (Say2 &gt; 2 &amp;&amp; !bVr) { const double V = (P[i][2] - 2 * P[i][1] + P[i][0]).Size() * .9; if (V &gt; Mx[i]) { Mx[i] = V; Zm[i] = T; } if (Dc &gt; Dn[i]) { Dn[i] = Dc; Dz[i] = T; } Ad[i] += V &gt; .5 || Dc &gt; 3; }
+				}
+			}
+			UE_LOG(LogTemp, Log, TEXT("TITREME %d %s | bebek %.2f cm %.1f dr (%d) | sol %.2f cm t%.1f, %.1f dr t%.1f (%d) | sag %.2f cm t%.1f, %.1f dr t%.1f (%d) | kare %.2f ms"), n + 1, *K.Oda, Mx[0], Dn[0], Ad[0], Mx[1], Zm[1], Dn[1], Dz[1], Ad[1], Mx[2], Zm[2], Dn[2], Dz[2], Ad[2], (FPlatformTime::Seconds() - Bas) * 1000 / FMath::Max(1, Kr));
+		}
+	}
+	static FAutoConsoleCommand GKaset(TEXT("mahzen.Kaset"), TEXT("mahzen.Kaset [no]: kaset listesini acar ya da o kaseti oynatir; 0 listeye doner."), FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray&lt;FString&gt;&amp; A) { if (!D) { return; } Ac(); const int32 n = A.Num() ? FCString::Atoi(*A[0]) : 0; if (n &gt; 0) { Baslat(n - 1); } else { Listeye(); } }));
+	static FAutoConsoleCommand GKasetKare(TEXT("mahzen.KasetKare"), TEXT("mahzen.KasetKare [no|0] [adet]: kasetten esit aralikli kareleri Saved/Karakol/kaset altina yazar."), FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray&lt;FString&gt;&amp; A)
+	{
+		if (!D) { return; } D-&gt;bHepsi = true; Kapat(); Ac(); const int32 n = A.Num() ? FCString::Atoi(*A[0]) : 0, Ad = A.Num() &gt; 1 ? FCString::Atoi(*A[1]) : 6; if (n &lt; 0) { TitremeOlc(); return; }
+		for (int32 i = 0; i &lt; D-&gt;K.Num(); ++i) { if (n == 0 || n == i + 1) { for (int32 k = 0; k &lt; Ad; ++k) { D-&gt;KareSira.Add(FIntPoint(i, FMath::RoundToInt((k + .5f) / Ad * D-&gt;K[i].Sure * 100))); } } }
+	}));
+	static FAutoConsoleCommand GKasetOlc(TEXT("mahzen.KasetOlc"), TEXT("Butun kasetlerde bebek ve ellerin kareden kareye ani sicramasini olcer."), FConsoleCommandDelegate::CreateLambda([]()
+	{
+		if (!D || !D-&gt;Kiz.M.IsValid()) { return; }
+		for (int32 n = 0; n &lt; D-&gt;K.Num(); ++n)
+		{
+			const FKaset&amp; K = D-&gt;K[n]; FVector P[3][3]; FQuat Q[3]; double Mx[3] = {}, Zm[3] = {}, Ac[3] = {}; int32 Say2[3] = {}; int32 Kr = 0;
+			for (float T = 0; T &lt; K.Sure; T += 1 / 15.f, ++Kr)
+			{
+				FAnahtar N; FPoz A, B; float S = 0, Yol = 0; const float Hiz = KareSaat(K, T, N, A, B, S, Yol); float BebAdim = 0; BebekYer(K, T, N, A, B, BebAdim); FTransform Beb; Uygula(D-&gt;Kiz, A, B, S, T, .9f, Hiz, Yol, &amp;Beb); const FRig&amp; G = D-&gt;Kiz;
+				const FVector X[3] = { Beb.GetLocation(), G.C[G.El[0]].GetLocation(), G.C[G.El[1]].GetLocation() }; const FQuat Y[3] = { Beb.GetRotation(), G.C[G.El[0]].GetRotation(), G.C[G.El[1]].GetRotation() };
+				for (int32 i = 0; i &lt; 3; ++i)
+				{
+					P[i][0] = P[i][1]; P[i][1] = P[i][2]; P[i][2] = X[i]; if (Kr &gt; 0) { Ac[i] = FMath::Max(Ac[i], FMath::RadiansToDegrees(Q[i].AngularDistance(Y[i]))); } Q[i] = Y[i];
+					if (Kr &gt; 1 &amp;&amp; S &gt;= .999f &amp;&amp; !(i == 2 &amp;&amp; B.A[Vur] &gt; .01f) &amp;&amp; !(i == 1 &amp;&amp; B.A[Vur] &gt; 20)) { const double V = (P[i][2] - 2 * P[i][1] + P[i][0]).Size() * .9; if (V &gt; Mx[i]) { Mx[i] = V; Zm[i] = T; } Say2[i] += V &gt; .5; }
+				}
+			}
+			UE_LOG(LogTemp, Log, TEXT("KasetOlc %d %s | bebek %.2f cm (%d) t%.1f | sol %.2f (%d) t%.1f | sag %.2f (%d) t%.1f | en cok donus %.0f/%.0f/%.0f"), n + 1, *K.Oda, Mx[0], Say2[0], Zm[0], Mx[1], Say2[1], Zm[1], Mx[2], Say2[2], Zm[2], Ac[0], Ac[1], Ac[2]);
+		}
+	}));
+#endif
+}
+
+bool KasetIzlendiMi(const FString&amp; Oda) { return KasetNS::D &amp;&amp; KasetNS::D-&gt;Izlenen.Contains(Oda); }
+bool KasetAcikMi() { return KasetNS::D &amp;&amp; (KasetNS::D-&gt;Mod != KasetNS::EMod::Kapali || KasetNS::D-&gt;GozSecili &gt;= 0); }
+
+// ---------------------------------------------------------------- her oyunda 4 kaset: 2 ipuclu (kritik esyalarin yeri) + 2 yalniz uzucu
+static TAutoConsoleVariable&lt;int32&gt; CVarKasetTohum(TEXT("mahzen.KasetTohum"), -1, TEXT("Kaset secimini sabitler (deneme icin); -1: her oyunda farkli."));
+namespace KasetNS
+{
+	struct FKritikTanim { const TCHAR* Ad; const TCHAR* Eksik; float Boy; float Uzak; };
+	static const FKritikTanim&amp; Tanim(int32 i) { static const FKritikTanim T[4] = { { TEXT("Cep saati"), TEXT("cep saati"), 11, 24 }, { TEXT("Plastik ördek"), TEXT("plastik ördek"), 15, 36 }, { TEXT("Aile fotoğrafı"), TEXT("aile fotoğrafı"), 23, 46 }, { TEXT("Battaniye"), TEXT("battaniye"), 32, 66 } }; return T[i]; }
+	static AActor* BosAktor(UWorld* W) { AActor* A = W-&gt;SpawnActor&lt;AActor&gt;(); USceneComponent* Kok = NewObject&lt;USceneComponent&gt;(A); A-&gt;SetRootComponent(Kok); Kok-&gt;SetMobility(EComponentMobility::Movable); Kok-&gt;RegisterComponent(); return A; }
+	static UStaticMesh* KritikMesh(int32 i)
+	{
+		static const TCHAR* const Y[4] = { TEXT("/Game/PolyHaven/Harita/vintage_pocket_watch/vintage_pocket_watch/StaticMeshes/vintage_pocket_watch.vintage_pocket_watch"), TEXT("/Game/PolyHaven/Ev/rubber_duck_toy/rubber_duck_toy_2k/StaticMeshes/rubber_duck_toy_2k.rubber_duck_toy_2k"),
+			TEXT("/Game/PolyHaven/Harita/standing_picture_frame_02/standing_picture_frame_02/StaticMeshes/standing_picture_frame_02.standing_picture_frame_02"), TEXT("/Game/Fab/Towels_Reality_scan_test/towels_reality_scan_test/StaticMeshes/towels_reality_scan_test.towels_reality_scan_test") };
+		return LoadObject&lt;UStaticMesh&gt;(nullptr, Y[i]);
+	}
+	static double KritikOlcek(int32 i) { const UStaticMesh* M = KritikMesh(i); return M ? Tanim(i).Boy / FMath::Max(.001, M-&gt;GetBounds().BoxExtent.GetMax() * 2) : 1; }
+	/** Cercevedeki solmus aile resmi: anne, baba, kiz, bebek. Annenin yuzu kazinmis. */
+	static UTexture2D* AileResmi()
+	{
+		const int32 X = 256, Y = 336; UTexture2D* T = UTexture2D::CreateTransient(X, Y, PF_B8G8R8A8); T-&gt;SRGB = true; T-&gt;Filter = TF_Bilinear; FRandomStream Rs(41); TArray&lt;float&gt; L; L.Init(0, X * Y);
+		struct FKisi { float Cx, Cy, Ba, Om, Ton; }; const FKisi Ks[4] = { { .66f, .25f, .085f, .2f, .13f }, { .33f, .31f, .078f, .17f, .42f }, { .40f, .56f, .066f, .12f, .55f }, { .58f, .62f, .05f, .085f, .7f } };
+		auto Yum = [](float V, float G) { return FMath::SmoothStep(-G, G, V); };
+		for (int32 y = 0; y &lt; Y; ++y)
+		{
+			for (int32 x = 0; x &lt; X; ++x)
+			{
+				const float u = (x + .5f) / X, v = (y + .5f) / X; float C = .56f - .25f * FMath::Square(u - .5f) - .1f * v;
+				for (const FKisi&amp; K : Ks)
+				{
+					const float Om = K.Cy + K.Ba * 1.5f, Gn = K.Om * FMath::Clamp(.45f + (v - Om) * 5, 0.f, 1.f) * (1 + .25f * FMath::Max(0.f, v - Om)); C = FMath::Lerp(C, K.Ton, Yum(FMath::Min(Gn - FMath::Abs(u - K.Cx), v - Om + .02f), .012f));
+					const float Ds = FMath::Sqrt(FMath::Square((u - K.Cx) / .95f) + FMath::Square((v - K.Cy + .012f))); C = FMath::Lerp(C, .1f, Yum(K.Ba * 1.18f - Ds, .01f)); const float Dy = FMath::Sqrt(FMath::Square((u - K.Cx) / .82f) + FMath::Square(v - K.Cy - .012f)); C = FMath::Lerp(C, .68f, Yum(K.Ba * .95f - Dy, .012f));
+					for (float g : { -1.f, 1.f }) { C = FMath::Lerp(C, .25f, Yum(K.Ba * .13f - FMath::Sqrt(FMath::Square(u - K.Cx - g * K.Ba * .32f) + FMath::Square(v - K.Cy)), .008f)); } C = FMath::Lerp(C, .38f, Yum(FMath::Min(K.Ba * .28f - FMath::Abs(u - K.Cx), .004f - FMath::Abs(v - K.Cy - K.Ba * .5f)), .006f));
+				}
+				L[y * X + x] = C;
+			}
+		}
+		for (int32 k = 0; k &lt; 26; ++k)   // kazima
+		{
+			const float a = Rs.FRandRange(-1.1f, 1.1f) + (k % 2 ? 1.2f : 0.f), Uz = Rs.FRandRange(.05f, .12f); const FVector2D O(.33 + Rs.FRandRange(-.04f, .04f), .315 + Rs.FRandRange(-.05f, .05f));
+			for (float t = -Uz; t &lt; Uz; t += .002f) { const int32 x = (O.X + FMath::Cos(a) * t) * X, y = (O.Y + FMath::Sin(a) * t) * X; if (x &gt; 0 &amp;&amp; x &lt; X - 1 &amp;&amp; y &gt;= 0 &amp;&amp; y &lt; Y) { L[y * X + x] = L[y * X + x + 1] = .93f; } }
+		}
+		FColor* V = static_cast&lt;FColor*&gt;(T-&gt;GetPlatformData()-&gt;Mips[0].BulkData.Lock(LOCK_READ_WRITE)); for (int32 i = 0; i &lt; X * Y; ++i) { const float C = FMath::Clamp(.1f + .78f * L[i] + Rs.FRandRange(-.025f, .025f), 0.f, 1.f); V[i] = FLinearColor(C, C * .86f, C * .66f).ToFColor(false); } T-&gt;GetPlatformData()-&gt;Mips[0].BulkData.Unlock(); T-&gt;UpdateResource(); return T;
+	}
+	/** Battaniyenin kendi malzemesi isik almiyor (karanlikta simsiyah), fotografin ici bos geliyor: ikisine de isik alan malzeme. */
+	static void KritikBoya(int32 i, UStaticMeshComponent* S)
+	{
+		if (i != 2 &amp;&amp; i != 3) { return; } UMaterialInterface* Ana = LoadObject&lt;UMaterialInterface&gt;(nullptr, TEXT("/InterchangeAssets/gltf/MaterialInstances/MI_Default_Opaque_DS.MI_Default_Opaque_DS")); if (!Ana) { UE_LOG(LogTemp, Warning, TEXT("Kaset: isik alan malzeme yok")); return; }
+		static TStrongObjectPtr&lt;UTexture2D&gt; Resim; if (i == 2 &amp;&amp; !Resim) { Resim.Reset(AileResmi()); } UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Ana, S); UTexture* Dk = i == 2 ? static_cast&lt;UTexture*&gt;(Resim.Get()) : LoadObject&lt;UTexture&gt;(nullptr, TEXT("/Game/Fab/Towels_Reality_scan_test/towels_reality_scan_test/Textures/towels_reality_scan_test_texture_0.towels_reality_scan_test_texture_0"));
+		M-&gt;SetTextureParameterValue(TEXT("BaseColorTexture"), Dk); M-&gt;SetScalarParameterValue(TEXT("MetallicFactor"), 0); M-&gt;SetScalarParameterValue(TEXT("RoughnessFactor"), .9f); M-&gt;SetVectorParameterValue(TEXT("BaseColorFactor"), i == 2 ? FLinearColor(.7f, .7f, .7f, 1) : FLinearColor(.62f, .3f, .3f, 1)); S-&gt;SetMaterial(0, M);
+		if (i == 2) { if (UMaterialInterface* Cam = LoadObject&lt;UMaterialInterface&gt;(nullptr, TEXT("/InterchangeAssets/gltf/MaterialInstances/MI_Default_Mask_DS.MI_Default_Mask_DS"))) { UMaterialInstanceDynamic* C = UMaterialInstanceDynamic::Create(Cam, S); C-&gt;SetVectorParameterValue(TEXT("BaseColorFactor"), FLinearColor(0, 0, 0, 0)); C-&gt;SetScalarParameterValue(TEXT("AlphaCutoff"), .5f); S-&gt;SetMaterial(2, C); } }   // cam gorunmesin: resmin onunu kapatiyordu
+	}
+	static AActor* KritikGovde(int32 i)
+	{
+		AActor* A = BosAktor(D-&gt;W.Get()); const FString Y = TEXT("/Game/PolyHaven/Harita/vintage_pocket_watch/vintage_pocket_watch/StaticMeshes/vintage_pocket_watch");
+		auto Ekle = [A](UStaticMesh* M) { if (!M) { UE_LOG(LogTemp, Warning, TEXT("Kaset: kritik esya modeli yok")); return; } UStaticMeshComponent* S = Bilesen&lt;UStaticMeshComponent&gt;(A); S-&gt;SetStaticMesh(M); S-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision); S-&gt;SetCanEverAffectNavigation(false); S-&gt;SetCastShadow(true); };
+		Ekle(KritikMesh(i)); { TArray&lt;UStaticMeshComponent*&gt; C; A-&gt;GetComponents(C); if (C.Num()) { KritikBoya(i, C[0]); } } if (i == 0) { for (const TCHAR* Ek : { TEXT("_hour_hand"), TEXT("_minute_hand"), TEXT("_second_hand") }) { Ekle(LoadObject&lt;UStaticMesh&gt;(nullptr, *(Y + Ek + TEXT(".vintage_pocket_watch") + Ek))); } } return A;
+	}
+	/** Esyayi verilen yuzeye tam oturtur: saat sirtustu, ordek ayakta. */
+	static FTransform KritikDurus(int32 i, const FVector&amp; Yer, float Yon)
+	{
+		const FQuat Q = FRotator(0, Yon, 0).Quaternion() * (i ? FQuat::Identity : FQuat::FindBetweenNormals(FVector(0, 1, 0), FVector(0, 0, 1))); FTransform T(Q, FVector::ZeroVector, FVector(KritikOlcek(i)));
+		if (const UStaticMesh* M = KritikMesh(i)) { const FBox K = M-&gt;GetBoundingBox().TransformBy(T); T.SetLocation(Yer - FVector(K.GetCenter().X, K.GetCenter().Y, K.Min.Z)); } return T;
+	}
+	static void SaatKur(uint32 Tohum, const TArray&lt;FKaset&gt;&amp; Hp, const TArray&lt;FString&gt;&amp; Odalar);
+	static void DolapRakam(int32 r); static void DolapKapat();
+	/** Kimin nerede oldugu AKarakolDava'nin dagitimindan gelir; burada yalniz gorunen kismi kurulur. */
+	static bool SecimYap(UWorld* W)
+	{
+		AKarakolDava* Dv = AKarakolDava::Bul(W); if (!Dv || !Dv-&gt;Hazir()) { return false; } D-&gt;Dv = Dv;
+		TArray&lt;FKaset&gt; Hp; if (!Oku(Hp)) { D-&gt;bSecildi = true; return true; } const FKarDagitim&amp; G = Dv-&gt;Dagitim();
+		for (const FKarNesne&amp; X : G.N) { if (X.Tur == EKarTur::Esya) { FKritik&amp; E = D-&gt;Es[X.Alt]; E.Oda = FKarDagitim::OdaAdi(X.Oda); E.Yer = X.Yer; const FKaset* Ky = Hp.FindByPredicate([&amp;E](const FKaset&amp; Q) { return Q.Oda == E.Oda; }); E.Durus = KritikDurus(X.Alt, E.Yer, Ky ? KritikYon(X.Alt, *Ky) : X.Yon); E.Yer.Z += 4; } }
+		TArray&lt;FString&gt; Od; for (int32 k = 0; k &lt; 4; ++k) { Od.Add(FKarDagitim::OdaAdi(G.IpucuOda[k])); Od.Add(FKarDagitim::OdaAdi(G.UzucuOda[k])); } SaatKur(Dv-&gt;AktifTohum(), Hp, Od); D-&gt;bSecildi = true; return true;
+	}
+
+	/** Saat eldeyken arkasindaki yazi. */
+	class SSaatYazi : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SSaatYazi) {} SLATE_END_ARGS()
+		void Construct(const FArguments&amp;) { SetCanTick(false); }
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(100, 100); }
+		virtual int32 OnPaint(const FPaintArgs&amp;, const FGeometry&amp; G, const FSlateRect&amp;, FSlateWindowElementList&amp; O, int32 L, const FWidgetStyle&amp;, bool) const override
+		{
+			if (!D || D-&gt;Elde != 0) { return L; }
+			const FVector2D B = G.GetLocalSize(); const float Ol = B.Y / 1080.f, T = D-&gt;EldeT;
+			auto Yz = [&amp;](const TCHAR* S, double Y, float Bo, FLinearColor C, float Bas)
+			{
+				C.A *= FMath::Clamp((T - Bas) / .9f, 0.f, 1.f); if (C.A &lt; .01f) { return; } const int32 Pt = FMath::Max(8, FMath::RoundToInt(Bo * Ol)); const FSlateFontInfo Fn = D-&gt;Daktilo ? FSlateFontInfo(D-&gt;Daktilo.Get(), Pt) : FCoreStyle::GetDefaultFontStyle("Regular", Pt);
+				const FVector2D P((B.X - FSlateApplication::Get().GetRenderer()-&gt;GetFontMeasureService()-&gt;Measure(S, Fn).X) * .5, B.Y * Y);
+				for (int32 i = 0; i &lt; 2; ++i) { FSlateDrawElement::MakeText(O, ++L, G.ToPaintGeometry(FVector2f(B), FSlateLayoutTransform(FVector2f(P + FVector2D(2, 2) * Ol * (1 - i)))), FString(S), Fn, ESlateDrawEffect::None, i ? C : FLinearColor(0, 0, 0, .85f * C.A)); }
+			};
+			Yz(TEXT("Saat durmuş."), .8, 22, FLinearColor(.62f, .58f, .5f, T &lt; 2.6f ? 1.f : FMath::Clamp(3.2f - T, 0.f, 1.f)), .4f);
+			Yz(TEXT("\"Kızlarıma. Beni bekleyin, döneceğim.  Babanız\""), .8, 27, FLinearColor(.88f, .82f, .68f, 1), 3.8f);
+			return L;
+		}
+	};
+	static void SaatYaziSil() { if (D-&gt;SaatYazi &amp;&amp; GEngine &amp;&amp; GEngine-&gt;GameViewport) { GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(D-&gt;SaatYazi.ToSharedRef()); } D-&gt;SaatYazi.Reset(); }
+
+	static void BavulaYerlestir(int32 i);
+	static void KritikTik(APlayerController* PC, float Dt)
+	{
+		if (!GEngine || !GEngine-&gt;GameViewport) { return; }
+		for (int32 i = 0; i &lt; 4; ++i) { FKritik&amp; E = D-&gt;Es[i]; if (E.Oda.IsEmpty()) { continue; } if (D-&gt;Dv.IsValid()) { if (D-&gt;Elde != i &amp;&amp; !E.bAlindi &amp;&amp; D-&gt;Dv-&gt;Alindi(EKarTur::Esya, i)) { E.bAlindi = true; if (AActor* A = E.A.Get()) { A-&gt;Destroy(); } E.A.Reset(); } if (!E.bKondu &amp;&amp; D-&gt;Dv-&gt;BavuldaMi(i)) { BavulaYerlestir(i); } } if (!E.A.IsValid() &amp;&amp; !E.bAlindi) { E.A = KritikGovde(i); E.A-&gt;SetActorTransform(E.Durus); } if (AActor* A = E.A.Get()) { A-&gt;SetActorHiddenInGame(D-&gt;Mod != EMod::Kapali); } if (AActor* A = E.Bavulda.Get()) { A-&gt;SetActorHiddenInGame(D-&gt;Mod != EMod::Kapali || D-&gt;bBavulKapandi); } }
+		if (D-&gt;Mod != EMod::Kapali) { return; }
+		FVector Goz; FRotator Bk; PC-&gt;GetPlayerViewPoint(Goz, Bk); const FVector On = Bk.Vector(); D-&gt;Gorulen = -1; double Uz = 1e9;
+		if (D-&gt;Elde &gt;= 0)
+		{
+			const int32 i = D-&gt;Elde; D-&gt;EldeT += Dt; const float T = D-&gt;EldeT, Gel = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(T / .6f, 0.f, 1.f)), Ar = i ? .35f * FMath::Sin(T * .9f) : FMath::SmoothStep(0.f, 1.f, FMath::Clamp((T - 2.6f) / 1.1f, 0.f, 1.f));
+			if (AActor* A = D-&gt;Es[i].A.Get())
+			{
+				const FQuat Qe = Bk.Quaternion() * FQuat(FVector::UpVector, FMath::DegreesToRadians(90 + 180 * Ar + 4 * FMath::Sin(T * 1.3f))); FTransform X(Qe, FVector::ZeroVector, D-&gt;Es[i].Durus.GetScale3D() * (i ? 1 : .84)); const UStaticMesh* M = KritikMesh(i);
+				const FVector Hd = Goz + On * Tanim(i).Uzak * (i ? 1.3 : 1.) - Bk.Quaternion().GetRightVector() * (i ? Tanim(i).Uzak * .42 : 0.) - Bk.Quaternion().GetUpVector() * 1.5 - (M ? X.TransformVector(M-&gt;GetBounds().Origin) : FVector::ZeroVector); A-&gt;SetActorTransform(FTransform(FQuat::Slerp(D-&gt;Es[i].Durus.GetRotation(), Qe, Gel), FMath::Lerp(D-&gt;Es[i].Durus.GetLocation(), Hd, (double)Gel), X.GetScale3D()));
+				if (!D-&gt;EldeIsik.IsValid()) { UPointLightComponent* I = Bilesen&lt;UPointLightComponent&gt;(A); I-&gt;bUseInverseSquaredFalloff = false; I-&gt;LightFalloffExponent = 2; I-&gt;SetAttenuationRadius(60); I-&gt;SetCastShadows(false); I-&gt;SetLightColor(FLinearColor(1, .88f, .7f)); D-&gt;EldeIsik = I; if (i) { I-&gt;SetLightingChannels(false, true, false); TArray&lt;UStaticMeshComponent*&gt; C; A-&gt;GetComponents(C); for (UStaticMeshComponent* Y : C) { Y-&gt;SetLightingChannels(false, true, false); } } } D-&gt;EldeIsik-&gt;SetWorldLocation(Goz + On * 6 + FVector(0, 0, 9)); D-&gt;EldeIsik-&gt;SetIntensity(CVarSaatIsik.GetValueOnGameThread() * (i == 2 ? 60.f : i ? 30.f : 1.f));
+			}
+		}
+		else
+		{
+			for (int32 i = 0; i &lt; 4; ++i)
+			{
+				const FKritik&amp; E = D-&gt;Es[i]; if (!E.A.IsValid() || E.bAlindi) { continue; } const double u = FVector::Dist(Goz, E.Yer); if (u &gt; 230 || u &gt; Uz || FMath::PointDistToLine(E.Yer, On, Goz) &gt; 15 || ((E.Yer - Goz) | On) &lt; 0) { continue; }
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(KasetEsya), false, PC-&gt;GetPawn()); FHitResult V; if (PC-&gt;GetWorld()-&gt;LineTraceSingleByChannel(V, Goz, E.Yer, ECC_Visibility, Q) &amp;&amp; FVector::Dist(V.ImpactPoint, E.Yer) &gt; 24) { continue; } D-&gt;Gorulen = i; Uz = u;
+			}
+		}
+		const int32 g = D-&gt;Elde &gt;= 0 ? D-&gt;Elde : D-&gt;Gorulen; if (g &gt;= 0 &amp;&amp; !D-&gt;EsyaIpucu) { D-&gt;EsyaIpucu = SNew(SEtkilesimIpucu); GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(D-&gt;EsyaIpucu.ToSharedRef(), 70); }
+		if (D-&gt;EsyaIpucu)
+		{
+			FBox2D Kt(ForceInit); bool bKt = false; int32 X = 0, Y = 0; PC-&gt;GetViewportSize(X, Y); if (AActor* A = g &gt;= 0 ? D-&gt;Es[g].A.Get() : nullptr) { TArray&lt;UStaticMeshComponent*&gt; C; A-&gt;GetComponents(C); bKt = C.Num() &amp;&amp; EtkilesimIpucuYardim::BilesenKutusu(PC, C[0], Kt); }
+			if (D-&gt;Elde &gt;= 0) { Kt = FBox2D(FVector2D(X * .47, Y * .88), FVector2D(X * .47 + 2, Y * .88 + 2)); bKt = true; }
+			D-&gt;EsyaIpucu-&gt;Ayarla(g &gt;= 0, bKt, Kt, FVector2D(X, Y), g &gt;= 0 ? Tanim(g).Ad : TEXT(""), D-&gt;Elde &gt;= 0 ? TEXT("Cebine koy") : TEXT("Al"), TEXT("F"), Dt, D-&gt;Elde &gt;= 0 ? 0 : Uz); if (g &lt; 0 &amp;&amp; D-&gt;EsyaIpucu-&gt;Sonmus()) { GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(D-&gt;EsyaIpucu.ToSharedRef()); D-&gt;EsyaIpucu.Reset(); }
+		}
+	}
+
+	// --- Giris'te yere serili bavul: bulunan esyalar buraya konur
+	static const FVector BavulYeri(965, 648, 648);
+	static void BavulKur()
+	{
+		UWorld* W = D-&gt;W.Get();
+		for (TActorIterator&lt;AStaticMeshActor&gt; It(W); It; ++It)   // duvara dayali kapali bavul: yerine acigi gelir
+		{
+			const UStaticMesh* M = It-&gt;GetStaticMeshComponent()-&gt;GetStaticMesh();
+			if (M &amp;&amp; M-&gt;GetName().StartsWith(TEXT("vintage_suitcase_02_")) &amp;&amp; FVector::Dist2D(It-&gt;GetActorLocation(), FVector(854, 700, 0)) &lt; 40) { It-&gt;SetActorHiddenInGame(true); It-&gt;SetActorEnableCollision(false); }
+		}
+		AActor* A = BosAktor(W); D-&gt;Bavul = A; const FString Y = TEXT("/Game/PolyHaven/Ev/vintage_suitcase/vintage_suitcase_2k/StaticMeshes/vintage_suitcase_02_");
+		for (const TCHAR* Ek : { TEXT("bottom"), TEXT("clasp"), TEXT("handle"), TEXT("top") })
+		{
+			UStaticMesh* M = LoadObject&lt;UStaticMesh&gt;(nullptr, *(Y + Ek + TEXT(".vintage_suitcase_02_") + Ek)); if (!M) { UE_LOG(LogTemp, Warning, TEXT("Bavul: model yok %s"), Ek); continue; }
+			const bool bUst = FCString::Strcmp(Ek, TEXT("top")) == 0; UStaticMeshComponent* S = Bilesen&lt;UStaticMeshComponent&gt;(A); S-&gt;SetStaticMesh(M); S-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision); S-&gt;SetCanEverAffectNavigation(false);
+			const FQuat Q = FRotationMatrix::MakeFromXY(FVector(1, 0, 0), FVector(0, 0, bUst ? -1 : 1)).ToQuat(); S-&gt;SetRelativeLocationAndRotation(FVector(0, 0, bUst ? 10.8 : 13.6) - Q.RotateVector(FVector(-45.65, .5, 0)), Q);
+		}
+		A-&gt;SetActorLocationAndRotation(BavulYeri, FRotator(0, 90, 0));
+	}
+	static bool Tasinan() { for (const FKritik&amp; E : D-&gt;Es) { if (E.bAlindi &amp;&amp; !E.bKondu) { return true; } } return false; }
+	static bool HepsiKondu() { for (const FKritik&amp; E : D-&gt;Es) { if (!E.bKondu) { return false; } } return true; }
+	/** Kapak menteseden doner gibi yerine oturur; icindekiler gorunmez olur. */
+	static void BavulKapat()
+	{
+		D-&gt;bBavulKapandi = true; AActor* A = D-&gt;Bavul.Get(); if (!A) { return; } TArray&lt;UStaticMeshComponent*&gt; C; A-&gt;GetComponents(C); const FQuat Q = FRotationMatrix::MakeFromXY(FVector(1, 0, 0), FVector(0, 0, 1)).ToQuat();
+		for (UStaticMeshComponent* S : C) { S-&gt;SetRelativeLocationAndRotation(FVector(0, 0, 13.6) - Q.RotateVector(FVector(-45.65, .5, 0)), Q); }
+	}
+	static void BavulTik(APlayerController* PC, float Dt)
+	{
+		if (!GEngine || !GEngine-&gt;GameViewport) { return; } if (!D-&gt;Bavul.IsValid()) { BavulKur(); } if (!D-&gt;bBavulKapandi &amp;&amp; D-&gt;Dv.IsValid() &amp;&amp; D-&gt;Dv-&gt;BavulKapali()) { BavulKapat(); } if (D-&gt;Mod != EMod::Kapali) { return; }
+		AActor* A = D-&gt;Bavul.Get(); if (!A) { return; } FVector Goz; FRotator Bk; PC-&gt;GetPlayerViewPoint(Goz, Bk); const FVector On = Bk.Vector(), H = BavulYeri + FVector(0, 0, 8); const double Uz = FVector::Dist(Goz, H);
+		const bool b = D-&gt;Elde &lt; 0 &amp;&amp; !D-&gt;bBavulKapandi &amp;&amp; Uz &lt; 260 &amp;&amp; FMath::PointDistToLine(H, On, Goz) &lt; 38 &amp;&amp; ((H - Goz) | On) &gt; 0; D-&gt;bBavulGorulur = b;
+		if (b &amp;&amp; !D-&gt;BavulIpucu) { D-&gt;BavulIpucu = SNew(SEtkilesimIpucu); GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(D-&gt;BavulIpucu.ToSharedRef(), 70); }
+		if (!D-&gt;BavulIpucu) { return; }
+		FBox2D Kt(ForceInit); TArray&lt;UStaticMeshComponent*&gt; C; A-&gt;GetComponents(C); const bool bKt = b &amp;&amp; C.Num() &amp;&amp; EtkilesimIpucuYardim::BilesenKutusu(PC, C[0], Kt); int32 X = 0, Y = 0; PC-&gt;GetViewportSize(X, Y);
+		FString Ek; for (int32 i = 0; i &lt; 4; ++i) { if (!D-&gt;Es[i].bKondu) { Ek += (Ek.IsEmpty() ? TEXT("") : TEXT(", ")); Ek += Tanim(i).Eksik; } } const bool bT = Tasinan();
+		D-&gt;BavulIpucu-&gt;Ayarla(b, bKt, Kt, FVector2D(X, Y), TEXT("Kızların bavulu"), Ek.IsEmpty() ? FString(TEXT("Bavulu kapat")) : bT ? FString(TEXT("Yerine koy")) : TEXT("Eksik: ") + Ek, bT || Ek.IsEmpty() ? TEXT("F") : TEXT(""), Dt, Uz);
+		if (!b &amp;&amp; D-&gt;BavulIpucu-&gt;Sonmus()) { GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(D-&gt;BavulIpucu.ToSharedRef()); D-&gt;BavulIpucu.Reset(); }
+	}
+	/** Bavulun ici: saat ve ordek onde, fotograf yatik, battaniye katli. */
+	static void BavulaYerlestir(int32 i)
+	{
+		static const FVector2D Yr[4] = { { 36, 22 }, { 36, -22 }, { 15, 20 }, { 16, -14 } }; FKritik&amp; E = D-&gt;Es[i]; E.bKondu = true; AActor* A = KritikGovde(i); E.Bavulda = A; const UStaticMesh* M = KritikMesh(i);
+		FTransform X = KritikDurus(i, FVector::ZeroVector, i == 0 ? 20 : 0); if (i == 1 || i == 2) { X.SetRotation((i == 1 ? FQuat(FVector(1, 0, 0), UE_HALF_PI) : FQuat(FVector(0, 1, 0), -UE_HALF_PI)) * X.GetRotation()); } if (i == 3) { X.SetScale3D(X.GetScale3D() * FVector(1, 1, .6)); }
+		X.SetLocation(FVector::ZeroVector); const FBox K = M ? M-&gt;GetBoundingBox().TransformBy(X) : FBox(FVector::ZeroVector, FVector::ZeroVector); X.SetLocation(BavulYeri + FVector(Yr[i].X, Yr[i].Y, 3.2) - FVector(K.GetCenter().X, K.GetCenter().Y, K.Min.Z)); A-&gt;SetActorTransform(X);
+		UE_LOG(LogTemp, Log, TEXT("Bavul: %s kondu"), Tanim(i).Ad); if (HepsiKondu()) { FSes S; S.Ad = TEXT("kiz_agla"); S.Siddet = .4f; S.Bas = 3.3f; S.Sure = 9; SesCal(S); }
+	}
+	static bool BavulaKoy(APawn* P) { if (!D-&gt;bBavulGorulur || !D-&gt;Dv.IsValid() || D-&gt;bBavulKapandi || (!Tasinan() &amp;&amp; !HepsiKondu())) { return false; } D-&gt;Dv-&gt;Gonder(P, 300); return true; }
+}
+
+// ===================== Anahtar dolabi (Kamera odasi) =====================
+// Kilitli her odanin bir gozu var; sifre o odanin kaydindaki saat (__.__). Goz acilmadan anahtar alinamaz.
+namespace KasetNS
+{
+	static TAutoConsoleVariable&lt;float&gt; CVarDolapLamba(TEXT("mahzen.DolapLamba"), 60.f, TEXT("Anahtar dolabinin ustundeki lamba."));
+	#define DolapYeri FVector(3012, 1445, 792)   // duvar yuzu; dolap -X'e bakar
+	static const float GozEn = 24, GozBoy = 28, DolapDer = 11;
+	static FString SlotAd(int32 i) { return D-&gt;Dv.IsValid() ? FString(FKarDagitim::OdaAdi(D-&gt;Dv-&gt;Dagitim().GozOda[i])) : FString(); }
+	static bool SlotAcik(int32 i) { return D-&gt;Dv.IsValid() &amp;&amp; D-&gt;Dv-&gt;GozAcik(i); }
+	static FString BuyukHarf(FString S) { const TCHAR* const Kc = TEXT("iışğüöç"); const TCHAR* const By = TEXT("İIŞĞÜÖÇ"); for (TCHAR&amp; C : S.GetCharArray()) { bool b = false; for (int32 i = 0; i &lt; 7; ++i) { if (C == Kc[i]) { C = By[i]; b = true; break; } } if (!b) { C = FChar::ToUpper(C); } } return S; }
+	static FString SifreYaz(const FString&amp; G) { FString S; for (int32 i = 0; i &lt; 4; ++i) { if (i == 2) { S += TEXT("."); } S += i &lt; G.Len() ? G.Mid(i, 1) : FString(TEXT("_")); } return S; }
+	static FVector GozOrta(int32 i) { return DolapYeri + FVector(-DolapDer, (i % 4 - 1.5) * (GozEn + 1), (i &lt; 4 ? .5 : -.5) * (GozBoy + 1)); }
+	static void DolapSes(const TCHAR* Ad, float Sd, float Pt) { if (USoundBase* S = LoadObject&lt;USoundBase&gt;(nullptr, *FString::Printf(TEXT("/Game/Audio/Harita/%s.%s"), Ad, Ad))) { UGameplayStatics::PlaySoundAtLocation(D-&gt;W.Get(), S, DolapYeri, Sd, Pt); } }
+
+	/** Secilen odalarin kayit saatleri: her oyunda farkli, kayit sirasina gore artan, birbirinden ayri. */
+	static void SaatKur(uint32 Tohum, const TArray&lt;FKaset&gt;&amp; Hp, const TArray&lt;FString&gt;&amp; Odalar)
+	{
+		FRandomStream Rs(Tohum * 104729 + 71); TArray&lt;int32&gt; Dk; while (Dk.Num() &lt; Odalar.Num()) { Dk.AddUnique(Rs.RandRange(0, 419)); } Dk.Sort(); int32 n = 0; D-&gt;Saatler.Reset();
+		for (const FKaset&amp; K : Hp) { if (Odalar.Contains(K.Oda)) { const int32 T = 21 * 60 + Dk[n++]; D-&gt;Saatler.Add(K.Oda, FString::Printf(TEXT("%02d:%02d"), T / 60 % 24, T % 60)); } }
+	}
+	static FString Sifre(int32 i) { const FString* S = D-&gt;Saatler.Find(SlotAd(i)); return S ? S-&gt;Replace(TEXT(":"), TEXT("")) : FString(); }
+
+	static UStaticMeshComponent* DolapKutu(AActor* A, USceneComponent* Ata, const FVector&amp; Yer, const FVector&amp; Boy, const TCHAR* Mt)
+	{
+		UStaticMeshComponent* S = NewObject&lt;UStaticMeshComponent&gt;(A); S-&gt;SetupAttachment(Ata); S-&gt;SetMobility(EComponentMobility::Movable); S-&gt;SetStaticMesh(LoadObject&lt;UStaticMesh&gt;(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"))); S-&gt;SetRelativeLocation(Yer); S-&gt;SetRelativeScale3D(Boy / 100);
+		if (UMaterialInterface* M = LoadObject&lt;UMaterialInterface&gt;(nullptr, Mt)) { S-&gt;SetMaterial(0, M); } S-&gt;SetCollisionEnabled(ECollisionEnabled::QueryOnly); S-&gt;SetCollisionResponseToAllChannels(ECR_Ignore); S-&gt;SetCollisionResponseToChannel(ECC_Visibility, ECR_Block); S-&gt;SetCanEverAffectNavigation(false); S-&gt;SetReceivesDecals(false); S-&gt;RegisterComponent(); A-&gt;AddInstanceComponent(S); return S;
+	}
+	static UTextRenderComponent* DolapYazi(AActor* A, USceneComponent* Ata, const FVector&amp; Yer, float Boy, const FString&amp; Metin, FColor C)
+	{
+		UTextRenderComponent* Y = NewObject&lt;UTextRenderComponent&gt;(A); Y-&gt;SetupAttachment(Ata); Y-&gt;SetMobility(EComponentMobility::Movable); UFont* Fn = Metin.Contains(TEXT("_")) ? nullptr : LoadObject&lt;UFont&gt;(nullptr, TEXT("/Game/Mahzen/Karakol/F_KK_Tabela.F_KK_Tabela")); if (Fn) { Y-&gt;SetFont(Fn); Y-&gt;SetTextMaterial(LoadObject&lt;UMaterialInterface&gt;(nullptr, TEXT("/Engine/EngineMaterials/DefaultTextMaterialOpaque.DefaultTextMaterialOpaque"))); }
+		Y-&gt;SetHorizontalAlignment(EHTA_Center); Y-&gt;SetVerticalAlignment(EVRTA_TextCenter); Y-&gt;SetRelativeLocationAndRotation(Yer, FRotator(0, 180, 0)); Y-&gt;SetTextRenderColor(C); Y-&gt;SetText(FText::FromString(Metin)); Y-&gt;SetWorldSize(Boy); Y-&gt;RegisterComponent(); A-&gt;AddInstanceComponent(Y);
+		const double En = Y-&gt;GetTextLocalSize().Y, Izin = A-&gt;ActorHasTag(TEXT("baslik")) ? GozEn * 3 : GozEn - 5; if (En &gt; Izin) { Y-&gt;SetWorldSize(Boy * Izin / En); } return Y;
+	}
+	static void DolapKur()
+	{
+		UWorld* W = D-&gt;W.Get();
+		// 3) dolap
+		const TCHAR* const Mt = TEXT("/Game/AmbientCG/Metal021/MI_Metal021.MI_Metal021"); const TCHAR* const Ky = TEXT("/Game/Mahzen/Karakol/MI_KK_G_Koyu.MI_KK_G_Koyu"); const TCHAR* const Kg = TEXT("/Game/Mahzen/Karakol/MI_KK_G_Kagit.MI_KK_G_Kagit");
+		AActor* A = BosAktor(W); A-&gt;SetActorLocation(DolapYeri); D-&gt;Dolap = A; USceneComponent* Kok = A-&gt;GetRootComponent(); const float En = GozEn * 4 + 7, By = GozBoy * 2 + 5;
+		DolapKutu(A, Kok, FVector(-.6, 0, 0), FVector(1.2, En, By), Ky); for (float s : { -1.f, 1.f }) { DolapKutu(A, Kok, FVector(-DolapDer * .5, s * (En * .5 - 1), 0), FVector(DolapDer, 2, By), Mt); DolapKutu(A, Kok, FVector(-DolapDer * .5, 0, s * (By * .5 - 1)), FVector(DolapDer, En, 2), Mt); } for (float y : { -1.f, 0.f, 1.f }) { DolapKutu(A, Kok, FVector(-DolapDer * .5, y * (GozEn + 1), 0), FVector(DolapDer, 1, By - 2), Mt); } DolapKutu(A, Kok, FVector(-DolapDer * .5, 0, 0), FVector(DolapDer, En - 2, 1), Mt); A-&gt;Tags.Add(TEXT("baslik"));
+		DolapKutu(A, Kok, FVector(-.8, 0, By * .5 + 9), FVector(1.6, En, 13), Ky); DolapYazi(A, Kok, FVector(-1.9, 0, By * .5 + 11), 5.2f, TEXT("ANAHTAR DOLABI"), FColor(225, 214, 185)); DolapYazi(A, Kok, FVector(-1.9, 0, By * .5 + 5.4), 3.1f, TEXT("Şifre: olay kaydının saati"), FColor(200, 186, 150)); A-&gt;Tags.Reset();
+		for (int32 i = 0; i &lt; 8; ++i)
+		{
+			const FVector O = GozOrta(i) - DolapYeri; const float s = 1.f;
+			DolapKutu(A, Kok, FVector(-3, O.Y, O.Z + 10), FVector(5, 1, 1), Ky);   // anahtar cengeli
+			USceneComponent* M = NewObject&lt;USceneComponent&gt;(A); M-&gt;SetupAttachment(Kok); M-&gt;SetMobility(EComponentMobility::Movable); M-&gt;SetRelativeLocation(O + FVector(-.7, s * (GozEn * .5), 0)); M-&gt;RegisterComponent(); A-&gt;AddInstanceComponent(M); D-&gt;GozMentese[i] = M;
+			const float Oy = -s * GozEn * .5; D-&gt;GozKapak[i] = DolapKutu(A, M, FVector(0, Oy, 0), FVector(1.2, GozEn - .6, GozBoy - .6), Mt);
+			DolapKutu(A, M, FVector(-.8, Oy, 7.5), FVector(.5, GozEn - 3, 7), Kg); DolapYazi(A, M, FVector(-1.25, Oy, 7.5), 4.6, BuyukHarf(SlotAd(i)), FColor(22, 18, 14));
+			DolapKutu(A, M, FVector(-1.2, Oy, -2.5), FVector(1.6, 18, 7.5), Ky); D-&gt;GozYazi[i] = DolapYazi(A, M, FVector(-2.2, Oy, -2.5), 5.4, TEXT("__.__"), FColor(235, 70, 45)); DolapKutu(A, M, FVector(-1.6, Oy - s * 9, -10), FVector(2.2, 1.4, 4), Ky);
+		}
+		UPointLightComponent* I = Bilesen&lt;UPointLightComponent&gt;(A); I-&gt;SetRelativeLocation(FVector(-52, 0, 44)); I-&gt;bUseInverseSquaredFalloff = false; I-&gt;LightFalloffExponent = 2; I-&gt;SetAttenuationRadius(150); I-&gt;SetCastShadows(false); I-&gt;SetLightColor(FLinearColor(1, .84f, .62f)); D-&gt;DolapIsik = I;
+		for (int32 i = 0; i &lt; 8; ++i) { UE_LOG(LogTemp, Log, TEXT("Dolap: goz %d %s sifre %s"), i, *SlotAd(i), *Sifre(i)); }
+	}
+
+	/** Sifre girisi: buyuk __.__ */
+	class SDolapEkran : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SDolapEkran) {} SLATE_END_ARGS()
+		void Construct(const FArguments&amp;) { SetCanTick(false); }
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(100, 100); }
+		virtual bool SupportsKeyboardFocus() const override { return true; }
+		virtual FReply OnMouseButtonDown(const FGeometry&amp;, const FPointerEvent&amp; E) override { if (E.GetEffectingButton() == EKeys::RightMouseButton) { DolapKapat(); return FReply::Handled(); } return FReply::Handled().SetUserFocus(AsShared()); }
+		virtual FReply OnKeyDown(const FGeometry&amp;, const FKeyEvent&amp; E) override
+		{
+			static const FKey Ra[20] = { EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::NumPadZero, EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour, EKeys::NumPadFive, EKeys::NumPadSix, EKeys::NumPadSeven, EKeys::NumPadEight, EKeys::NumPadNine };
+			const FKey K = E.GetKey(); if (!D || D-&gt;GozSecili &lt; 0) { return FReply::Unhandled(); } for (int32 i = 0; i &lt; 20; ++i) { if (K == Ra[i]) { if (!E.IsRepeat()) { DolapRakam(i % 10); } return FReply::Handled(); } }
+			if (K == EKeys::BackSpace) { if (D-&gt;Girilen.IsEmpty()) { DolapKapat(); } else if (D-&gt;GirBekle &lt;= 0) { D-&gt;Girilen.LeftChopInline(1); } return FReply::Handled(); }
+			if (K == EKeys::F || K == EKeys::End) { if (!E.IsRepeat()) { DolapKapat(); } return FReply::Handled(); }
+			return K == EKeys::Escape || K.IsModifierKey() || K == EKeys::F8 || K == EKeys::Tilde ? FReply::Unhandled() : FReply::Handled();
+		}
+		virtual int32 OnPaint(const FPaintArgs&amp;, const FGeometry&amp; G, const FSlateRect&amp;, FSlateWindowElementList&amp; O, int32 L, const FWidgetStyle&amp;, bool) const override
+		{
+			if (!D || D-&gt;GozSecili &lt; 0) { return L; } const FVector2D B = G.GetLocalSize(); const float Ol = B.Y / 1080.f; const bool bBek = D-&gt;GirBekle &gt; 0, bDog = bBek &amp;&amp; D-&gt;bGirDogru;
+			FSlateDrawElement::MakeBox(O, ++L, G.ToPaintGeometry(FVector2f(B), FSlateLayoutTransform()), FCoreStyle::Get().GetBrush("WhiteBrush"), ESlateDrawEffect::None, FLinearColor(0, 0, 0, .9f));
+			auto Yz = [&amp;](const FString&amp; S, double Y, float Bo, FLinearColor C, bool bMono, double Kx = 0)
+			{
+				const int32 Pt = FMath::Max(8, FMath::RoundToInt(Bo * Ol)); const FSlateFontInfo Fn = !bMono &amp;&amp; D-&gt;Daktilo ? FSlateFontInfo(D-&gt;Daktilo.Get(), Pt) : FCoreStyle::GetDefaultFontStyle(bMono ? "Mono" : "Regular", Pt); const FVector2D P((B.X - FSlateApplication::Get().GetRenderer()-&gt;GetFontMeasureService()-&gt;Measure(S, Fn).X) * .5 + Kx, B.Y * Y);
+				for (int32 i = 0; i &lt; 2; ++i) { FSlateDrawElement::MakeText(O, ++L, G.ToPaintGeometry(FVector2f(B), FSlateLayoutTransform(FVector2f(P + FVector2D(3, 3) * Ol * (1 - i)))), S, Fn, ESlateDrawEffect::None, i ? C : FLinearColor(0, 0, 0, .8f)); }
+			};
+			Yz(BuyukHarf(SlotAd(D-&gt;GozSecili)), .33, 40, FLinearColor(.86f, .8f, .66f, 1), false);
+			Yz(SifreYaz(D-&gt;Girilen), .42, 110, bDog ? FLinearColor(.45f, .9f, .5f, 1) : bBek ? FLinearColor(.95f, .2f, .14f, 1) : FLinearColor(.92f, .9f, .82f, 1), true, bBek &amp;&amp; !bDog ? FMath::Sin(D-&gt;GirBekle * 60) * 14 * Ol : 0);
+			Yz(TEXT("Olay kaydının saatini gir"), .62, 22, FLinearColor(.62f, .58f, .48f, 1), false); Yz(TEXT("0-9: rakam      Backspace: sil      F: vazgeç"), .9, 15, FLinearColor(.5f, .47f, .4f, .9f), false); return L;
+		}
+	};
+	static void DolapAcEkran(int32 i)
+	{
+		APlayerController* PC = D-&gt;W-&gt;GetFirstPlayerController(); if (!PC || D-&gt;DolapEkran) { return; } if (!D-&gt;Daktilo) { D-&gt;Daktilo.Reset(LoadObject&lt;UFont&gt;(nullptr, TEXT("/Game/Mahzen/UI/F_Mahzen.F_Mahzen"))); }
+		D-&gt;GozSecili = i; D-&gt;Girilen.Reset(); D-&gt;GirBekle = 0; SAssignNew(D-&gt;DolapEkran, SDolapEkran).Visibility(EVisibility::Visible); GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(D-&gt;DolapEkran.ToSharedRef(), 88);
+		PC-&gt;SetIgnoreMoveInput(true); PC-&gt;SetIgnoreLookInput(true); FInputModeUIOnly M; M.SetWidgetToFocus(D-&gt;DolapEkran); PC-&gt;SetInputMode(M);
+	}
+	static void DolapKapat()
+	{
+		if (!D || !D-&gt;DolapEkran) { return; } if (GEngine &amp;&amp; GEngine-&gt;GameViewport) { GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(StaticCastSharedPtr&lt;SWidget&gt;(D-&gt;DolapEkran).ToSharedRef()); } D-&gt;DolapEkran.Reset(); D-&gt;GozSecili = -1;
+		if (APlayerController* PC = D-&gt;W.IsValid() ? D-&gt;W-&gt;GetFirstPlayerController() : nullptr) { PC-&gt;SetIgnoreMoveInput(false); PC-&gt;SetIgnoreLookInput(false); PC-&gt;SetInputMode(FInputModeGameOnly()); }
+	}
+	static void DolapRakam(int32 r)
+	{
+		if (D-&gt;GirBekle &gt; 0 || D-&gt;GozSecili &lt; 0 || D-&gt;Girilen.Len() &gt;= 4) { return; } D-&gt;Girilen.AppendInt(r); if (D-&gt;Girilen.Len() &lt; 4) { return; }
+		D-&gt;bGirDogru = D-&gt;Girilen == Sifre(D-&gt;GozSecili); D-&gt;GirBekle = D-&gt;bGirDogru ? .7f : .8f; UE_LOG(LogTemp, Log, TEXT("Dolap: %s &lt;- %s %s"), *SlotAd(D-&gt;GozSecili), *D-&gt;Girilen, D-&gt;bGirDogru ? TEXT("DOGRU") : TEXT("YANLIS"));
+		if (D-&gt;bGirDogru) { D-&gt;Yanlis = 0; if (D-&gt;Dv.IsValid()) { D-&gt;Dv-&gt;Gonder(D-&gt;W-&gt;GetFirstPlayerController()-&gt;GetPawn(), 200 + D-&gt;GozSecili); } return; }
+		DolapSes(TEXT("Ort_KapiKilitli"), .6f, 1.2f);
+		if (++D-&gt;Yanlis % 3 == 0)   // ucuncu yanlis: gurultu kizi buraya ceker
+		{
+			DolapSes(TEXT("Ort_MetalKapiKapat"), 1, .8f); if (D-&gt;Dv.IsValid()) { D-&gt;Dv-&gt;Gonder(D-&gt;W-&gt;GetFirstPlayerController()-&gt;GetPawn(), 320); } UE_LOG(LogTemp, Log, TEXT("Dolap: uc yanlis"));
+		}
+	}
+	static void DolapTik(APlayerController* PC, float Dt)
+	{
+		if (!D-&gt;Dolap.IsValid()) { if (D-&gt;bDolapKuruldu) { return; } D-&gt;bDolapKuruldu = true; DolapKur(); }
+		if (D-&gt;DolapIsik.IsValid()) { D-&gt;DolapIsik-&gt;SetIntensity(CVarDolapLamba.GetValueOnGameThread()); }
+		if (D-&gt;GirBekle &gt; 0) { D-&gt;GirBekle -= Dt; if (D-&gt;GirBekle &lt;= 0) { D-&gt;GirBekle = 0; if (D-&gt;bGirDogru) { DolapKapat(); } else { D-&gt;Girilen.Reset(); } } }
+		for (int32 i = 0; i &lt; 8; ++i)
+		{
+			const bool bAc = SlotAcik(i), bKapakAc = bAc &amp;&amp; !D-&gt;Dv-&gt;Alindi(EKarTur::Anahtar, i);   // anahtar alınınca kapak kapanır, yan gözleri örtmez
+			D-&gt;GozAci[i] = FMath::FInterpConstantTo(D-&gt;GozAci[i], bKapakAc ? 1.f : 0.f, Dt, 1.6f); if (USceneComponent* M = D-&gt;GozMentese[i].Get()) { M-&gt;SetRelativeRotation(FRotator(0, -98 * FMath::SmoothStep(0.f, 1.f, D-&gt;GozAci[i]), 0)); }
+			if (UTextRenderComponent* Y = D-&gt;GozYazi[i].Get()) { const FString S = SifreYaz(bAc ? Sifre(i) : D-&gt;GozSecili == i ? D-&gt;Girilen : FString()); if (Y-&gt;Text.ToString() != S) { Y-&gt;SetText(FText::FromString(S)); Y-&gt;SetTextRenderColor(bAc ? FColor(110, 230, 120) : FColor(235, 70, 45)); } }
+			if (UStaticMeshComponent* K = D-&gt;GozKapak[i].Get()) { if (bAc &amp;&amp; K-&gt;GetCollisionEnabled() != ECollisionEnabled::NoCollision) { K-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision); } }
+		}
+		if (!GEngine || !GEngine-&gt;GameViewport) { return; } FVector Goz; FRotator Bk; PC-&gt;GetPlayerViewPoint(Goz, Bk); const FVector On = Bk.Vector(); int32 g = -1; double Uz = 1e9;
+		if (D-&gt;Mod == EMod::Kapali &amp;&amp; !D-&gt;DolapEkran &amp;&amp; D-&gt;Elde &lt; 0) { for (int32 i = 0; i &lt; 8; ++i) { const FVector P = GozOrta(i); const double u = FVector::Dist(Goz, P); if (SlotAcik(i) || u &gt; 210 || ((P - Goz) | On) &lt; 0 || Goz.X &gt; P.X) { continue; } const double l = FMath::PointDistToLine(P, On, Goz); if (l &lt; 15 &amp;&amp; l &lt; Uz) { g = i; Uz = l; } } }
+		D-&gt;GozBakilan = g; if (g &gt;= 0 &amp;&amp; !D-&gt;DolapIpucu) { D-&gt;DolapIpucu = SNew(SEtkilesimIpucu); GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(D-&gt;DolapIpucu.ToSharedRef(), 70); }
+		if (D-&gt;DolapIpucu)
+		{
+			FBox2D Kt(ForceInit); const bool bKt = g &gt;= 0 &amp;&amp; D-&gt;GozKapak[g].IsValid() &amp;&amp; EtkilesimIpucuYardim::BilesenKutusu(PC, D-&gt;GozKapak[g].Get(), Kt); int32 X = 0, Y = 0; PC-&gt;GetViewportSize(X, Y);
+			D-&gt;DolapIpucu-&gt;Ayarla(g &gt;= 0, bKt, Kt, FVector2D(X, Y), g &gt;= 0 ? SlotAd(g) + TEXT(" anahtarı") : FString(), TEXT("Şifreyi gir"), TEXT("F"), Dt, g &gt;= 0 ? FVector::Dist(Goz, GozOrta(g)) : 0); if (g &lt; 0 &amp;&amp; D-&gt;DolapIpucu-&gt;Sonmus()) { GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(D-&gt;DolapIpucu.ToSharedRef()); D-&gt;DolapIpucu.Reset(); }
+		}
+	}
+}
+
+/** F: kritik esyayi alir; eldeyken cebe koyar; bavulda yerine koyar. Is yaptiysa true. */
+bool KasetEsyaTusla(APawn* P)
+{
+	using namespace KasetNS; if (!P || !D || D-&gt;W.Get() != P-&gt;GetWorld() || D-&gt;Mod != EMod::Kapali) { return false; }
+	if (D-&gt;GozSecili &gt;= 0) { return true; } if (D-&gt;Elde &lt; 0 &amp;&amp; D-&gt;GozBakilan &gt;= 0) { DolapAcEkran(D-&gt;GozBakilan); return true; }
+	if (D-&gt;Elde &gt;= 0) { if (D-&gt;EldeT &gt; 1) { FKritik&amp; E = D-&gt;Es[D-&gt;Elde]; SaatYaziSil(); UE_LOG(LogTemp, Log, TEXT("Esya: %s cebe kondu"), Tanim(D-&gt;Elde).Ad); E.bAlindi = true; D-&gt;Elde = -1; if (AActor* A = E.A.Get()) { A-&gt;Destroy(); } E.A.Reset(); D-&gt;EldeIsik.Reset(); } return true; }
+	if (BavulaKoy(P)) { return true; } if (D-&gt;Gorulen &lt; 0) { return false; }
+	if (!D-&gt;Daktilo) { D-&gt;Daktilo.Reset(LoadObject&lt;UFont&gt;(nullptr, TEXT("/Game/Mahzen/UI/F_Mahzen.F_Mahzen"))); }
+	D-&gt;Elde = D-&gt;Gorulen; D-&gt;EldeT = 0; D-&gt;Gorulen = -1; if (D-&gt;Elde == 0) { SAssignNew(D-&gt;SaatYazi, SSaatYazi).Visibility(EVisibility::HitTestInvisible); GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(D-&gt;SaatYazi.ToSharedRef(), 71); } UE_LOG(LogTemp, Log, TEXT("Esya: %s alindi"), Tanim(D-&gt;Elde).Ad); if (D-&gt;Dv.IsValid()) { D-&gt;Dv-&gt;Gonder(P, 100 + D-&gt;Dv-&gt;NesneNo(EKarTur::Esya, D-&gt;Elde)); } return true;
+}
+
+/** Kasetlerin gosterdigi esya yerleri: baska hicbir sey buralara konmaz. */
+const TArray&lt;FKasetIpucuYeri&gt;&amp; KasetIpuclari()
+{
+	static TArray&lt;FKasetIpucuYeri&gt; Y; static double Son = -1e9; const double Sm = FPlatformTime::Seconds(); if (!Y.Num() || Sm - Son &gt; 20) { Son = Sm; Y.Reset(); TArray&lt;KasetNS::FKaset&gt; K; KasetNS::Oku(K); for (const KasetNS::FKaset&amp; X : K) { if (X.Ipucu.Kim) { Y.Add({ X.Oda, X.Zemin + X.Ipucu.Yer, float(X.Ipucu.Yon) }); } } }
+	return Y;
+}
+bool KasetYeriMi(const FVector&amp; P) { return KasetIpuclari().ContainsByPredicate([&amp;P](const FKasetIpucuYeri&amp; V) { return FVector::Dist(V.Yer, P) &lt; 25; }); }
+FTransform KasetAnahtarYeri(int32 g) { using namespace KasetNS; return FTransform(FRotationMatrix::MakeFromYZ(FVector(0, 0, 1), FVector(-1, 0, 0)).ToQuat(), GozOrta(g) + FVector(DolapDer - 3.5, 0, -2), FVector(.42)); }
+FString KasetSifre(int32 g) { return KasetNS::D ? KasetNS::Sifre(g) : FString(); }
+void KasetIzle()
+{
+	using namespace KasetNS; if (!D || !D-&gt;Dv.IsValid() || D-&gt;Mod != EMod::Kapali) { return; } const FKarDagitim&amp; G = D-&gt;Dv-&gt;Dagitim(); D-&gt;Secili.Reset(); D-&gt;bHepsi = false;
+	for (int32 k = 0; k &lt; 4; ++k) { if (D-&gt;Dv-&gt;Alindi(EKarTur::Kaset, k)) { D-&gt;Secili.Add(FKarDagitim::OdaAdi(G.IpucuOda[k])); D-&gt;Secili.Add(FKarDagitim::OdaAdi(G.UzucuOda[k])); } }
+	if (D-&gt;Secili.Num()) { Ac(); }
+}
+
+void KasetTik(UWorld* W, float Dt)
+{
+	using namespace KasetNS;
+	if (!W || !W-&gt;IsGameWorld() || !W-&gt;GetMapName().EndsWith(TEXT("Karakol"))) { return; }
+	if (!D || D-&gt;W.Get() != W) { static bool bBagli = false; if (!bBagli) { bBagli = true; FWorldDelegates::OnWorldCleanup.AddStatic(&amp;Birak); } delete D; D = new FDurum(); D-&gt;W = W; }
+	APlayerController* PC = W-&gt;GetFirstPlayerController(); if (!PC || !PC-&gt;GetPawn()) { return; }
+	const float Gd = FMath::Min(FApp::GetDeltaTime(), .1); D-&gt;Acik += Gd;
+	if (!D-&gt;bSecildi) { if (!SecimYap(W)) { return; } } KritikTik(PC, Gd); BavulTik(PC, Gd); DolapTik(PC, Gd);
+	if (D-&gt;Mod == EMod::Kapali)
+	{
+		if (!D-&gt;bOtoAcildi &amp;&amp; D-&gt;Acik &gt; 2.5f &amp;&amp; CVarKasetAcilis.GetValueOnGameThread() != 0) { D-&gt;bOtoAcildi = true; D-&gt;bHepsi = true; Ac(); }
+		return;
+	}
+	D-&gt;Bekle -= Gd; if (D-&gt;Bekle &gt; 0) { return; }
+	if (D-&gt;KareSira.Num())
+	{
+		const FIntPoint X = D-&gt;KareSira[0]; Cek(X.X, X.Y / 100.f, D-&gt;Buyuk.Get());
+		const bool bVideo = D-&gt;KareSira.Num() &gt; 200 || KareVideo(); KareVideo() = bVideo; if (++D-&gt;KareBekle &lt; (bVideo &amp;&amp; X.Y &gt; 20 ? 1 : 3)) { return; } D-&gt;KareBekle = 0; D-&gt;KareSira.RemoveAt(0);
+		if (bVideo)   // video cikisi: olcum yok, jpg
+		{
+			TArray&lt;FColor&gt; C; D-&gt;Buyuk-&gt;GameThread_GetRenderTargetResource()-&gt;ReadPixels(C); for (FColor&amp; Q : C) { Q.A = 255; } TArray64&lt;uint8&gt; Jpg; FImageUtils::CompressImage(Jpg, TEXT("jpg"), FImageView(C.GetData(), D-&gt;Buyuk-&gt;SizeX, D-&gt;Buyuk-&gt;SizeY), 95);
+			FFileHelper::SaveArrayToFile(Jpg, *(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Karakol/video/kare/k%02d_%04d.jpg"), X.X + 1, X.Y))); if (!D-&gt;KareSira.Num()) { KareVideo() = false; UE_LOG(LogTemp, Log, TEXT("KasetVideo BITTI")); } return;
+		}
+		if (UPoseableMeshComponent* M = D-&gt;Kiz.M.Get()) { TArray&lt;FVector&gt; P; BulutAl(M, P, 1, -1, [](const FVector&amp;) { return true; }); const double Zm = D-&gt;K[X.X].Zemin.Z; double A0 = 1e9, Kl0 = 1e9; const FVector Kc = M-&gt;GetComponentTransform().TransformPosition(D-&gt;Kiz.C[D-&gt;Kiz.Pelvis].GetLocation()); for (const FVector&amp; V : P) { const FVector G = M-&gt;GetComponentTransform().TransformPosition(V); A0 = FMath::Min(A0, G.Z - Zm); if (FVector::Dist2D(G, Kc) &lt; 14 &amp;&amp; G.Z &lt; Kc.Z + 5) { Kl0 = FMath::Min(Kl0, G.Z - Zm); } } UE_LOG(LogTemp, Log, TEXT("TEMAS %d %.1f | en alt %.1f | kalca alti %.1f |%s"), X.X + 1, X.Y / 100.f, A0, Kl0, *D-&gt;TemasYazi); }
+		TArray&lt;FColor&gt; C; D-&gt;Buyuk-&gt;GameThread_GetRenderTargetResource()-&gt;ReadPixels(C); for (FColor&amp; Q : C) { Q.A = 255; } TArray64&lt;uint8&gt; Png; FImageUtils::PNGCompressImageArray(D-&gt;Buyuk-&gt;SizeX, D-&gt;Buyuk-&gt;SizeY, C, Png);
+		FFileHelper::SaveArrayToFile(Png, *(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Karakol/kaset/k%02d_%04d.png"), X.X + 1, X.Y))); if (!D-&gt;KareSira.Num()) { UE_LOG(LogTemp, Log, TEXT("KasetKare BITTI")); } return;
+	}
+	if (D-&gt;Mod == EMod::Liste) { for (int32 i = 0; i &lt; D-&gt;K.Num(); ++i) { if (!D-&gt;KucukHazir[i]) { Cek(i, D-&gt;K[i].KucukT, D-&gt;Kucuk[i].Get()); if (++D-&gt;KareBekle &gt;= 2) { D-&gt;KareBekle = 0; D-&gt;KucukHazir[i] = true; } break; } } return; }
+	FKaset&amp; K = D-&gt;K[D-&gt;Sec]; const float Once = D-&gt;T; D-&gt;T = FMath::Min(D-&gt;T + Gd, K.Sure + 1); if (D-&gt;T &gt;= K.Sure) { if (Once &lt; K.Sure) { SesKes(); } return; }
+	for (FSes&amp; S : K.Ses) { if (!S.bCaldi &amp;&amp; D-&gt;T &gt;= S.T) { S.bCaldi = true; SesCal(S); } }
+	D-&gt;KareBirikim += Gd; if (D-&gt;KareBirikim &gt;= 1 / 15.f) { D-&gt;KareBirikim = FMath::Fmod(D-&gt;KareBirikim, 1 / 15.f); Cek(D-&gt;Sec, D-&gt;T, D-&gt;Buyuk.Get()); }
+}
+
+#if !UE_BUILD_SHIPPING
+static FAutoConsoleCommandWithWorldAndArgs GDolapDene(TEXT("mahzen.DolapDene"), TEXT("Dolap testi: ac N | gir DDDD | kapat | yaz"), FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray&lt;FString&gt;&amp; A, UWorld* W)
+{
+	using namespace KasetNS; if (!D || !A.Num()) { return; }
+	if (A[0] == TEXT("ac") &amp;&amp; A.Num() &gt; 1) { DolapAcEkran(FCString::Atoi(*A[1])); } else if (A[0] == TEXT("kapat")) { DolapKapat(); } else if (A[0] == TEXT("kaset")) { Kapat(); }
+	else if (A[0] == TEXT("gir") &amp;&amp; A.Num() &gt; 1) { for (TCHAR C : A[1]) { DolapRakam(C - '0'); } }
+	for (int32 i = 0; i &lt; 8; ++i) { UE_LOG(LogTemp, Log, TEXT("DOLAP %d %s sifre %s acik %d bakilan %d yanlis %d"), i, *SlotAd(i), *Sifre(i), SlotAcik(i), D-&gt;GozBakilan, D-&gt;Yanlis); }
+}));
+#endif</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KarakolDava.h.html">Önceki: KarakolDava.h</a><a href="KasetIzleyici.h.html">Sonraki: KasetIzleyici.h</a></div></main></body></html>

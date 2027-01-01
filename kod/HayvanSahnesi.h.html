@@ -1,0 +1,128 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>HayvanSahnesi.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="HayvanSahnesi.cpp.html">Önceki: HayvanSahnesi.cpp</a><a href="IsikButcesi.cpp.html">Sonraki: IsikButcesi.cpp</a></div><h1>HayvanSahnesi.h <small>128 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "HayvanSahnesi.generated.h"
+
+class UAnimSequence;
+class UAudioComponent;
+class UMaterialInterface;
+class USceneComponent;
+class USkeletalMesh;
+class USkeletalMeshComponent;
+class USoundAttenuation;
+class USoundBase;
+class UStaticMesh;
+class UStaticMeshComponent;
+
+/**
+ * Bahçedeki hayvanlar (yalnız görsel ve ses; her makinede yerel çalışır, ADisMekanYonetici doğurur):
+ * rehber Labrador, tünemiş/havalanan ve evin üstünde dönen kargalar, kulübenin yanında zincirli köpek,
+ * kulübeden bir kez kaçışan fareler, baykuş ve gece sesleri. Hiçbiri zarar vermez, çarpışmaz.
+ */
+UCLASS(NotPlaceable)
+class MYPROJECT2_API AHayvanSahnesi : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AHayvanSahnesi();
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+private:
+	struct FKarga
+	{
+		USkeletalMeshComponent* Mesh = nullptr;
+		FVector Yer = FVector::ZeroVector;
+		FVector Bas = FVector::ZeroVector;
+		FVector Yon = FVector::ForwardVector;
+		float AnimZaman = 0.f;
+		int32 Klip = 0;
+		float KlipSure = 0.f;
+		float Kalkis = -1.f;     // havalanmaya kalan gecikme
+		float UcusSure = -1.f;
+		float Donus = 0.f;       // geri dönüşe kalan
+		float Faz = 0.f;
+		float Yaw = 0.f;
+		bool bYerde = false;
+		// sürü
+		float Yaricap = 0.f, Yukseklik = 0.f, Hiz = 0.f, Aci = 0.f;
+	};
+	struct FFare
+	{
+		USkeletalMeshComponent* Mesh = nullptr;
+		TArray&lt;FVector&gt; Yol;
+		float Gecikme = 0.f;
+		float T = -1.f;
+		float AnimZaman = 0.f;
+	};
+
+	void Kur();
+	UStaticMeshComponent* Mes(USceneComponent* Ust, UStaticMesh* M, UMaterialInterface* Mat = nullptr);
+	USkeletalMeshComponent* Iskelet(USkeletalMesh* M, float Olcek);
+	void Oynat(USkeletalMeshComponent* C, UAnimSequence* A, float Zaman);
+	void Cal(USoundBase* S, const FVector&amp; Yer, float Ses, float Perde = 1.f);
+	bool EnYakinOyuncu(const FVector&amp; Yer, FVector&amp; OutKonum, float&amp; OutMesafe) const;
+
+	void KargaTick(float Dt);
+	void SuruTick(float Dt);
+	void KopekTick(float Dt);
+	void LabradorTick(float Dt);
+	void FareTick(float Dt);
+	void SesTick(float Dt);
+	void LabOynat(int32 Klip, float Dt, float Hiz = 1.f);
+
+	UPROPERTY() USkeletalMesh* KargaMes = nullptr;
+	UPROPERTY() TArray&lt;UAnimSequence*&gt; KargaAnim;    // 0 LookAround, 1 Scratch, 2 Stretch, 3 Eat, 4 Hop, 5 TakeOff, 6 Fly, 7 Glide
+	UPROPERTY() USkeletalMesh* KopekMes = nullptr;
+	UPROPERTY() UAnimSequence* KopekAnim = nullptr;
+	UPROPERTY() USkeletalMesh* LabMes = nullptr;
+	UPROPERTY() TArray&lt;UAnimSequence*&gt; LabAnim;      // 0 Idle, 1 Walk, 2 Trot, 3 Sniff, 4 Sit, 5 Sit_Idle, 6 Bark, 7 Lie_Down, 8 Lie_Idle
+	UPROPERTY() USkeletalMesh* FareMes = nullptr;
+	UPROPERTY() UAnimSequence* FareAnim = nullptr;
+	UPROPERTY() UStaticMesh* HalkaMes = nullptr;
+	UPROPERTY() UStaticMesh* DirekMes = nullptr;
+	UPROPERTY() UStaticMesh* KureMes = nullptr;
+	UPROPERTY() UStaticMesh* KapMes = nullptr;
+	UPROPERTY() UMaterialInterface* GozKizil = nullptr;
+	UPROPERTY() TArray&lt;USoundBase*&gt; Sesler;
+	UPROPERTY() USoundAttenuation* Mesafe = nullptr;
+	UPROPERTY() UAudioComponent* Gece = nullptr;
+
+	TArray&lt;FKarga&gt; Tunekler;
+	TArray&lt;FKarga&gt; Suru;
+	TArray&lt;FFare&gt; Fareler;
+
+	USkeletalMeshComponent* Lab = nullptr;
+	FVector LabKonum = FVector::ZeroVector;
+	float LabYaw = 0.f;
+	float LabZaman = 0.f;
+	float LabHavlama = 4.f;
+	float LabSure = 0.f;      // bulunduğu durumda geçen süre
+	int32 LabKlip = -1;
+	int32 LabDurum = 0;       // 0 bekler (oturur), 1 yol gösterir, 2 hedefte, 3 verandada
+	int32 LabAsama = -1;
+	int32 LabNokta = 0;
+	TArray&lt;FVector&gt; LabYol;
+	float Duello = -1.f;      // köpek-canavar karşılaşmasının süresi
+	bool bKopekSustu = false;
+	bool bAnahtarSoylendi = false;
+
+	USkeletalMeshComponent* Kopek = nullptr;
+	UStaticMeshComponent* KopekGoz[2] = { nullptr, nullptr };
+	TArray&lt;UStaticMeshComponent*&gt; Zincir;
+	FVector KopekKonum = FVector::ZeroVector;
+	float KopekYaw = 0.f;
+	float KopekAnimZaman = 0.f;
+	float Atilma = -1.f;
+	float AtilmaBekleme = 0.f;
+	float HirlamaBekleme = 0.f;
+	FVector AtilmaYon = FVector::ForwardVector;
+
+	bool bKuruldu = false;
+	bool bCarpma = false;
+	float KargaSes = 3.f, BaykusSes = 12.f, CakalSes = 35.f;
+	bool bFareKacti = false;
+	float Gecen = 0.f;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="HayvanSahnesi.cpp.html">Önceki: HayvanSahnesi.cpp</a><a href="IsikButcesi.cpp.html">Sonraki: IsikButcesi.cpp</a></div></main></body></html>

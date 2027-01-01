@@ -1,0 +1,476 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>AudioFunctionLibrary.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="Asansor.h.html">Önceki: Asansor.h</a><a href="AudioFunctionLibrary.h.html">Sonraki: AudioFunctionLibrary.h</a></div><h1>AudioFunctionLibrary.cpp <small>476 satır</small></h1><pre>// Fill out your copyright notice in the Description page of Project Settings.
+
+#include "AudioFunctionLibrary.h"
+#include "Components/TimelineComponent.h"
+#include "UObject/Package.h"
+#include "UObject/StrongObjectPtr.h"
+#include "GameFramework/Pawn.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+#include "Math/UnrealMathUtility.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "TimerManager.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/AudioComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Sound/SoundAttenuation.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAudioFunctionLibrary, Log, All);
+
+int32 UAudioFunctionLibrary::HaritaNo(const UObject* WorldContextObject)
+{
+	const UWorld* W = GEngine ? GEngine-&gt;GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!W) { return 0; }
+	const FString Ad = W-&gt;GetMapName();   // PIE öneki taşıyabilir
+	static const TCHAR* Adlar[] = { TEXT("Karakol"), TEXT("Mezbaha"), TEXT("YatiliOkul"), TEXT("Otel") };
+	for (int32 i = 0; i &lt; 4; ++i) { if (Ad.EndsWith(Adlar[i])) { return i + 1; } }
+	return 0;
+}
+
+USoundBase* UAudioFunctionLibrary::HaritaSesi(const TCHAR* Ad)
+{
+	return LoadObject&lt;USoundBase&gt;(nullptr, *FString::Printf(TEXT("/Game/Audio/Harita/%s.%s"), Ad, Ad), nullptr, LOAD_NoWarn | LOAD_Quiet);
+}
+
+void UAudioFunctionLibrary::PlayRandomFromPool(UObject* WorldContextObject, const TArray&lt;FString&gt;&amp; AssetPaths, FVector Location, float PitchMin, float PitchMax, float Volume)
+{
+	if (AssetPaths.Num() == 0)
+	{
+		return;
+	}
+
+	const int32 Index = FMath::RandRange(0, AssetPaths.Num() - 1);
+	USoundBase* Sound = LoadObject&lt;USoundBase&gt;(nullptr, *AssetPaths[Index]);
+	if (!Sound)
+	{
+		UE_LOG(LogAudioFunctionLibrary, Warning, TEXT("Ses bulunamadi (havuz): %s"), *AssetPaths[Index]);   // pakette eksik varlik teshisi
+		return;
+	}
+	UE_LOG(LogAudioFunctionLibrary, Verbose, TEXT("Ses cal: %s"), *Sound-&gt;GetName());
+
+	const float Pitch = FMath::RandRange(PitchMin, PitchMax);
+	UGameplayStatics::PlaySoundAtLocation(WorldContextObject, Sound, Location, Volume, Pitch);
+}
+
+// 31.12: adımlar yola bağlı. Blueprint oyuncuda her 0,38 sn'de, kızda uzaklığa göre (yakında 0,25 sn'de) çalıyordu: yürürken koşu temposu.
+static TAutoConsoleVariable&lt;float&gt; CVarAdimSeviye(TEXT("mahzen.AdimSeviye"), 0.6f, TEXT("Oyuncu ve kiz adim sesi carpani."));
+static TAutoConsoleVariable&lt;float&gt; CVarAdimBoyu(TEXT("mahzen.AdimBoyu"), 1.f, TEXT("Adim araligi carpani: buyudukce adimlar seyrekler."));
+static bool GAdimIzin = false;   // yalnız aşağıdaki sürücü çalar, Blueprint çağrıları susar
+
+void MahzenAdimGuncelle(UWorld* W)
+{
+	if (!W) { return; }
+	struct FAdimYol { FVector Son = FVector::ZeroVector; double Yol = 0.0; };
+	static TMap&lt;TWeakObjectPtr&lt;const ACharacter&gt;, FAdimYol&gt; SYollar;
+	for (auto It = SYollar.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
+	for (TActorIterator&lt;ACharacter&gt; It(W); It; ++It)
+	{
+		ACharacter* K = *It;
+		const FString Ad = K-&gt;GetClass()-&gt;GetName();
+		const bool bKiz = Ad.Contains(TEXT("yurume"));
+		if (!bKiz &amp;&amp; !Ad.Contains(TEXT("FirstPersonCharacter"))) { continue; }
+		const FVector Yer = K-&gt;GetActorLocation();
+		FAdimYol&amp; Y = SYollar.FindOrAdd(K, { Yer, 0.0 });
+		const double D = FVector::Dist2D(Yer, Y.Son);
+		Y.Son = Yer;
+		const float Hiz = K-&gt;GetVelocity().Size2D();
+		if (D &gt; 150.0 || K-&gt;IsHidden() || Hiz &lt; 40.f || (K-&gt;GetCharacterMovement() &amp;&amp; K-&gt;GetCharacterMovement()-&gt;IsFalling())) { Y.Yol = FMath::Min(Y.Yol, 60.0); continue; }
+		Y.Yol += D;
+		// 200 cm/sn: 0,64 sn; 300: 0,55; 600: 0,37. Kızın adımı biraz daha kısa ve ağır.
+		const double Boy = FMath::GetMappedRangeValueClamped(FVector2D(100.0, 600.0), FVector2D(92.0, 220.0), static_cast&lt;double&gt;(Hiz)) * (bKiz ? 1.05 : 1.12) * CVarAdimBoyu.GetValueOnGameThread();
+		if (Y.Yol &lt; Boy) { continue; }
+		Y.Yol = 0.0;
+		GAdimIzin = true;
+		UAudioFunctionLibrary::PlayFootstepSound(K, Yer - FVector(0.0, 0.0, K-&gt;GetSimpleCollisionHalfHeight()));
+		GAdimIzin = false;
+	}
+}
+
+void UAudioFunctionLibrary::PlayFootstepSound(UObject* WorldContextObject, FVector Location)
+{
+	if (!GAdimIzin) { return; }
+	// Zemin: karakol ve mezbaha beton, okul karo, ev ve otel ahşap. Kız yalınayak. 10'ar örnek, art arda aynısı çalmaz.
+	const APawn* P = Cast&lt;APawn&gt;(WorldContextObject);
+	const bool bKiz = P &amp;&amp; P-&gt;GetClass()-&gt;GetName().Contains(TEXT("yurume"));
+	const int32 Harita = HaritaNo(WorldContextObject);
+	const TCHAR* Tur = bKiz ? TEXT("Ad_Kiz") : (Harita == 1 || Harita == 2) ? TEXT("Ad_Beton") : Harita == 3 ? TEXT("Ad_Karo") : TEXT("Ad_Ahsap");
+	static int32 Son = 0;
+	Son = (Son + FMath::RandRange(1, 9)) % 10;
+	if (USoundBase* Ses = HaritaSesi(*FString::Printf(TEXT("%s_%d"), Tur, Son)))
+	{
+		// Hız arttıkça adım sertleşir: çömelme kısık, koşu dolgun.
+		const float Hiz = P ? P-&gt;GetVelocity().Size2D() : 300.f;
+		const float Seviye = bKiz ? 0.6f : FMath::GetMappedRangeValueClamped(FVector2f(120.f, 600.f), FVector2f(0.22f, 0.55f), Hiz);
+		UE_LOG(LogAudioFunctionLibrary, Verbose, TEXT("Adim %s hiz %.0f"), bKiz ? TEXT("kiz") : TEXT("oyuncu"), Hiz);
+		UGameplayStatics::PlaySoundAtLocation(WorldContextObject, Ses, Location, Seviye * CVarAdimSeviye.GetValueOnGameThread() * FMath::RandRange(0.8f, 1.f), FMath::RandRange(0.94f, 1.05f));
+		return;
+	}
+	const TArray&lt;FString&gt; Pool = {
+		TEXT("/Game/Audio/SFX/footstep_wood_000.footstep_wood_000"),
+		TEXT("/Game/Audio/SFX/footstep_wood_001.footstep_wood_001"),
+		TEXT("/Game/Audio/SFX/footstep_wood_002.footstep_wood_002"),
+		TEXT("/Game/Audio/SFX/footstep_wood_003.footstep_wood_003"),
+		TEXT("/Game/Audio/SFX/footstep_wood_004.footstep_wood_004"),
+	};
+	PlayRandomFromPool(WorldContextObject, Pool, Location, 0.92f, 1.08f, 0.4f);   // 07.12: 0.85 -&gt; 0.4 (tak tak sesleri cok belirgindi)
+}
+
+// 31.12: kısa ve net. Açılışta kol sesi hemen, kapanışta tek çarpma kapı çerçeveye değdiği anda çalar. Karakol ve mezbaha metal,
+// ötekiler ahşap. Üçer çeşit, art arda aynısı çalmaz. Uzaklıkla sönme ses varlığının kendisinde.
+static bool KapiSesiCal(UObject* Baglam, const FVector&amp; Konum, bool bAcilis, bool bMetal)
+{
+	static int32 Son[2] = { 0, 0 };
+	int32&amp; S = Son[bAcilis ? 0 : 1];
+	S = (S + FMath::RandRange(1, 2)) % 3;
+	const FString Ad = FString::Printf(TEXT("Ka_%s_%s_%d"), bMetal ? TEXT("Metal") : TEXT("Ahsap"), bAcilis ? TEXT("Ac") : TEXT("Kapat"), S);
+	USoundBase* Ses = LoadObject&lt;USoundBase&gt;(nullptr, *FString::Printf(TEXT("/Game/Audio/Harita/%s.%s"), *Ad, *Ad), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Ses) { return false; }
+
+	const float Seviye = bAcilis ? 0.7f : 0.85f;
+	const float Perde = FMath::RandRange(0.97f, 1.03f);
+	const AActor* Kapi = Cast&lt;AActor&gt;(Baglam);
+	UTimelineComponent* Cizelge = Kapi ? Kapi-&gt;FindComponentByClass&lt;UTimelineComponent&gt;() : nullptr;
+	// Dönüş eğrisi 0,85 sn'de bitiyor, çizelge 1,5 sn: geri sararken kapı ilk 0,65 sn kıpırdamıyordu. O boşluğu atla.
+	if (!bAcilis &amp;&amp; Cizelge &amp;&amp; Cizelge-&gt;IsReversing() &amp;&amp; Cizelge-&gt;GetPlaybackPosition() &gt; 0.86f)
+	{
+		Cizelge-&gt;SetPlaybackPosition(0.86f, false);
+	}
+	const float Kalan = (!bAcilis &amp;&amp; Cizelge &amp;&amp; Cizelge-&gt;IsPlaying()) ? Cizelge-&gt;GetPlaybackPosition() / FMath::Max(0.1f, Cizelge-&gt;GetPlayRate()) : 0.f;
+	if (Kalan &lt; 0.03f)
+	{
+		UGameplayStatics::PlaySoundAtLocation(Baglam, Ses, Konum, Seviye, Perde);
+		return true;
+	}
+	// Çizelge geri sarıp sıfıra varınca kapı çerçevede. Bu arada yeniden açıldıysa çarpma da olmaz.
+	FTimerHandle T;
+	Kapi-&gt;GetWorldTimerManager().SetTimer(T, FTimerDelegate::CreateWeakLambda(Baglam, [Baglam, Ses = TStrongObjectPtr&lt;USoundBase&gt;(Ses), Konum, Seviye, Perde, Cizelge = TWeakObjectPtr&lt;const UTimelineComponent&gt;(Cizelge)]()
+	{
+		if (Cizelge.IsValid() &amp;&amp; Cizelge-&gt;GetPlaybackPosition() &lt; 0.2f)
+		{
+			UGameplayStatics::PlaySoundAtLocation(Baglam, Ses.Get(), Konum, Seviye, Perde);
+		}
+	}), FMath::Max(0.01f, Kalan - 0.02f), false);
+	return true;
+}
+
+void UAudioFunctionLibrary::PlayDoorOpenSound(UObject* WorldContextObject, FVector Location)
+{
+	const int32 Harita = HaritaNo(WorldContextObject);
+	if (KapiSesiCal(WorldContextObject, Location, true, Harita == 1 || Harita == 2)) { return; }
+	const TArray&lt;FString&gt; Pool = {
+		TEXT("/Game/Audio/SFX/doorOpen_1.doorOpen_1"),
+		TEXT("/Game/Audio/SFX/doorOpen_2.doorOpen_2"),
+	};
+	PlayRandomFromPool(WorldContextObject, Pool, Location, 0.97f, 1.03f, 0.45f);
+}
+
+void UAudioFunctionLibrary::PlayDoorCloseSound(UObject* WorldContextObject, FVector Location)
+{
+	const int32 Harita = HaritaNo(WorldContextObject);
+	if (KapiSesiCal(WorldContextObject, Location, false, Harita == 1 || Harita == 2)) { return; }
+	const TArray&lt;FString&gt; Pool = {
+		TEXT("/Game/Audio/SFX/doorClose_1.doorClose_1"),
+		TEXT("/Game/Audio/SFX/doorClose_2.doorClose_2"),
+	};
+	PlayRandomFromPool(WorldContextObject, Pool, Location, 0.97f, 1.03f, 0.45f);
+}
+
+void UAudioFunctionLibrary::PlayKeyPickupSound(UObject* WorldContextObject, FVector Location)
+{
+	const TArray&lt;FString&gt; Pool = {
+		TEXT("/Game/Audio/SFX/metalClick.metalClick"),
+		TEXT("/Game/Audio/SFX/handleCoins.handleCoins"),
+		TEXT("/Game/Audio/SFX/handleCoins2.handleCoins2"),
+	};
+	PlayRandomFromPool(WorldContextObject, Pool, Location, 0.95f, 1.05f, 1.0f);
+}
+
+void UAudioFunctionLibrary::PlayKeyDropSound(UObject* WorldContextObject, FVector Location)
+{
+	const TArray&lt;FString&gt; Pool = {
+		TEXT("/Game/Audio/SFX/impactMetal_light_000.impactMetal_light_000"),
+		TEXT("/Game/Audio/SFX/impactMetal_light_001.impactMetal_light_001"),
+		TEXT("/Game/Audio/SFX/impactMetal_medium_000.impactMetal_medium_000"),
+		TEXT("/Game/Audio/SFX/impactMetal_medium_001.impactMetal_medium_001"),
+	};
+	PlayRandomFromPool(WorldContextObject, Pool, Location, 0.95f, 1.05f, 1.0f);
+}
+
+void UAudioFunctionLibrary::PlayGenericPickupSound(UObject* WorldContextObject, FVector Location)
+{
+	const TArray&lt;FString&gt; Pool = {
+		TEXT("/Game/Audio/SFX/AnahtarTopla.AnahtarTopla"),
+	};
+
+	if (Pool.Num() == 0)
+	{
+		return;
+	}
+
+	const int32 Index = FMath::RandRange(0, Pool.Num() - 1);
+	USoundBase* Sound = LoadObject&lt;USoundBase&gt;(nullptr, *Pool[Index]);
+	if (!Sound)
+	{
+		return;
+	}
+
+	// Played as a 2D UI-style cue (not 3D-attenuated) so it's always clearly audible, regardless of distance.
+	UGameplayStatics::PlaySound2D(WorldContextObject, Sound, 1.3f, 1.0f);
+}
+
+// ─── Tek varlık / katmanlı çalma yardımcıları ────────────────────────────────
+
+FVector UAudioFunctionLibrary::BaglamKonumu(UObject* WorldContextObject)
+{
+	if (const AActor* Sahip = Cast&lt;AActor&gt;(WorldContextObject))
+	{
+		return Sahip-&gt;GetActorLocation();
+	}
+	return FVector::ZeroVector;
+}
+
+void UAudioFunctionLibrary::Cal(UObject* WorldContextObject, const FString&amp; AssetPath, float Volume, float Pitch, bool b2D, FVector Location)
+{
+	USoundBase* Sound = LoadObject&lt;USoundBase&gt;(nullptr, *AssetPath);
+	if (!Sound)
+	{
+		UE_LOG(LogAudioFunctionLibrary, Warning, TEXT("Ses bulunamadi: %s"), *AssetPath);
+		return;
+	}
+
+	if (b2D)
+	{
+		UGameplayStatics::PlaySound2D(WorldContextObject, Sound, Volume, Pitch);
+	}
+	else
+	{
+		UGameplayStatics::PlaySoundAtLocation(WorldContextObject, Sound, Location, Volume, Pitch);
+	}
+}
+
+void UAudioFunctionLibrary::GecikmeliCal(UObject* WorldContextObject, const FString&amp; AssetPath, float Gecikme, float Volume, float Pitch, bool b2D, FVector Location)
+{
+	UWorld* Dunya = GEngine ? GEngine-&gt;GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!Dunya || Gecikme &lt;= 0.0f)
+	{
+		// Zamanlayıcı kurulamıyorsa ses hiç kaybolmasın, hemen çalsın.
+		Cal(WorldContextObject, AssetPath, Volume, Pitch, b2D, Location);
+		return;
+	}
+
+	// Handle yerel olabilir; zamanlayıcı yine kurulur (handle yalnızca iptal içindir).
+	FTimerHandle Handle;
+	Dunya-&gt;GetTimerManager().SetTimer(Handle,
+		FTimerDelegate::CreateWeakLambda(WorldContextObject,
+			[WorldContextObject, AssetPath, Volume, Pitch, b2D, Location]()
+			{
+				Cal(WorldContextObject, AssetPath, Volume, Pitch, b2D, Location);
+			}),
+		Gecikme, false);
+}
+
+// ─── Oyun olaylarının sesleri ────────────────────────────────────────────────
+
+void UAudioFunctionLibrary::PlayKasaAcilmaSesi(UObject* WorldContextObject)
+{
+	const FVector Konum = BaglamKonumu(WorldContextObject);
+	// 1) ağır kilit dili, 2) biraz sonra gıcırdayarak açılan kapak
+	Cal(WorldContextObject, TEXT("/Game/Audio/SFX/metalLatch.metalLatch"), 1.0f, 0.78f, false, Konum);
+	GecikmeliCal(WorldContextObject, TEXT("/Game/Audio/SFX/doorOpen_2.doorOpen_2"), 0.22f, 0.8f, 0.80f, false, Konum);
+}
+
+void UAudioFunctionLibrary::PlayMuhurlemeSesi(UObject* WorldContextObject)
+{
+	const FVector Konum = BaglamKonumu(WorldContextObject);
+	// 1) kilidin çevrilmesi, 2) üstüne oturan ağır sürgü
+	Cal(WorldContextObject, TEXT("/Game/ResidentHorrorV1/Audio/WavFiles/WAV_door-lock-43124.WAV_door-lock-43124"), 1.1f, 0.92f, false, Konum);
+	GecikmeliCal(WorldContextObject, TEXT("/Game/Audio/SFX/metalLatch.metalLatch"), 0.30f, 0.9f, 0.72f, false, Konum);
+}
+
+void UAudioFunctionLibrary::PlayEnvanterAcilmaSesi(UObject* WorldContextObject)
+{
+	const TArray&lt;FString&gt; Havuz = {
+		TEXT("/Game/assetler/Notlar/Sesler/bookFlip1.bookFlip1"),
+		TEXT("/Game/assetler/Notlar/Sesler/bookFlip2.bookFlip2"),
+	};
+	const int32 Index = FMath::RandRange(0, Havuz.Num() - 1);
+	Cal(WorldContextObject, Havuz[Index], 0.8f, FMath::RandRange(0.96f, 1.04f), true, FVector::ZeroVector);
+}
+
+void UAudioFunctionLibrary::PlayEnvanterKapanmaSesi(UObject* WorldContextObject)
+{
+	Cal(WorldContextObject, TEXT("/Game/assetler/Notlar/Sesler/bookFlip3.bookFlip3"), 0.8f, 0.90f, true, FVector::ZeroVector);
+}
+
+void UAudioFunctionLibrary::PlayFenerSesi(UObject* WorldContextObject, bool bAcik)
+{
+	// 30.11: gerçek el feneri tıkları (freesound CC0): açma ve kapama ayrı kayıt. Elimizde olduğu için 2D.
+	// Kayıtlar yüklenemezse eski metal tıka düşer.
+	const TCHAR* Yol = bAcik ? TEXT("/Game/Audio/SFX/Fener_Ac.Fener_Ac") : TEXT("/Game/Audio/SFX/Fener_Kapat.Fener_Kapat");
+	if (LoadObject&lt;USoundBase&gt;(nullptr, Yol))
+	{
+		Cal(WorldContextObject, Yol, 0.85f, 1.0f, true, FVector::ZeroVector);
+		return;
+	}
+	Cal(WorldContextObject, TEXT("/Game/Audio/SFX/metalClick.metalClick"),
+		bAcik ? 0.7f : 0.6f, bAcik ? 1.15f : 0.85f, true, FVector::ZeroVector);
+}
+
+
+// ===== Yönlü (3B / binaural) ses =====
+
+UAudioComponent* UAudioFunctionLibrary::PlayDirectionalSound(UObject* WorldContextObject, USoundBase* Ses, float AciDerece, float Mesafe, float Seviye, float Yukseklik, float Perde, bool bBinaural, bool bArkadanBoguklastir)
+{
+	UWorld* Dunya = GEngine ? GEngine-&gt;GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!Dunya || !Ses || Dunya-&gt;GetNetMode() == NM_DedicatedServer)
+	{
+		return nullptr;
+	}
+	APlayerController* PC = Dunya-&gt;GetFirstPlayerController();
+	if (!PC)
+	{
+		return nullptr;
+	}
+
+	// Dinleyici = kamera (oyuncunun kulakları). Açı kameranın yönüne göre ölçülür: 0 ön, +90 sağ, 180 arka.
+	FVector KamKonum = FVector::ZeroVector;
+	FRotator KamRot = FRotator::ZeroRotator;
+	if (PC-&gt;PlayerCameraManager)
+	{
+		KamKonum = PC-&gt;PlayerCameraManager-&gt;GetCameraLocation();
+		KamRot = PC-&gt;PlayerCameraManager-&gt;GetCameraRotation();
+	}
+	else
+	{
+		PC-&gt;GetPlayerViewPoint(KamKonum, KamRot);
+	}
+	const float Uzaklik = FMath::Max(30.0f, Mesafe);
+	const float YukRad = FMath::DegreesToRadians(FMath::Clamp(Yukseklik, -80.0f, 80.0f));
+	const FVector YatayYon = FRotator(0.0f, KamRot.Yaw + AciDerece, 0.0f).Vector();
+	const FVector Konum = KamKonum + YatayYon * (Uzaklik * FMath::Cos(YukRad)) + FVector(0.0f, 0.0f, Uzaklik * FMath::Sin(YukRad));
+
+	// Sönüm: ses yakınken (Mesafe * 1.5'a kadar) kısılmaz, sonra yumuşakça söner; uzamsallaştırma açık.
+	USoundAttenuation* Sonum = NewObject&lt;USoundAttenuation&gt;(GetTransientPackage(), NAME_None, RF_Transient);
+	FSoundAttenuationSettings&amp; A = Sonum-&gt;Attenuation;
+	A.bAttenuate = true;
+	A.bSpatialize = true;
+	A.AttenuationShape = EAttenuationShape::Sphere;
+	A.AttenuationShapeExtents = FVector(FMath::Max(Uzaklik * 1.5f, 200.0f), 0.0f, 0.0f);
+	A.FalloffDistance = 800.0f;
+	A.SpatializationAlgorithm = bBinaural ? ESoundSpatializationAlgorithm::SPATIALIZATION_HRTF : ESoundSpatializationAlgorithm::SPATIALIZATION_Default;
+
+	UAudioComponent* Bilesen = UGameplayStatics::SpawnSoundAtLocation(Dunya, Ses, Konum, FRotator::ZeroRotator, Seviye, Perde, 0.0f, Sonum, nullptr, true);
+	if (Bilesen &amp;&amp; bArkadanBoguklastir)
+	{
+		// Arka = 1 (180 derece), yan = 0, ön = 0: arkadan geldikçe tizler kısılır (6.5 kHz'e kadar).
+		const float Arkada = FMath::Clamp(-FMath::Cos(FMath::DegreesToRadians(AciDerece)), 0.0f, 1.0f);
+		if (Arkada &gt; 0.05f)
+		{
+			Bilesen-&gt;SetLowPassFilterEnabled(true);
+			Bilesen-&gt;SetLowPassFilterFrequency(FMath::Lerp(20000.0f, 6500.0f, Arkada));
+		}
+	}
+	return Bilesen;
+}
+
+// Dünya konumundaki kaynağın yönünü kulağa taşır (kameraya göre): sağ/sol/arka/yukarı/aşağı korunur, mesafe sıkıştırılır.
+UAudioComponent* UAudioFunctionLibrary::PlaySoundFromWorldDirection(UObject* WorldContextObject, USoundBase* Ses, FVector KaynakKonum, float Seviye, float MinMesafe, float MaxMesafe, float UzaklikOlcegi, float UzaklikSonumu, float Perde, bool bBinaural, bool bArkadanBoguklastir)
+{
+	UWorld* Dunya = GEngine ? GEngine-&gt;GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!Dunya || !Ses || Dunya-&gt;GetNetMode() == NM_DedicatedServer)
+	{
+		return nullptr;
+	}
+	APlayerController* PC = Dunya-&gt;GetFirstPlayerController();
+	if (!PC)
+	{
+		return nullptr;
+	}
+	FVector KamKonum = FVector::ZeroVector;
+	FRotator KamRot = FRotator::ZeroRotator;
+	if (PC-&gt;PlayerCameraManager)
+	{
+		KamKonum = PC-&gt;PlayerCameraManager-&gt;GetCameraLocation();
+		KamRot = PC-&gt;PlayerCameraManager-&gt;GetCameraRotation();
+	}
+	else
+	{
+		PC-&gt;GetPlayerViewPoint(KamKonum, KamRot);
+	}
+
+	FVector Yon = KaynakKonum - KamKonum;
+	const float Gercek = Yon.Size();
+	if (Gercek &lt; 1.0f)
+	{
+		Yon = KamRot.Vector();   // tam üstümüzde: yön belirsiz, öne koy
+	}
+	else
+	{
+		Yon /= Gercek;
+	}
+	const float Uzaklik = FMath::Clamp(MinMesafe + Gercek * UzaklikOlcegi, FMath::Min(MinMesafe, MaxMesafe), FMath::Max(MinMesafe, MaxMesafe));
+	const FVector Konum = KamKonum + Yon * Uzaklik;
+
+	// Gerçek uzaklığa göre seviye: UzaklikSonumu'nda yarıya iner (0 = sönüm yok).
+	const float Sonum = UzaklikSonumu &gt; 1.0f ? 1.0f / (1.0f + Gercek / UzaklikSonumu) : 1.0f;
+
+	USoundAttenuation* At = NewObject&lt;USoundAttenuation&gt;(GetTransientPackage(), NAME_None, RF_Transient);
+	FSoundAttenuationSettings&amp; A = At-&gt;Attenuation;
+	A.bAttenuate = true;
+	A.bSpatialize = true;
+	A.AttenuationShape = EAttenuationShape::Sphere;
+	A.AttenuationShapeExtents = FVector(FMath::Max(Uzaklik * 1.5f, 200.0f), 0.0f, 0.0f);
+	A.FalloffDistance = 800.0f;
+	A.SpatializationAlgorithm = bBinaural ? ESoundSpatializationAlgorithm::SPATIALIZATION_HRTF : ESoundSpatializationAlgorithm::SPATIALIZATION_Default;
+
+	UAudioComponent* Bilesen = UGameplayStatics::SpawnSoundAtLocation(Dunya, Ses, Konum, FRotator::ZeroRotator, Seviye * Sonum, Perde, 0.0f, At, nullptr, true);
+	if (Bilesen &amp;&amp; bArkadanBoguklastir)
+	{
+		// Arkada = kameranın ileri yönüyle kaynak yönü zıt: tizler kısılır (6.5 kHz'e kadar).
+		const float Arkada = FMath::Clamp(-FVector::DotProduct(KamRot.Vector(), Yon), 0.0f, 1.0f);
+		if (Arkada &gt; 0.05f)
+		{
+			Bilesen-&gt;SetLowPassFilterEnabled(true);
+			Bilesen-&gt;SetLowPassFilterFrequency(FMath::Lerp(20000.0f, 6500.0f, Arkada));
+		}
+	}
+	return Bilesen;
+}
+
+#if !UE_BUILD_SHIPPING
+// TEST KOMUTU: mahzen.YonluSes &lt;aci&gt; [mesafe] [yukseklik] [ses varlik yolu]
+// Örnek: mahzen.YonluSes 150 150  (sağ-arkadan, 1.5 m). Varsayılan ses: AnaMenu_Gicirti1. Yalnız non-shipping.
+static FAutoConsoleCommandWithWorldAndArgs GYonluSesKomutu(
+	TEXT("mahzen.YonluSes"),
+	TEXT("mahzen.YonluSes &lt;aci&gt; [mesafe] [yukseklik] [varlik yolu]: sesi kameraya gore aciyla calar (0 on, 90 sag, 180 arka, -90 sol)."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray&lt;FString&gt;&amp; Args, UWorld* W)
+	{
+		const float Aci = Args.Num() &gt; 0 ? FCString::Atof(*Args[0]) : 150.0f;
+		const float Mesafe = Args.Num() &gt; 1 ? FCString::Atof(*Args[1]) : 150.0f;
+		const float Yukseklik = Args.Num() &gt; 2 ? FCString::Atof(*Args[2]) : 0.0f;
+		const FString Yol = Args.Num() &gt; 3 ? Args[3] : FString(TEXT("/Game/Audio/Uretilen/AnaMenu_Gicirti1.AnaMenu_Gicirti1"));
+		USoundBase* Ses = LoadObject&lt;USoundBase&gt;(nullptr, *Yol);
+		if (!Ses)
+		{
+			UE_LOG(LogTemp, Display, TEXT("mahzen.YonluSes: ses yuklenemedi: %s"), *Yol);
+			return;
+		}
+		UAudioComponent* B = UAudioFunctionLibrary::PlayDirectionalSound(W, Ses, Aci, Mesafe, 0.9f, Yukseklik);
+		UE_LOG(LogTemp, Display, TEXT("mahzen.YonluSes: aci=%.0f mesafe=%.0f yukseklik=%.0f ses=%s -&gt; %s"), Aci, Mesafe, Yukseklik, *Ses-&gt;GetName(), B ? TEXT("calindi") : TEXT("calinmadi"));
+	}));
+#endif
+void UAudioFunctionLibrary::PlayDoorLockedSound(UObject* WorldContextObject, FVector Konum)
+{
+	{
+		if (USoundBase* Ses = HaritaSesi(FMath::RandBool() ? TEXT("Ka_Kilitli_0") : TEXT("Ka_Kilitli_1"))) { UGameplayStatics::PlaySoundAtLocation(WorldContextObject, Ses, Konum, 0.8f, FMath::RandRange(0.95f, 1.05f)); return; }
+	}
+	// kilitli kapı: iki kısa metal tıkırtısı
+	Cal(WorldContextObject, TEXT("/Game/Audio/SFX/metalClick.metalClick"), 0.9f, 0.85f, false, Konum);
+	GecikmeliCal(WorldContextObject, TEXT("/Game/Audio/SFX/metalClick.metalClick"), 0.16f, 0.8f, 0.78f, false, Konum);
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="Asansor.h.html">Önceki: Asansor.h</a><a href="AudioFunctionLibrary.h.html">Sonraki: AudioFunctionLibrary.h</a></div></main></body></html>

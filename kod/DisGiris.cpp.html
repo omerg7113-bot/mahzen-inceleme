@@ -1,0 +1,93 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>DisGiris.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="DevourHud.h.html">Önceki: DevourHud.h</a><a href="DisGiris.h.html">Sonraki: DisGiris.h</a></div><h1>DisGiris.cpp <small>93 satır</small></h1><pre>#include "DisGiris.h"
+
+#include "AIController.h"
+#include "BrainComponent.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "MahzenHarita.h"
+#include "MyCharacter.h"
+
+void UDisGiris::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	UWorld* W = GetWorld();
+	if (Asama == 2 || !W || W-&gt;GetNetMode() == NM_Client) { return; }
+	const UMahzenHaritaAltSistemi* H = W-&gt;GetSubsystem&lt;UMahzenHaritaAltSistemi&gt;();
+	if (!H || !H-&gt;Hazir()) { return; }
+
+	Sayac -= Dt;
+	if (Sayac &gt; 0.f) { return; }
+	Sayac = 0.25f;
+
+	int32 Avluda = 0, Iceride = 0;
+	for (FConstPlayerControllerIterator It = W-&gt;GetPlayerControllerIterator(); It; ++It)
+	{
+		const APawn* P = It-&gt;Get() ? It-&gt;Get()-&gt;GetPawn() : nullptr;
+		if (!P) { continue; }
+		const int32 B = H-&gt;BolgeNo(P-&gt;GetActorLocation());
+		if (B == INDEX_NONE) { continue; }
+		(H-&gt;BolgeAdi(B).StartsWith(TEXT("Dış avlu")) ? Avluda : Iceride)++;
+	}
+	if (Avluda + Iceride == 0) { return; }
+
+	if (Asama == 0)
+	{
+		Asama = Iceride &gt; 0 ? 2 : 1;
+		if (Asama == 1) { UE_LOG(LogTemp, Display, TEXT("DisGiris: oyuncu avluda, kiz bekliyor")); }
+	}
+	if (Asama != 1) { return; }
+
+	IceriSure = Iceride &gt; 0 ? IceriSure + 0.25f : 0.f;
+	if (IceriSure &gt; 1.f)
+	{
+		KiziDondur(false);
+		Asama = 2;
+		UE_LOG(LogTemp, Display, TEXT("DisGiris: iceri girildi, oyun basladi"));
+		return;
+	}
+	KiziDondur(true);   // sonradan doğan kız da yakalansın
+}
+
+/** ADisMekanYonetici::KiziDondur ile aynı yöntem (ev bahçesinde sınandı). */
+void UDisGiris::KiziDondur(bool bDondur)
+{
+	if (bDondur)
+	{
+		for (TActorIterator&lt;AMyCharacter&gt; It(GetWorld()); It; ++It)
+		{
+			ACharacter* C = *It;
+			if (!Kizlar.ContainsByPredicate([C](const FKayit&amp; K) { return K.Kiz.Get() == C; }))
+			{
+				FKayit K; K.Kiz = C; K.bGizliydi = C-&gt;IsHidden();
+				Kizlar.Add(K);
+			}
+		}
+	}
+	for (const FKayit&amp; K : Kizlar)
+	{
+		ACharacter* C = K.Kiz.Get();
+		if (!C) { continue; }
+		C-&gt;SetActorHiddenInGame(bDondur ? true : K.bGizliydi);
+		C-&gt;SetActorEnableCollision(!bDondur);
+		C-&gt;SetActorTickEnabled(!bDondur);
+		C-&gt;CustomTimeDilation = bDondur ? 0.0001f : 1.f;
+		if (UCharacterMovementComponent* M = C-&gt;GetCharacterMovement())
+		{
+			if (bDondur) { M-&gt;DisableMovement(); }
+			else { M-&gt;SetMovementMode(MOVE_Walking); }
+		}
+		if (AAIController* AI = Cast&lt;AAIController&gt;(C-&gt;GetController()))
+		{
+			if (bDondur) { AI-&gt;StopMovement(); }
+			if (UBrainComponent* B = AI-&gt;GetBrainComponent())
+			{
+				if (bDondur) { B-&gt;PauseLogic(TEXT("DisGiris")); }
+				else { B-&gt;ResumeLogic(TEXT("DisGiris")); }
+			}
+			AI-&gt;SetActorTickEnabled(!bDondur);
+		}
+	}
+	if (!bDondur) { Kizlar.Reset(); }
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="DevourHud.h.html">Önceki: DevourHud.h</a><a href="DisGiris.h.html">Sonraki: DisGiris.h</a></div></main></body></html>

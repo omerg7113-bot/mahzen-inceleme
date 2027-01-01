@@ -1,0 +1,1060 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>DisMekanYonetici.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="DisGiris.h.html">Önceki: DisGiris.h</a><a href="DisMekanYonetici.h.html">Sonraki: DisMekanYonetici.h</a></div><h1>DisMekanYonetici.cpp <small>1060 satır</small></h1><pre>#include "DisMekanYonetici.h"
+
+#include "AIController.h"
+#include "BrainComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/LocalLightComponent.h"
+#include "Components/LocalFogVolumeComponent.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/StaticMesh.h"
+#include "EtkilesimSunucu.h"
+#include "GameFramework/GameStateBase.h"
+#include "InputCoreTypes.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "HayvanSahnesi.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "MyCharacter.h"
+#include "Net/UnrealNetwork.h"
+#include "OyunDurumu.h"
+#include "Sound/SoundBase.h"
+#include "Styling/CoreStyle.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
+
+namespace
+{
+	TAutoConsoleVariable&lt;int32&gt; CVarDisBaslangic(TEXT("mahzen.DisBaslangic"), 1, TEXT("Oyun bahcede baslasin (0 = eski gibi holde)"));
+	TArray&lt;TWeakObjectPtr&lt;ADisMekanYonetici&gt;&gt; GYoneticiler;
+
+	const FVector KapiOnu(2720.f, 2050.f, 450.f);
+	const FVector KapakOnu(3285.f, 1450.f, 450.f);      // bodrum kapağı
+	const FVector HolCikisi(1450.f, 2050.f, 450.f);     // mahzen merdiveninin hole çıktığı yer
+	const FVector BahceKapisi(5000.f, 2050.f, 450.f);
+
+	bool EvDisinda(const FVector&amp; P)
+	{
+		return P.X &gt; 2675.f || P.X &lt; -290.f || P.Y &lt; 375.f || P.Y &gt; 4440.f;
+	}
+}
+
+ADisMekanYonetici::ADisMekanYonetici()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	bReplicates = true;
+	bAlwaysRelevant = true;
+
+	RootComponent = CreateDefaultSubobject&lt;USceneComponent&gt;(TEXT("Kok"));
+	RootComponent-&gt;SetMobility(EComponentMobility::Static);
+
+	auto Hism = [this](const TCHAR* Ad, bool bCarpisma, bool bGolge)
+	{
+		UHierarchicalInstancedStaticMeshComponent* C = CreateDefaultSubobject&lt;UHierarchicalInstancedStaticMeshComponent&gt;(Ad);
+		C-&gt;SetupAttachment(RootComponent);
+		C-&gt;SetMobility(EComponentMobility::Static);
+		C-&gt;SetCollisionEnabled(bCarpisma ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+		C-&gt;SetCanEverAffectNavigation(false);
+		C-&gt;CastShadow = bGolge;
+		C-&gt;LightingChannels.bChannel0 = true;
+		C-&gt;LightingChannels.bChannel1 = true;
+		return C;
+	};
+	Cam1 = Hism(TEXT("Cam1"), false, false);
+	Cam2 = Hism(TEXT("Cam2"), false, false);
+	Otlar = Hism(TEXT("Otlar"), false, false);
+	Taslar = Hism(TEXT("Taslar"), false, false);
+	Citler = Hism(TEXT("Citler"), true, true);
+	Cakillar = Hism(TEXT("Cakillar"), false, true);
+
+	static ConstructorHelpers::FObjectFinder&lt;USoundBase&gt; A(TEXT("/Game/Audio/SFX/AnahtarTopla.AnahtarTopla"));
+	static ConstructorHelpers::FObjectFinder&lt;USoundBase&gt; G(TEXT("/Game/Audio/Uretilen/AnaMenu_Gicirti1.AnaMenu_Gicirti1"));
+	static ConstructorHelpers::FObjectFinder&lt;USoundBase&gt; K(TEXT("/Game/ResidentHorrorV1/Audio/WavFiles/WAV_DoorClose.WAV_DoorClose"));
+	static ConstructorHelpers::FObjectFinder&lt;USoundBase&gt; R(TEXT("/Game/StarterContent/Audio/Starter_Wind05.Starter_Wind05"));
+	SesAnahtar = A.Object;
+	SesGicirti = G.Object;
+	SesCarpma = K.Object;
+	SesRuzgar = R.Object;
+
+	BaslangicNoktalari = { FVector(5290, 1965, 445), FVector(5290, 2130, 445), FVector(5430, 1965, 445), FVector(5430, 2130, 445) };
+	AnahtarNoktalari = { FVector(3465, 3275, 436), FVector(4100, 1130, 437), FVector(3350, 1335, 354), FVector(4415, 2930, 416), FVector(2830, 2265, 436) };
+}
+
+void ADisMekanYonetici::GetLifetimeReplicatedProps(TArray&lt;FLifetimeProperty&gt;&amp; OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ADisMekanYonetici, Asama);
+	DOREPLIFETIME(ADisMekanYonetici, AnahtarSirasi);
+	DOREPLIFETIME(ADisMekanYonetici, bUstte);
+	DOREPLIFETIME(ADisMekanYonetici, Oturan);
+	DOREPLIFETIME(ADisMekanYonetici, SalGenlikAg);
+	DOREPLIFETIME(ADisMekanYonetici, SalBaslangic);
+}
+
+void ADisMekanYonetici::BeginPlay()
+{
+	Super::BeginPlay();
+	GYoneticiler.RemoveAll([](const TWeakObjectPtr&lt;ADisMekanYonetici&gt;&amp; Y) { return !Y.IsValid(); });
+	GYoneticiler.Add(this);
+	bKayittan = UOyunDurumu::BeklemedeMi();
+	// Hayvanlar yalnız görsel/ses: her makine kendi sahnesini kurar.
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		GetWorld()-&gt;SpawnActor&lt;AHayvanSahnesi&gt;();
+	}
+	Dogus = GetWorld()-&gt;GetRealTimeSeconds();
+
+	float EnYogun = -1.f;
+	for (TActorIterator&lt;AExponentialHeightFog&gt; It(GetWorld()); It; ++It)
+	{
+		UExponentialHeightFogComponent* C = It-&gt;GetComponent();
+		if (C &amp;&amp; C-&gt;IsVisible() &amp;&amp; C-&gt;FogDensity &gt; EnYogun)
+		{
+			EnYogun = C-&gt;FogDensity;
+			Sis = C;
+		}
+	}
+	if (Sis.IsValid())
+	{
+		SisAsilYogunluk = Sis-&gt;FogDensity;
+		SisAsilRenk = Sis-&gt;FogInscatteringLuminance;
+		SisAsilSonum = Sis-&gt;VolumetricFogExtinctionScale;
+		SisAsilAlbedo = Sis-&gt;VolumetricFogAlbedo;
+	}
+}
+
+void ADisMekanYonetici::EndPlay(const EEndPlayReason::Type Sebep)
+{
+	ArayuzSil();
+	GYoneticiler.Remove(this);
+	Super::EndPlay(Sebep);
+}
+
+bool ADisMekanYonetici::Bekliyor(const UWorld* W)
+{
+	for (const TWeakObjectPtr&lt;ADisMekanYonetici&gt;&amp; Y : GYoneticiler)
+	{
+		if (Y.IsValid() &amp;&amp; Y-&gt;GetWorld() == W)
+		{
+			return Y-&gt;Asama != EDisAsama::Karar &amp;&amp; Y-&gt;Asama != EDisAsama::Bitti;
+		}
+	}
+	return false;
+}
+
+void ADisMekanYonetici::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	Gecen += DeltaSeconds;
+	AsamaSuresi += DeltaSeconds;
+	if (HasAuthority())
+	{
+		SunucuTick(DeltaSeconds);
+	}
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		YerelTick(DeltaSeconds);
+	}
+	SalincakKonumla(DeltaSeconds);
+	KapaklarTick(DeltaSeconds);
+}
+
+void ADisMekanYonetici::Oyuncular(TArray&lt;APawn*&gt;&amp; Out) const
+{
+	for (TActorIterator&lt;APawn&gt; It(GetWorld()); It; ++It)
+	{
+		if (It-&gt;GetPlayerState() &amp;&amp; !It-&gt;GetPlayerState()-&gt;IsABot() &amp;&amp; !It-&gt;IsA&lt;AMyCharacter&gt;())
+		{
+			Out.Add(*It);
+		}
+	}
+}
+
+void ADisMekanYonetici::AsamaAyarla(EDisAsama Yeni)
+{
+	if (Asama == Yeni)
+	{
+		return;
+	}
+	Asama = Yeni;
+	UE_LOG(LogTemp, Log, TEXT("DisMekan: asama %d"), static_cast&lt;int32&gt;(Yeni));
+	OnRep_Asama();
+	ForceNetUpdate();
+}
+
+void ADisMekanYonetici::OnRep_Asama()
+{
+	AsamaSuresi = 0.f;
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	if (Asama == EDisAsama::AnahtarVar &amp;&amp; SesAnahtar &amp;&amp; AnahtarNoktalari.IsValidIndex(AnahtarSirasi))
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, SesAnahtar, AnahtarNoktalari[AnahtarSirasi], 1.2f);
+	}
+	else if (Asama == EDisAsama::KapiAcik &amp;&amp; SesGicirti)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, SesGicirti, KapakOnu, 1.8f, 0.72f);
+	}
+	else if (Asama == EDisAsama::Kapandi &amp;&amp; SesCarpma)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, SesCarpma, FVector(2780, 1450, 300), 2.5f, 0.7f);
+	}
+}
+
+void ADisMekanYonetici::SunucuTick(float Dt)
+{
+	if (Asama == EDisAsama::Bitti)
+	{
+		return;
+	}
+	TArray&lt;APawn*&gt; P;
+	Oyuncular(P);
+
+	if (Asama == EDisAsama::Karar)
+	{
+		if (CVarDisBaslangic.GetValueOnGameThread() == 0 || UOyunDurumu::Mod() != EOyunModu::Oynanis || AnahtarNoktalari.Num() == 0)
+		{
+			return;
+		}
+		// Anahtar dağıtımı ve çözülebilirlik denetimi (BeginPlay + 1 sn) oyuncu içerideyken bitsin.
+		if (GetWorld()-&gt;GetRealTimeSeconds() - Dogus &lt; 2.5 || P.Num() == 0 || UOyunDurumu::BeklemedeMi())
+		{
+			return;
+		}
+		// Kayıttan devam: yalnız kayıt bahçedeyken alınmışsa giriş akışı yeniden kurulur.
+		if (bKayittan &amp;&amp; !EvDisinda(P[0]-&gt;GetActorLocation()) &amp;&amp; P[0]-&gt;GetActorLocation().Z &gt; 300.f)
+		{
+			AsamaAyarla(EDisAsama::Bitti);
+			return;
+		}
+		AnahtarSirasi = FMath::RandRange(0, AnahtarNoktalari.Num() - 1);
+		AsamaAyarla(EDisAsama::AnahtarAra);
+	}
+
+	KiziDondur(true);
+
+	// Sonradan katılanlar dahil, kapı kapanana kadar her oyuncu bir kez bahçeye alınır.
+	if (Asama != EDisAsama::Kapandi)
+	{
+		for (FConstPlayerControllerIterator It = GetWorld()-&gt;GetPlayerControllerIterator(); It; ++It)
+		{
+			APlayerController* PC = It-&gt;Get();
+			APawn* Piyon = PC ? PC-&gt;GetPawn() : nullptr;
+			if (!Piyon || Isinlananlar.Contains(PC) || !BaslangicNoktalari.Num())
+			{
+				continue;
+			}
+			const FVector Yer = BaslangicNoktalari[Isinlananlar.Num() % BaslangicNoktalari.Num()];
+			const FRotator Bakis(0.f, 180.f, 0.f);
+			Piyon-&gt;TeleportTo(Yer, Bakis, false, true);
+			PC-&gt;SetControlRotation(Bakis);
+			PC-&gt;ClientSetRotation(Bakis, true);
+			Isinlananlar.Add(PC);
+		}
+	}
+
+	if (Asama == EDisAsama::AnahtarAra)
+	{
+		const FVector Anahtar = AnahtarNoktalari[AnahtarSirasi];
+		for (APawn* Y : P)
+		{
+			const FVector F = Y-&gt;GetActorLocation() - Anahtar;
+			if (F.Size2D() &lt; 135.f &amp;&amp; FMath::Abs(F.Z) &lt; 200.f)
+			{
+				AsamaAyarla(EDisAsama::AnahtarVar);
+				break;
+			}
+		}
+	}
+	else if (Asama == EDisAsama::AnahtarVar)
+	{
+		for (APawn* Y : P)
+		{
+			if (FVector::Dist2D(Y-&gt;GetActorLocation(), KapakOnu) &lt; 200.f &amp;&amp; Y-&gt;GetActorLocation().Z &gt; 380.f)
+			{
+				AsamaAyarla(EDisAsama::KapiAcik);
+				break;
+			}
+		}
+	}
+	else if (Asama == EDisAsama::KapiAcik)
+	{
+		// herkes mahzene inince bahçe kapağı tepelerinde kapanır
+		auto Asagida = [](const APawn* Y) { const FVector L = Y-&gt;GetActorLocation(); return L.Z &lt; 300.f &amp;&amp; L.X &lt; 2660.f; };
+		int32 Iceride = 0;
+		for (APawn* Y : P) { Iceride += Asagida(Y) ? 1 : 0; }
+		if (Iceride &gt; 0 &amp;&amp; IlkGirisSure &lt; 0.f) { IlkGirisSure = 0.f; }
+		if (IlkGirisSure &gt;= 0.f) { IlkGirisSure += Dt; }
+		IcerideSure = (P.Num() &gt; 0 &amp;&amp; Iceride == P.Num()) ? IcerideSure + Dt : 0.f;
+		if (IlkGirisSure &gt; 40.f)   // bahçede oyalanan aşağı çekilir
+		{
+			int32 i = 0;
+			for (APawn* Y : P)
+			{
+				if (!Asagida(Y))
+				{
+					if (Y == Oturan) { SalincakKomut(Y, 2); }
+					Y-&gt;TeleportTo(FVector(2470.f, 1420.f + 70.f * (i++ % 3), 137.f), FRotator(0.f, 180.f, 0.f), false, true);
+				}
+			}
+		}
+		if (IcerideSure &gt; 1.2f)
+		{
+			KapandiSure = 0.f;
+			bUstte = false;
+			IlkUstSure = -1.f;
+			UstteSure = 0.f;
+			AsamaAyarla(EDisAsama::Kapandi);
+		}
+	}
+	else if (Asama == EDisAsama::Kapandi)
+	{
+		if (!bUstte)
+		{
+			// mahzende süre sınırı yok; kız ancak herkes hole çıktıktan sonra saymaya başlar
+			auto Yukarida = [](const APawn* Y) { return Y-&gt;GetActorLocation().Z &gt; 420.f &amp;&amp; !EvDisinda(Y-&gt;GetActorLocation()); };
+			int32 Ust = 0;
+			for (APawn* Y : P) { Ust += Yukarida(Y) ? 1 : 0; }
+			if (Ust &gt; 0 &amp;&amp; IlkUstSure &lt; 0.f) { IlkUstSure = 0.f; }
+			if (IlkUstSure &gt;= 0.f) { IlkUstSure += Dt; }
+			UstteSure = (P.Num() &gt; 0 &amp;&amp; Ust == P.Num()) ? UstteSure + Dt : 0.f;
+			if (IlkUstSure &gt; 120.f)
+			{
+				int32 i = 0;
+				for (APawn* Y : P)
+				{
+					if (!Yukarida(Y)) { Y-&gt;TeleportTo(HolCikisi + FVector(-80.f * i++, 0.f, 0.f), FRotator(0.f, 180.f, 0.f), false, true); }
+				}
+			}
+			if (UstteSure &gt; 1.5f)
+			{
+				bUstte = true;
+				KapandiSure = 0.f;
+				OnRep_Ustte();
+				ForceNetUpdate();
+			}
+		}
+		else
+		{
+			KapandiSure += Dt;
+			if (KapandiSure &gt; KizBeklemeSn)
+			{
+				KiziDondur(false);
+				AsamaAyarla(EDisAsama::Bitti);
+			}
+		}
+	}
+}
+
+void ADisMekanYonetici::OnRep_Ustte()
+{
+	if (!bUstte) { return; }
+	AsamaSuresi = 0.f;
+	if (GetNetMode() != NM_DedicatedServer &amp;&amp; SesCarpma)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, SesCarpma, FVector(1770.f, 2050.f, 360.f), 1.6f, 0.5f);   // evin derininden bir gümleme
+	}
+}
+
+// ---------------------------------------------------------------- bodrum kapağı ve hol zemin kapağı (her makinede)
+void ADisMekanYonetici::KapaklarTick(float Dt)
+{
+	const bool bBahceAcik = Asama == EDisAsama::KapiAcik;
+	KapakAci = FMath::FInterpConstantTo(KapakAci, bBahceAcik ? 106.f : 0.f, Dt, bBahceAcik ? 62.f : 380.f);
+	struct FParca { const TCHAR* Etiket; float Mentese; FVector Ofset; float Yon; };
+	const FParca Parcalar[] = {
+		{ TEXT("MZ_HatchSol"), 1360.f, FVector(0.f, 45.f, 0.f), 1.f }, { TEXT("MZ_HatchSag"), 1540.f, FVector(0.f, -45.f, 0.f), -1.f },
+		{ TEXT("MZ_KolSol"), 1360.f, FVector(159.f, 68.f, 6.5f), 1.f }, { TEXT("MZ_KolSag"), 1540.f, FVector(159.f, -68.f, 6.5f), -1.f } };
+	for (const FParca&amp; F : Parcalar)
+	{
+		if (AActor* A = Etiketli(F.Etiket))
+		{
+			const FQuat Q(FVector::ForwardVector, FMath::DegreesToRadians(KapakAci * F.Yon));
+			A-&gt;SetActorLocationAndRotation(FVector(2981.f, F.Mentese, 366.f) + Q.RotateVector(F.Ofset), Q);
+		}
+	}
+	if (AActor* K = Etiketli(TEXT("MZ_Kapak")))
+	{
+		const bool bAcik = Asama == EDisAsama::Kapandi &amp;&amp; !bUstte;
+		K-&gt;SetActorHiddenInGame(bAcik);
+		K-&gt;SetActorEnableCollision(!bAcik);
+	}
+}
+
+// ---------------------------------------------------------------- mahzendeki inceleme noktaları (yerel)
+void ADisMekanYonetici::MahzenTick(float Dt, APlayerController* PC)
+{
+	struct FNokta { FVector Yer; const TCHAR* Ad; TArray&lt;const TCHAR*&gt; Satirlar; };
+	static const TArray&lt;FNokta&gt; Noktalar = {
+		{ FVector(1880.f, 1265.f, 137.f), TEXT("Babanın panosu"), {
+			TEXT("H.: \"Bu evde bir aile yaşamamış. Tapuda bir 'cemaat' yazıyor.\""),
+			TEXT("H.: \"On oda, on kilit. Her kilidin bir mührü var.\""),
+			TEXT("H.: \"Kitaplarının kenarına ona bir ad yazmışlar: Yürüyen.\""),
+			TEXT("Altta çocuk yazısı: \"duvardaki kız üzgün.\"") } },
+		{ FVector(1420.f, 1560.f, 137.f), TEXT("Deneme masası"), {
+			TEXT("Pirinç bir lanet kabı, yanında eski bir çakmak. Altına bir kâğıt iliştirilmiş:"),
+			TEXT("\"Önce odaları açacak anahtarları bul.\""),
+			TEXT("\"Laneti kapının dışındaki kancaya as, çakmakla yak. Yanan lanet kapıyı tutar.\""),
+			TEXT("\"Odaları mühürle. Hepsi mühürlenmeden bu iş bitmez.\"") } },
+		{ FVector(1440.f, 1315.f, 137.f), TEXT("Teyp kaydı"), {
+			TEXT("(cızırtı) \"Kayıt on iki. Elif yine duvarla konuşuyor.\""),
+			TEXT("\"Saklambaç oynuyorlarmış. Ona 'ebe sensin' demiş.\""),
+			TEXT("\"Mühürleri topladık. Bir gece sustu. Sonra kapılar kendiliğinden açılmaya başladı.\""),
+			TEXT("\"Bunu dinleyen: odaları mühürle. Ben yetişemedim.\" (cızırtı)") } },
+		{ FVector(2300.f, 2170.f, 137.f), TEXT("Çocuk çizimleri"), {
+			TEXT("Üç çizim, onun üç hâli: soluk, gözcü, kızıl."),
+			TEXT("\"Göz göze gelme. Görürsen bakışını kaçır ve uzaklaş.\""),
+			TEXT("\"Her yer kızıla döndüğünde koşmak yetmez. Dolaba saklan  [V].\"") } },
+		{ FVector(2470.f, 1770.f, 137.f), TEXT("Eşya rafı"), {
+			TEXT("\"Fenerin pili sonsuz değil. Boşuna açık tutma.\""),
+			TEXT("\"Evin planı  [H]     Dolap ve çekmece  [F]     Saklanmak  [V]\"") } },
+		{ FVector(1090.f, 940.f, 137.f), TEXT("Kazan"), {
+			TEXT("Kazan hâlâ ılık. Kapağında içeriden atılmış tırnak izleri."),
+			TEXT("\"Isı kesildiği gece sesler duvarlara taşındı.\"") } },
+		{ FVector(1010.f, 2900.f, 137.f), TEXT("Elif'in odası"), {
+			TEXT("Küçük bir yatak. Sandalye kendiliğinden kıpırdamış gibi."),
+			TEXT("Duvarda aynı yazı, tekrar tekrar: \"duvardaki kız üzgün.\""),
+			TEXT("\"Anne, geceleri yatağımın altında o uyuyor.\"") } },
+		{ FVector(1636.f, 2800.f, 137.f), TEXT("Ayin çemberi"), {
+			TEXT("Mumlar yeni söndürülmüş. Burada en son kim vardı?"),
+			TEXT("H.: \"Kızımı geri çağırdım. Gelen o değildi.\""),
+			TEXT("\"On mühür onu duvarların içinde tutar. Her odaya bir tane.\"") } },
+		{ FVector(2390.f, 1310.f, 137.f), TEXT("Köpek yatağı"), {
+			TEXT("Eski bir yastık, boş bir mama kabı."),
+			TEXT("Kabın üstünde çocuk yazısı: \"Elif'in en iyi arkadaşı.\"") } } };
+
+	APawn* Y = PC-&gt;GetPawn();
+	if (!Y || Y-&gt;GetActorLocation().Z &gt; 290.f)
+	{
+		Istasyon = -1;
+		return;
+	}
+	const FVector L = Y-&gt;GetActorLocation();
+	if (Istasyon &gt;= 0 &amp;&amp; FVector::Dist2D(L, Noktalar[Istasyon].Yer) &gt; 270.f)
+	{
+		Istasyon = -1;
+	}
+	int32 Yakin = -1;
+	float En = 160.f;
+	for (int32 i = 0; i &lt; Noktalar.Num(); ++i)
+	{
+		const float M = FVector::Dist2D(L, Noktalar[i].Yer);
+		if (M &lt; En) { En = M; Yakin = i; }
+	}
+	if (PC-&gt;WasInputKeyJustPressed(EKeys::E) &amp;&amp; (Yakin &gt;= 0 || Istasyon &gt;= 0))
+	{
+		if (Istasyon &gt;= 0 &amp;&amp; (Yakin == Istasyon || Yakin &lt; 0)) { ++IstasyonSatiri; }
+		else { Istasyon = Yakin; IstasyonSatiri = 0; }
+		IstasyonSure = 0.f;
+	}
+	if (Istasyon &gt;= 0)
+	{
+		IstasyonSure += Dt;
+		if (IstasyonSure &gt; 7.f) { ++IstasyonSatiri; IstasyonSure = 0.f; }
+		if (!Noktalar[Istasyon].Satirlar.IsValidIndex(IstasyonSatiri)) { Istasyon = -1; }
+	}
+	if (Istasyon &gt;= 0)
+	{
+		SalYazi = FString::Printf(TEXT("%s\n[E] devam  (%d/%d)"), Noktalar[Istasyon].Satirlar[IstasyonSatiri], IstasyonSatiri + 1, Noktalar[Istasyon].Satirlar.Num());
+	}
+	else if (Yakin &gt;= 0)
+	{
+		SalYazi = FString::Printf(TEXT("[E] İncele: %s"), Noktalar[Yakin].Ad);
+	}
+}
+void ADisMekanYonetici::KiziDondur(bool bDondur)
+{
+	if (bDondur &amp;&amp; Kizlar.Num() == 0)
+	{
+		for (TActorIterator&lt;AMyCharacter&gt; It(GetWorld()); It; ++It)
+		{
+			Kizlar.Add({ *It, It-&gt;IsHidden() });
+		}
+	}
+	for (const FKizKaydi&amp; K : Kizlar)
+	{
+		ACharacter* C = Cast&lt;ACharacter&gt;(K.Kiz.Get());
+		if (!C)
+		{
+			continue;
+		}
+		C-&gt;SetActorHiddenInGame(bDondur ? true : K.bGizliydi);
+		C-&gt;SetActorEnableCollision(!bDondur);
+		C-&gt;SetActorTickEnabled(!bDondur);
+		C-&gt;CustomTimeDilation = bDondur ? 0.0001f : 1.f;
+		if (UCharacterMovementComponent* H = C-&gt;GetCharacterMovement())
+		{
+			if (bDondur)
+			{
+				H-&gt;DisableMovement();
+			}
+			else
+			{
+				H-&gt;SetMovementMode(MOVE_Walking);
+			}
+		}
+		if (AAIController* AI = Cast&lt;AAIController&gt;(C-&gt;GetController()))
+		{
+			if (bDondur)
+			{
+				AI-&gt;StopMovement();
+			}
+			if (UBrainComponent* B = AI-&gt;GetBrainComponent())
+			{
+				if (bDondur)
+				{
+					B-&gt;PauseLogic(TEXT("DisMekan"));
+				}
+				else
+				{
+					B-&gt;ResumeLogic(TEXT("DisMekan"));
+				}
+			}
+			AI-&gt;SetActorTickEnabled(!bDondur);
+		}
+	}
+	if (!bDondur)
+	{
+		Kizlar.Reset();
+	}
+}
+
+AActor* ADisMekanYonetici::Etiketli(FName Etiket)
+{
+	if (const TWeakObjectPtr&lt;AActor&gt;* V = EtiketOnbellek.Find(Etiket))
+	{
+		if (V-&gt;IsValid())
+		{
+			return V-&gt;Get();
+		}
+	}
+	for (TActorIterator&lt;AActor&gt; It(GetWorld()); It; ++It)
+	{
+		if (It-&gt;ActorHasTag(Etiket))
+		{
+			EtiketOnbellek.Add(Etiket, *It);
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+void ADisMekanYonetici::YerelTick(float Dt)
+{
+	APlayerController* PC = GetWorld()-&gt;GetFirstPlayerController();
+	if (!PC || !PC-&gt;IsLocalController())
+	{
+		return;
+	}
+	FVector Goz;
+	FRotator Bakis;
+	PC-&gt;GetPlayerViewPoint(Goz, Bakis);
+	const bool bDisarida = EvDisinda(Goz);
+	const bool bMahzende = !bDisarida &amp;&amp; Goz.Z &lt; 296.f;
+
+	// --- sis: bahçede ince ve mavi, evde haritanın kendi sisi
+	DisKarisim = FMath::FInterpConstantTo(DisKarisim, (bDisarida || bMahzende) ? 1.f : 0.f, FMath::Max(Dt, 0.f), 0.8f);
+	if (Sis.IsValid())
+	{
+		Sis-&gt;SetFogDensity(FMath::Lerp(SisAsilYogunluk, DisSisYogunlugu, DisKarisim));
+		Sis-&gt;SetFogInscatteringColor(FMath::Lerp(SisAsilRenk, DisSisRengi, DisKarisim));
+		Sis-&gt;SetVolumetricFogExtinctionScale(FMath::Lerp(SisAsilSonum, 0.5f, DisKarisim));
+		Sis-&gt;SetVolumetricFogAlbedo(FMath::Lerp(FLinearColor(SisAsilAlbedo), FLinearColor(FColor(105, 125, 170)), DisKarisim).ToFColor(true));
+	}
+	// Evin yerel sis hacimleri duvarlardan 20 m disari tasiyor: disaridayken yerel olarak kapatilir.
+	const bool bYerelSisKapat = bDisarida || bMahzende;
+	if (bYerelSisKapat != bYerelSisKapali)
+	{
+		bYerelSisKapali = bYerelSisKapat;
+		for (TActorIterator&lt;AActor&gt; It(GetWorld()); It; ++It)
+		{
+			TInlineComponentArray&lt;ULocalFogVolumeComponent*&gt; Hacimler(*It);
+			for (ULocalFogVolumeComponent* H : Hacimler)
+			{
+				H-&gt;SetVisibility(!bYerelSisKapat);
+			}
+		}
+	}
+
+	// --- rüzgâr
+	if (SesRuzgar &amp;&amp; bDisarida &amp;&amp; DisKarisim &gt; 0.05f &amp;&amp; (!Ruzgar || !Ruzgar-&gt;IsPlaying()))
+	{
+		Ruzgar = UGameplayStatics::SpawnSound2D(this, SesRuzgar, 0.01f);
+	}
+	if (Ruzgar)
+	{
+		Ruzgar-&gt;SetVolumeMultiplier(FMath::Max(0.001f, bMahzende ? 0.08f : DisKarisim * 0.55f));
+	}
+
+	// --- anahtar
+	if (AActor* A = Etiketli(TEXT("DM_Anahtar")))
+	{
+		const bool bGorunur = Asama == EDisAsama::AnahtarAra &amp;&amp; AnahtarNoktalari.IsValidIndex(AnahtarSirasi);
+		A-&gt;SetActorHiddenInGame(!bGorunur);
+		if (bGorunur)
+		{
+			A-&gt;SetActorLocation(AnahtarNoktalari[AnahtarSirasi] + FVector(0, 0, 1.5f * FMath::Sin(Gecen * 2.2f)));
+			A-&gt;SetActorRotation(FRotator(0.f, Gecen * 35.f, 0.f));
+		}
+	}
+	if (AActor* I = Etiketli(TEXT("DM_AnahtarIsik")))
+	{
+		const bool bGorunur = Asama == EDisAsama::AnahtarAra &amp;&amp; AnahtarNoktalari.IsValidIndex(AnahtarSirasi);
+		I-&gt;SetActorHiddenInGame(!bGorunur);
+		if (bGorunur)
+		{
+			I-&gt;SetActorLocation(AnahtarNoktalari[AnahtarSirasi] + FVector(0, 0, 22));
+		}
+	}
+
+	// --- ön kapı: içeri doğru açılır, çarparak kapanır
+	const float KapiHedef = 0.f;   // ön kapı içeriden sürgülü: giriş mahzenden
+	KapiAci = FMath::FInterpConstantTo(KapiAci, KapiHedef, Dt, Asama == EDisAsama::KapiAcik ? 55.f : 420.f);
+	if (AActor* Sol = Etiketli(TEXT("DM_KapiSol")))
+	{
+		Sol-&gt;SetActorRotation(FRotator(0.f, KapiAci, 0.f));
+	}
+	if (AActor* Sag = Etiketli(TEXT("DM_KapiSag")))
+	{
+		Sag-&gt;SetActorRotation(FRotator(0.f, 180.f - KapiAci, 0.f));
+	}
+
+	// --- bahçe kapısı: yaklaşınca gıcırdayarak açılır
+	TArray&lt;APawn*&gt; P;
+	Oyuncular(P);
+	bool bYakin = BahceAci &gt; 40.f;
+	for (APawn* Y : P)
+	{
+		bYakin |= FVector::Dist2D(Y-&gt;GetActorLocation(), BahceKapisi) &lt; 230.f;
+	}
+	if (bYakin &amp;&amp; BahceAci &lt;= 0.f &amp;&amp; SesGicirti)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, SesGicirti, BahceKapisi, 1.2f, 1.1f);
+	}
+	BahceAci = FMath::FInterpConstantTo(BahceAci, bYakin ? 95.f : 0.f, Dt, 38.f);
+	if (AActor* Sol = Etiketli(TEXT("DM_BahceSol")))
+	{
+		Sol-&gt;SetActorRotation(FRotator(0.f, BahceAci, 0.f));
+	}
+	if (AActor* Sag = Etiketli(TEXT("DM_BahceSag")))
+	{
+		Sag-&gt;SetActorRotation(FRotator(0.f, 180.f - BahceAci, 0.f));
+	}
+
+	// --- salıncak: oturulabilir; boşken yanına yaklaşınca kendi kendine hızlanır
+	SalincakTick(Dt, PC);
+	MahzenTick(Dt, PC);
+	if (SalYazi.IsEmpty() &amp;&amp; Asama &gt;= EDisAsama::AnahtarAra &amp;&amp; Asama &lt;= EDisAsama::KapiAcik &amp;&amp; PC-&gt;GetPawn() &amp;&amp; FVector::Dist2D(PC-&gt;GetPawn()-&gt;GetActorLocation(), KapiOnu) &lt; 150.f)
+	{
+		SalYazi = TEXT("Ön kapı içeriden sürgülü. Başka bir giriş olmalı.");
+	}
+
+	// --- penceredeki siluet: yola girince bir kez görünüp kaybolur
+	if (AActor* S = Etiketli(TEXT("DM_Siluet")))
+	{
+		const bool bAkista = Asama == EDisAsama::AnahtarAra || Asama == EDisAsama::AnahtarVar;
+		if (bAkista &amp;&amp; SiluetSure &lt; 0.f &amp;&amp; Goz.X &lt; 4450.f &amp;&amp; bDisarida &amp;&amp; FVector::DotProduct(Bakis.Vector(), (S-&gt;GetActorLocation() - Goz).GetSafeNormal()) &gt; 0.9f)
+		{
+			SiluetSure = 0.f;
+		}
+		if (SiluetSure &gt;= 0.f)
+		{
+			SiluetSure += Dt;
+		}
+		S-&gt;SetActorHiddenInGame(!(SiluetSure &gt; 0.35f &amp;&amp; SiluetSure &lt; 2.3f));
+	}
+	if (!PencereIsigi.IsValid())
+	{
+		if (AActor* L = Etiketli(TEXT("DM_PencereIsik")))
+		{
+			PencereIsigi = L-&gt;FindComponentByClass&lt;ULocalLightComponent&gt;();
+			if (PencereIsigi.IsValid())
+			{
+				PencereTaban = PencereIsigi-&gt;Intensity;
+			}
+		}
+	}
+	if (PencereIsigi.IsValid() &amp;&amp; PencereTaban &gt; 0.f)
+	{
+		const bool bTitre = SiluetSure &gt; 0.f &amp;&amp; SiluetSure &lt; 2.8f;
+		const float T = bTitre ? (FMath::Frac(Gecen * 9.7f) &gt; 0.45f ? 1.f : 0.15f) : 0.92f + 0.08f * FMath::Sin(Gecen * 7.1f) * FMath::Sin(Gecen * 2.3f);
+		PencereIsigi-&gt;SetIntensity(PencereTaban * T);
+	}
+
+	ArayuzGuncelle(Dt);
+}
+
+// ---------------------------------------------------------------- salıncak
+namespace
+{
+	const FVector SalPivot(3350.f, 1250.f, 573.f);
+	const FVector SalKalkis(3205.f, 1250.f, 449.f);
+	constexpr float SalFrekans = 2.35f;
+
+	FVector SalOturmaYeri(float Aci)
+	{
+		return SalPivot + FRotator(Aci, 0.f, 0.f).RotateVector(FVector(0.f, 0.f, -176.f)) + FVector(0.f, 0.f, 9.f);
+	}
+}
+
+ADisMekanYonetici* ADisMekanYonetici::Bul(const UWorld* W)
+{
+	for (const TWeakObjectPtr&lt;ADisMekanYonetici&gt;&amp; Y : GYoneticiler)
+	{
+		if (Y.IsValid() &amp;&amp; Y-&gt;GetWorld() == W)
+		{
+			return Y.Get();
+		}
+	}
+	return nullptr;
+}
+
+bool ADisMekanYonetici::SalincaktaMi(const APawn* P)
+{
+	const ADisMekanYonetici* Y = P ? Bul(P-&gt;GetWorld()) : nullptr;
+	return Y &amp;&amp; Y-&gt;Oturan == P;
+}
+
+float ADisMekanYonetici::SunucuZamani() const
+{
+	const AGameStateBase* G = GetWorld()-&gt;GetGameState();
+	return G ? static_cast&lt;float&gt;(G-&gt;GetServerWorldTimeSeconds()) : GetWorld()-&gt;GetTimeSeconds();
+}
+
+void ADisMekanYonetici::SalincakKomut(APawn* P, uint8 Komut)
+{
+	if (!HasAuthority() || !P)
+	{
+		return;
+	}
+	if (Komut == 1 &amp;&amp; !Oturan &amp;&amp; FVector::Dist2D(P-&gt;GetActorLocation(), SalPivot) &lt; 230.f)
+	{
+		Oturan = P;
+		SalGenlikAg = 8.f;
+		SalBaslangic = SunucuZamani();
+	}
+	else if (Komut == 2 &amp;&amp; Oturan == P)
+	{
+		Oturan = nullptr;
+		P-&gt;TeleportTo(SalKalkis, FRotator(0.f, 180.f, 0.f), false, true);
+	}
+	else if (Komut == 3 &amp;&amp; Oturan == P)
+	{
+		SalGenlikAg = FMath::Min(40.f, SalGenlikAg + 3.6f);
+	}
+	ForceNetUpdate();
+}
+
+void ADisMekanYonetici::SalincakTick(float Dt, APlayerController* PC)
+{
+	APawn* Piyon = PC-&gt;GetPawn();
+	SalYazi.Reset();
+	if (Piyon &amp;&amp; Asama != EDisAsama::Karar)
+	{
+		UEtkilesimSunucu* Ag = Piyon-&gt;FindComponentByClass&lt;UEtkilesimSunucu&gt;();
+		auto Gonder = [&amp;](uint8 Komut)
+		{
+			if (HasAuthority()) { SalincakKomut(Piyon, Komut); }
+			else if (Ag) { Ag-&gt;ServerSalincak(Komut); }
+		};
+		if (Oturan == Piyon)
+		{
+			SalYazi = TEXT("[W] hız ver    [E] kalk");
+			ItmeBekleme -= Dt;
+			if (PC-&gt;IsInputKeyDown(EKeys::W) &amp;&amp; ItmeBekleme &lt;= 0.f)
+			{
+				Gonder(3);
+				ItmeBekleme = 0.45f;
+			}
+			if (PC-&gt;WasInputKeyJustPressed(EKeys::E) || PC-&gt;WasInputKeyJustPressed(EKeys::SpaceBar))
+			{
+				Gonder(2);
+			}
+		}
+		else if (!Oturan &amp;&amp; FVector::Dist2D(Piyon-&gt;GetActorLocation(), SalPivot) &lt; 190.f &amp;&amp; FMath::Abs(Piyon-&gt;GetActorLocation().Z - 449.f) &lt; 90.f)
+		{
+			SalYazi = TEXT("[E] Salıncağa otur");
+			if (PC-&gt;WasInputKeyJustPressed(EKeys::E))
+			{
+				Gonder(1);
+				PC-&gt;SetControlRotation(FRotator(-6.f, 180.f, 0.f));
+			}
+		}
+	}
+
+	AActor* S = Etiketli(TEXT("DM_Salincak"));
+	if (!S)
+	{
+		return;
+	}
+	FVector Goz;
+	FRotator Bakis;
+	PC-&gt;GetPlayerViewPoint(Goz, Bakis);
+	float Aci;
+	if (Oturan)
+	{
+		SalGenlikYerel = FMath::FInterpTo(SalGenlikYerel, SalGenlikAg, Dt, 1.6f);
+		const float Faz = (SunucuZamani() - SalBaslangic) * SalFrekans;
+		Aci = SalGenlikYerel * FMath::Sin(Faz);
+		const float Cos = FMath::Cos(Faz);
+		if ((Cos &gt; 0.f) != (SalOnceCos &gt; 0.f) &amp;&amp; SalGenlikYerel &gt; 13.f &amp;&amp; SesGicirti)
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, SesGicirti, SalPivot, 0.22f, 1.55f);
+		}
+		SalOnceCos = Cos;
+	}
+	else
+	{
+		const bool bYaninda = FVector::Dist2D(Goz, SalPivot) &lt; 750.f;
+		SalGenlikYerel = FMath::FInterpTo(SalGenlikYerel, bYaninda ? 15.f : 3.f, Dt, 0.5f);
+		Aci = SalGenlikYerel * FMath::Sin(Gecen * SalFrekans);
+	}
+	S-&gt;SetActorRotation(FRotator(Aci, 0.f, 0.f));
+}
+
+void ADisMekanYonetici::SalincakKonumla(float Dt)
+{
+	// Oturan değiştiyse eskisinin hareketini geri ver, yenisininkini kapat (her makinede).
+	if (YerelOturan.Get() != Oturan)
+	{
+		if (ACharacter* Eski = Cast&lt;ACharacter&gt;(YerelOturan.Get()))
+		{
+			Eski-&gt;SetActorEnableCollision(true);
+			if (UCharacterMovementComponent* H = Eski-&gt;GetCharacterMovement()) { H-&gt;SetMovementMode(MOVE_Walking); }
+			if (Eski-&gt;IsLocallyControlled()) { Eski-&gt;SetActorLocation(SalKalkis, false, nullptr, ETeleportType::TeleportPhysics); }
+		}
+		YerelOturan = Oturan;
+		if (ACharacter* Yeni = Cast&lt;ACharacter&gt;(Oturan))
+		{
+			Yeni-&gt;SetActorEnableCollision(false);
+			if (UCharacterMovementComponent* H = Yeni-&gt;GetCharacterMovement()) { H-&gt;StopMovementImmediately(); H-&gt;DisableMovement(); }
+		}
+	}
+	if (Oturan)
+	{
+		const float Aci = SalGenlikYerel * FMath::Sin((SunucuZamani() - SalBaslangic) * SalFrekans);
+		Oturan-&gt;SetActorLocation(SalOturmaYeri(Aci), false, nullptr, ETeleportType::TeleportPhysics);
+		if (HasAuthority())
+		{
+			SalGenlikAg = FMath::Max(5.f, SalGenlikAg - 1.1f * Dt);
+			// Kız yanına geldiyse salıncak oyuncuyu bırakır.
+			for (TActorIterator&lt;AMyCharacter&gt; It(GetWorld()); It; ++It)
+			{
+				if (!It-&gt;IsHidden() &amp;&amp; FVector::Dist2D(It-&gt;GetActorLocation(), SalPivot) &lt; 320.f)
+				{
+					SalincakKomut(Oturan, 2);
+					break;
+				}
+			}
+		}
+	}
+}
+
+void ADisMekanYonetici::ArayuzKur()
+{
+	UGameViewportClient* V = GetWorld()-&gt;GetGameViewport();
+	if (!V || Arayuz.IsValid())
+	{
+		return;
+	}
+	SAssignNew(Arayuz, SOverlay)
+		.Visibility(EVisibility::HitTestInvisible)
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 38.f, 0.f, 0.f)
+		[
+			SAssignNew(Hedef, STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 15))
+			.ColorAndOpacity(FSlateColor(FLinearColor(0.72f, 0.68f, 0.58f, 0.9f)))
+			.ShadowOffset(FVector2D(1.5f, 1.5f)).ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.9f))
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(120.f, 0.f, 120.f, 110.f)
+		[
+			SAssignNew(AltYazi, STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Italic", 19)).AutoWrapText(true).Justification(ETextJustify::Center)
+			.ColorAndOpacity(FSlateColor(FLinearColor(0.92f, 0.9f, 0.84f, 1.f)))
+			.ShadowOffset(FVector2D(2.f, 2.f)).ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.95f))
+		];
+	V-&gt;AddViewportWidgetContent(Arayuz.ToSharedRef(), 40);
+}
+
+void ADisMekanYonetici::ArayuzSil()
+{
+	if (Arayuz.IsValid())
+	{
+		if (UGameViewportClient* V = GetWorld() ? GetWorld()-&gt;GetGameViewport() : nullptr)
+		{
+			V-&gt;RemoveViewportWidgetContent(Arayuz.ToSharedRef());
+		}
+		Arayuz.Reset();
+		Hedef.Reset();
+		AltYazi.Reset();
+	}
+}
+
+void ADisMekanYonetici::ArayuzGuncelle(float Dt)
+{
+	const bool bBitti = Asama == EDisAsama::Karar || (Asama == EDisAsama::Bitti &amp;&amp; AsamaSuresi &gt; 1.f);
+	const bool bDuraklatildi = UGameplayStatics::GetGlobalTimeDilation(this) &lt; 0.5f || UGameplayStatics::IsGamePaused(this);
+	EkSure -= bDuraklatildi ? 0.f : Dt;
+	if (EkSure &lt;= 0.f) { EkYazi.Reset(); }
+	if ((bBitti &amp;&amp; SalYazi.IsEmpty() &amp;&amp; EkYazi.IsEmpty()) || bDuraklatildi || Asama == EDisAsama::Karar)
+	{
+		ArayuzSil();
+		return;
+	}
+	ArayuzKur();
+	if (!Arayuz.IsValid())
+	{
+		return;
+	}
+	FString Alt, Gorev;
+	const float S = AsamaSuresi;
+	switch (Asama)
+	{
+	case EDisAsama::AnahtarAra:
+		if (S &gt; 1.5f &amp;&amp; S &lt; 8.f) { Alt = TEXT("\"Burası. Yıllardır boş demişlerdi... ama üst katta ışık yanıyor.\""); }
+		else if (S &gt; 9.f &amp;&amp; S &lt; 15.f) { Alt = TEXT("\"Ön kapı sürgülü. Bodrum kapağının anahtarı bahçede olmalı.\""); }
+		if (S &gt; 9.f) { Gorev = TEXT("Bodrum anahtarını bul"); }
+		break;
+	case EDisAsama::AnahtarVar:
+		if (S &lt; 4.f) { Alt = TEXT("Anahtar sende."); }
+		Gorev = TEXT("Bodrum kapağına git");
+		break;
+	case EDisAsama::KapiAcik:
+		if (S &gt; 0.5f &amp;&amp; S &lt; 5.f) { Alt = TEXT("\"Kapak açıldı... Beraber inelim.\""); }
+		Gorev = TEXT("Herkes mahzene insin");
+		break;
+	case EDisAsama::Kapandi:
+		if (!bUstte)
+		{
+			if (S &gt; 0.4f &amp;&amp; S &lt; 5.f) { Alt = TEXT("Kapak tepenizde çarparak kapandı."); }
+			else if (S &gt; 6.f &amp;&amp; S &lt; 12.f) { Alt = TEXT("\"Birinin çalışma odası burası. Bakmadan çıkmayalım.\""); }
+			Gorev = TEXT("Mahzeni araştır, merdivenden yukarı çık");
+		}
+		else
+		{
+			if (S &gt; 0.4f &amp;&amp; S &lt; 5.f) { Alt = TEXT("\"Yukarıdayız. Bir şey uyanmak üzere.\""); }
+			else if (S &gt; 6.f &amp;&amp; S &lt; 12.f) { Alt = TEXT("\"Mahzenin merdiveni artık hep açık. O gelmeden yolları öğrenin.\""); }
+		}
+		break;
+	default:
+		break;
+	}
+	if (Alt.IsEmpty())
+	{
+		Alt = EkYazi.IsEmpty() ? SalYazi : EkYazi;
+	}
+	AltYazi-&gt;SetText(FText::FromString(Alt));
+	Hedef-&gt;SetText(FText::FromString(Gorev));
+}
+
+void ADisMekanYonetici::Uret()
+{
+	Modify();
+	FRandomStream R(20261203);
+	for (UHierarchicalInstancedStaticMeshComponent* C : { Cam1, Cam2, Otlar, Taslar, Citler, Cakillar })
+	{
+		C-&gt;Modify();
+		C-&gt;ClearInstances();
+	}
+	auto Koy = [](UHierarchicalInstancedStaticMeshComponent* C, const FVector&amp; P, float Yaw, float Olcek)
+	{
+		if (P.X &gt; 2655.f &amp;&amp; P.X &lt; 3240.f &amp;&amp; P.Y &gt; 1300.f &amp;&amp; P.Y &lt; 1600.f) { return; }   // mahzen merdiveni
+		C-&gt;AddInstance(FTransform(FRotator(0.f, Yaw, 0.f), P, FVector(Olcek)), true);
+	};
+	auto EvIci = [](float X, float Y, float Pay) { return X &gt; -280.f - Pay &amp;&amp; X &lt; 2760.f + Pay &amp;&amp; Y &gt; 370.f - Pay &amp;&amp; Y &lt; 4430.f + Pay; };
+	auto Bahce = [](float X, float Y) { return X &gt; 2671.f &amp;&amp; X &lt; 5600.f &amp;&amp; Y &gt; 600.f &amp;&amp; Y &lt; 3600.f; };
+
+	// Orman: çitin dışında, evin çevresinde, kapı önü yolun devamı açık.
+	const float Adim = 330.f;
+	for (float X = -3000.f; X &lt; 8600.f; X += Adim)
+	{
+		for (float Y = -4200.f; Y &lt; 8800.f; Y += Adim)
+		{
+			const float Px = X + R.FRandRange(-130.f, 130.f), Py = Y + R.FRandRange(-130.f, 130.f);
+			if (EvIci(Px, Py, 420.f) || (Px &gt; 2550.f &amp;&amp; Px &lt; 5850.f &amp;&amp; Py &gt; 350.f &amp;&amp; Py &lt; 3850.f)) { continue; }
+			if (Px &gt; 5550.f &amp;&amp; FMath::Abs(Py - 2050.f) &lt; 330.f) { continue; }   // gelinen yol
+			if (R.FRand() &lt; 0.16f) { continue; }
+			Koy(R.FRand() &lt; 0.55f ? Cam1 : Cam2, FVector(Px, Py, 346.f), R.FRandRange(0.f, 360.f), R.FRandRange(0.75f, 1.35f));
+		}
+	}
+
+	// Ot: bahçede (yol ve veranda boş) ve çit dibinde sık.
+	int32 N = 0;
+	while (N &lt; 1500)
+	{
+		const float Px = R.FRandRange(2500.f, 6100.f), Py = R.FRandRange(250.f, 3950.f);
+		if (EvIci(Px, Py, 0.f) || (FMath::Abs(Py - 2050.f) &lt; 165.f &amp;&amp; Px &gt; 2900.f)) { continue; }
+		if (Px &lt; 3050.f &amp;&amp; Py &gt; 1690.f &amp;&amp; Py &lt; 2410.f) { continue; }
+		if (FMath::Abs(Px - 3500.f) &lt; 190.f &amp;&amp; FMath::Abs(Py - 3250.f) &lt; 170.f) { continue; }   // kulübe içi
+		Koy(Otlar, FVector(Px, Py, 350.f), R.FRandRange(0.f, 360.f), R.FRandRange(0.5f, Bahce(Px, Py) ? 1.1f : 1.6f));
+		++N;
+	}
+	for (int32 i = 0; i &lt; 700; ++i)
+	{
+		const bool bYan = i % 2 == 0;
+		const float Px = bYan ? R.FRandRange(2700.f, 5620.f) : 5600.f + R.FRandRange(-45.f, 60.f);
+		const float Py = bYan ? ((i % 4 == 0) ? 600.f : 3600.f) + R.FRandRange(-50.f, 50.f) : R.FRandRange(600.f, 3600.f);
+		if (!bYan &amp;&amp; FMath::Abs(Py - 2050.f) &lt; 150.f) { continue; }
+		Koy(Otlar, FVector(Px, Py, 350.f), R.FRandRange(0.f, 360.f), R.FRandRange(0.9f, 1.7f));
+	}
+	// Evin diğer yanları ve orman altı
+	N = 0;
+	while (N &lt; 1200)
+	{
+		const float Px = R.FRandRange(-1900.f, 7600.f), Py = R.FRandRange(-2200.f, 6900.f);
+		if (EvIci(Px, Py, 0.f) || (Px &gt; 2600.f &amp;&amp; Px &lt; 5700.f &amp;&amp; Py &gt; 500.f &amp;&amp; Py &lt; 3700.f)) { continue; }
+		Koy(Otlar, FVector(Px, Py, 350.f), R.FRandRange(0.f, 360.f), R.FRandRange(0.9f, 1.8f));
+		++N;
+	}
+	for (int32 i = 0; i &lt; 190; ++i)
+	{
+		const float Px = R.FRandRange(2750.f, 6500.f), Py = R.FRandRange(300.f, 3900.f);
+		if (FMath::Abs(Py - 2050.f) &lt; 110.f || EvIci(Px, Py, 0.f)) { continue; }
+		Koy(Taslar, FVector(Px, Py, 349.f), R.FRandRange(0.f, 360.f), R.FRandRange(0.25f, 1.1f));
+	}
+
+	// Çakıl: yol kenarında sık, bahçeye ve ev dibine serpili (gerçek küçük taş modeli; fenerde gölge verir).
+	auto CakilKoy = [&amp;](float Px, float Py, float Olcek)
+	{
+		if (EvIci(Px, Py, 0.f) || (Px &lt; 3040.f &amp;&amp; Py &gt; 1740.f &amp;&amp; Py &lt; 2360.f) || (Px &lt; 3240.f &amp;&amp; Py &gt; 1300.f &amp;&amp; Py &lt; 1600.f)) { return; }
+		Cakillar-&gt;AddInstance(FTransform(FRotator(R.FRandRange(-18.f, 18.f), R.FRandRange(0.f, 360.f), R.FRandRange(-18.f, 18.f)),
+			FVector(Px, Py, 349.6f), FVector(Olcek, Olcek, Olcek * R.FRandRange(0.55f, 0.9f))), true);
+	};
+	for (int32 i = 0; i &lt; 1500; ++i)
+	{
+		const float Px = R.FRandRange(3040.f, 6200.f);
+		const float Orta = 2050.f + 55.f * FMath::Sin(Px / 330.f) * FMath::Clamp((Px - 3000.f) / 600.f, 0.f, 1.f);
+		const float Yan = (i % 2 ? 1.f : -1.f) * (i % 3 == 0 ? R.FRandRange(0.f, 100.f) : R.FRandRange(95.f, 175.f));
+		CakilKoy(Px, Orta + Yan, R.FRandRange(0.18f, i % 11 == 0 ? 0.85f : 0.45f));
+	}
+	for (int32 i = 0; i &lt; 1400; ++i)
+	{
+		CakilKoy(R.FRandRange(2690.f, 5600.f), R.FRandRange(610.f, 3590.f), R.FRandRange(0.15f, i % 17 == 0 ? 1.1f : 0.5f));
+	}
+	// Çit: iki yan, arka (yol girişi dahil) ve bahçe kapısı hattı. Parça boyu 200.
+	auto Hat = [&amp;](const FVector&amp; A, const FVector&amp; B)
+	{
+		const FVector F = B - A;
+		const float Boy = F.Size2D();
+		const int32 Sayi = FMath::Max(1, FMath::RoundToInt(Boy / 200.f));
+		const float Yaw = F.Rotation().Yaw;
+		for (int32 i = 0; i &lt; Sayi; ++i)
+		{
+			const FVector P = A + F * (static_cast&lt;float&gt;(i) / Sayi);
+			Citler-&gt;AddInstance(FTransform(FRotator(R.FRandRange(-1.2f, 1.2f), Yaw, R.FRandRange(-2.f, 2.f)), P, FVector(Boy / Sayi / 200.f, 1.f, R.FRandRange(0.94f, 1.08f))), true);
+		}
+	};
+	Hat(FVector(2690, 600, 350), FVector(5600, 600, 350));
+	Hat(FVector(5600, 3600, 350), FVector(2690, 3600, 350));
+	Hat(FVector(5600, 600, 350), FVector(5600, 3600, 350));
+	Hat(FVector(5000, 600, 350), FVector(5000, 1888, 350));
+	Hat(FVector(5000, 2212, 350), FVector(5000, 3600, 350));
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="DisGiris.h.html">Önceki: DisGiris.h</a><a href="DisMekanYonetici.h.html">Sonraki: DisMekanYonetici.h</a></div></main></body></html>

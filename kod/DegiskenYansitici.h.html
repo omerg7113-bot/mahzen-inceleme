@@ -1,0 +1,68 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>DegiskenYansitici.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="DegiskenYansitici.cpp.html">Önceki: DegiskenYansitici.cpp</a><a href="DevourHud.cpp.html">Sonraki: DevourHud.cpp</a></div><h1>DegiskenYansitici.h <small>68 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "DegiskenYansitici.generated.h"
+
+/**
+ * Sahibi olan aktörün Blueprint değişkenlerini sunucudan istemcilere yansıtır.
+ *
+ * Neden: Blueprint değişkenlerinin "replike" bayrağı editör betiğinden
+ * (MCP/Python) ayarlanamıyor; bu bileşen aynı işi yansıma (reflection) ile
+ * yapar. Sunucu `Degiskenler` listesindeki değişkenleri metne çevirip
+ * `Durum`a yazar (değişince), istemciler OnRep'te aynı metni değişkenlere geri
+ * yazar. Böylece Blueprint mantığı (örn. kapının Tick'i `bAcik`a bakarak
+ * animasyon yapar) hiç değişmeden çalışır.
+ *
+ * Kullanım:
+ *  - Kapı: sahibi `bp_kapı`; Degiskenler = bAcik, bKilidiAcildi, bMuhurlenmis.
+ *    Aktör replike olmalı.
+ *  - Oyuncu: sahibi `BP_FirstPersonCharacter`; Degiskenler = anahtarcantası,
+ *    ToplananMuhurSayisi; `bSadeceSahibine` = true (envanter başkasına gitmez).
+ *
+ * Yazma yalnızca sunucuda olur; istemcide değişen değer bir sonraki sunucu
+ * güncellemesiyle düzeltilir. Dizi ve sayı gibi her tür Blueprint değişkeni
+ * `ExportText` ile taşınır; çok büyük diziler için uygun değildir.
+ */
+UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent, DisplayName = "Degisken Yansitici"))
+class MYPROJECT2_API UDegiskenYansitici : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UDegiskenYansitici();
+
+	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaSeconds, ELevelTick TickType,
+		FActorComponentTickFunction* ThisTickFunction) override;
+	virtual void GetLifetimeReplicatedProps(TArray&lt;FLifetimeProperty&gt;&amp; OutLifetimeProps) const override;
+
+	/** Yansıtılacak değişkenlerin adları (sahibin Blueprint sınıfında). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yansitici")
+	TArray&lt;FName&gt; Degiskenler;
+
+	/** True ise değerler yalnız sahibi olan istemciye gider (envanter gibi). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yansitici")
+	bool bSadeceSahibine = false;
+
+	/** Sunucunun değişiklik kontrol aralığı (sn). */
+	UPROPERTY(EditAnywhere, Category = "Yansitici", meta = (ClampMin = "0.02"))
+	float GuncellemeAraligiSn = 0.2f;
+
+protected:
+	UPROPERTY(ReplicatedUsing = OnRep_Durum)
+	FString Durum;
+
+	UPROPERTY(ReplicatedUsing = OnRep_DurumSahip)
+	FString DurumSahip;
+
+	UFUNCTION()
+	void OnRep_Durum();
+
+	UFUNCTION()
+	void OnRep_DurumSahip();
+
+private:
+	FString Topla() const;
+	void Uygula(const FString&amp; Metin);
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="DegiskenYansitici.cpp.html">Önceki: DegiskenYansitici.cpp</a><a href="DevourHud.cpp.html">Sonraki: DevourHud.cpp</a></div></main></body></html>

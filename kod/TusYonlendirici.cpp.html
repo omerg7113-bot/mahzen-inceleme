@@ -1,0 +1,390 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>TusYonlendirici.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="TestRehberi.h.html">Önceki: TestRehberi.h</a><a href="TusYonlendirici.h.html">Sonraki: TusYonlendirici.h</a></div><h1>TusYonlendirici.cpp <small>390 satır</small></h1><pre>#include "TusYonlendirici.h"
+#include "MahzenAyar.h"
+#include "MahzenArayuz.h"
+#include "OyunDurumu.h"
+#include "EnvanterEkrani.h"
+#include "Components/InputComponent.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/Controller.h"
+#include "HAL/PlatformTime.h"
+#include "EtkilesimIpucuHUD.h"
+#include "MobilyaYoneticisi.h"
+#include "AnahtarDagitici.h"
+#include "EngineUtils.h"
+#include "Asansor.h"
+#include "KarakolDava.h"
+#include "GorevSistemi.h"
+#include "LanetSistemi.h"
+#include "ElBileseni.h"
+#include "GameFramework/PlayerController.h"
+#include "UObject/UnrealType.h"
+
+bool KasetEsyaTusla(APawn* P);   // KasetIzleyici.cpp: odada bulunan ipuclari
+DEFINE_LOG_CATEGORY_STATIC(LogTusYonlendirici, Log, All);
+
+UTusYonlendirici::UTusYonlendirici()
+{
+	// InputComponent possess olmadan var olmuyor; ilk tiklarda yakalanacak.
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.TickInterval = 0.25f;
+}
+
+void UTusYonlendirici::TickComponent(float DeltaTime, ELevelTick TickType,
+	FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	if (!bBagli)
+	{
+		YenidenBagla();
+	}
+	else
+	{
+		// Bağlama kurulduktan sonra tike gerek yok.
+		PrimaryComponentTick.SetTickFunctionEnable(false);
+	}
+}
+
+void UTusYonlendirici::YenidenBagla()
+{
+	APawn* Sahip = Cast&lt;APawn&gt;(GetOwner());
+	if (!Sahip)
+	{
+		return;
+	}
+
+	UInputComponent* IC = Sahip-&gt;InputComponent;
+	if (!IC)
+	{
+		return;   // henüz possess edilmemiş
+	}
+
+	// Önce bu bileşenin daha önce eklediği bağlamaları sök. Sahibin kendi
+	// bağlamaları (Jump, PrimaryAction) BagliTuslar'da olmadığı için korunur.
+	for (int32 i = IC-&gt;KeyBindings.Num() - 1; i &gt;= 0; --i)
+	{
+		if (BagliTuslar.Contains(IC-&gt;KeyBindings[i].Chord.Key))
+		{
+			IC-&gt;KeyBindings.RemoveAt(i);
+		}
+	}
+	BagliTuslar.Reset();
+
+	int32 Sayi = 0;
+	for (const FName Eylem : UMahzenAyar::TusEylemleri())
+	{
+		const FKey Tus = UMahzenAyar::TusOku(Eylem);
+		if (!Tus.IsValid())
+		{
+			continue;
+		}
+
+		FInputKeyBinding Bagla(FInputChord(Tus, false, false, false, false), IE_Pressed);
+		// Girdi TÜKETİLMEMELİ: oyuncu aynı harfi birden fazla eyleme atayabilsin
+		// (örn. hepsini E yapmak isterse hepsi birden tetiklenir).
+		Bagla.bConsumeInput = false;
+		Bagla.KeyDelegate.GetDelegateForManualSet().BindLambda(
+			[this, Eylem]()
+			{
+				EylemiCalistir(Eylem, true);
+			});
+		IC-&gt;KeyBindings.Add(Bagla);
+
+		// Bırakma da bağlanıyor: anahtar bırakma gibi basılı tutma mekanikleri
+		// `Eylem_&lt;Ad&gt;_Birak` custom event'ini kullanır. Olmayan eylemler için
+		// sessizce atlanır.
+		FInputKeyBinding Birak(FInputChord(Tus, false, false, false, false), IE_Released);
+		Birak.bConsumeInput = false;
+		Birak.KeyDelegate.GetDelegateForManualSet().BindLambda(
+			[this, Eylem]()
+			{
+				EylemiCalistir(FName(*(Eylem.ToString() + TEXT("_Birak"))), false);
+			});
+		IC-&gt;KeyBindings.Add(Birak);
+
+		BagliTuslar.AddUnique(Tus);
+		++Sayi;
+	}
+
+	// --- DURAKLATMA: P ---------------------------------------------------
+	// Sabit tuş (ayarlardan değiştirilen listede yok). S olamaz: geri yürüme
+	// tuşuyla çakışıp menüyü kendiliğinden açıyordu. `bExecuteWhenPaused`
+	// şart: oyun duraklatılmışken de çalışsın ki P ikinci kez basıldığında
+	// menü kapanıp oyuna dönülebilsin.
+	{
+		FInputKeyBinding Duraklat(FInputChord(EKeys::P, false, false, false, false), IE_Pressed);
+		// Tüketilir: aksi halde tuş editöre de geçip PIE'de "navigasyonu göster" (P) kısayolunu tetikliyordu.
+		Duraklat.bConsumeInput = true;
+		Duraklat.bExecuteWhenPaused = true;
+		Duraklat.KeyDelegate.GetDelegateForManualSet().BindLambda(
+			[this]()
+			{
+				UMahzenArayuz::DuraklatmaAcKapa(GetOwner());
+			});
+		IC-&gt;KeyBindings.Add(Duraklat);
+		BagliTuslar.AddUnique(EKeys::P);
+	}
+
+	// --- ENVANTER GEZİNMESİ: sabit tuşlar (yalnız envanter açıkken bir şey yapar) ---
+	{
+		struct FSabitTus { FKey Tus; EEnvanterTusu Eylem; };
+		const FSabitTus Sabitler[] = {
+			{ EKeys::Left,      EEnvanterTusu::Sol },
+			{ EKeys::Right,     EEnvanterTusu::Sag },
+			{ EKeys::Up,        EEnvanterTusu::Yukari },
+			{ EKeys::Down,      EEnvanterTusu::Asagi },
+			{ EKeys::Tab,   EEnvanterTusu::KatDegis },
+			{ EKeys::One,   EEnvanterTusu::Sayi1 }, { EKeys::NumPadOne,   EEnvanterTusu::Sayi1 },
+			{ EKeys::Two,   EEnvanterTusu::Sayi2 }, { EKeys::NumPadTwo,   EEnvanterTusu::Sayi2 },
+		};
+		for (const FSabitTus&amp; S : Sabitler)
+		{
+			FInputKeyBinding B(FInputChord(S.Tus, false, false, false, false), IE_Pressed);
+			B.bConsumeInput = false;
+			const EEnvanterTusu Eylem = S.Eylem;
+			B.KeyDelegate.GetDelegateForManualSet().BindLambda([Eylem]()
+			{
+				UEnvanterEkrani::TusGirdi(Eylem);
+			});
+			IC-&gt;KeyBindings.Add(B);
+			BagliTuslar.AddUnique(S.Tus);
+		}
+	}
+
+	bBagli = Sayi &gt; 0;
+	UE_LOG(LogTusYonlendirici, Log, TEXT("Tus baglama: %d eylem, %d tus (+P duraklatma)"),
+		Sayi, BagliTuslar.Num());
+}
+
+namespace
+{
+	// 17.11: Envanter / fener tuşu bir oyun eylemiyle (al, kapı, kasa, mühür, bırak) aynı tuştaysa ve o an nişan alınan etkileşilebilir
+	// bir şey (kasa, anahtar, kapı, çekmece...) varsa oyun eylemi önceliklidir: envanter/fener tetiklenmez.
+	bool OyunEylemiOncelikli(FName Eylem, APawn* Pawn)
+	{
+		const FKey Tus = UMahzenAyar::TusOku(Eylem);
+		bool bOrtak = false;
+		for (const TCHAR* Ad : { TEXT("Etkilesim"), TEXT("NotKapi"), TEXT("KasaAc"), TEXT("Muhurle"), TEXT("AnahtarBirak") })
+		{
+			if (UMahzenAyar::TusOku(FName(Ad)) == Tus)
+			{
+				bOrtak = true;
+				break;
+			}
+		}
+		return bOrtak &amp;&amp; (AMobilyaYoneticisi::YerelEtkilesimHedefiVar(Pawn) || AGorevYoneticisi::YerelHedefVar(Pawn));
+	}
+}
+
+void UTusYonlendirici::EylemiCalistir(FName Eylem, bool bZorunlu)
+{
+	AActor* Sahip = GetOwner();
+	if (!Sahip)
+	{
+		return;
+	}
+
+	// Görev nesnelerinde basılı tutma: tuş bırakılınca ilerleme sıfırlanır (NotKapi_Birak / Etkilesim_Birak).
+	if (Eylem == TEXT("NotKapi_Birak") || Eylem == TEXT("Etkilesim_Birak"))
+	{
+		AGorevYoneticisi::YerelBirak(Cast&lt;APawn&gt;(Sahip));
+		return;
+	}
+
+	// Harita MENÜ kipinde açıldıysa oynanış tuşları (al/kapı/kasa/mühürle/
+	// envanter/fener) çalışmasın — menünün arkasında oyun oynanmasın.
+	if (UOyunDurumu::Mod() == EOyunModu::Menu)
+	{
+		return;
+	}
+
+	// Eller meşgul (şırınga, gaz, lanet yakma...): hareket bitene kadar yeni iş başlamaz. Fener ve yürüme serbest.
+	if (UElBileseni::KullanmaSuruyor(Cast&lt;APawn&gt;(Sahip))
+		&amp;&amp; (Eylem == TEXT("Muhurle") || Eylem == TEXT("NotKapi") || Eylem == TEXT("Etkilesim") || Eylem == TEXT("KasaAc") || Eylem == TEXT("AnahtarBirak") || Eylem == TEXT("Envanter")))
+	{
+		return;
+	}
+
+	// Envanter açıkken E (Muhurle) ve F (NotKapi) "kullan" olur (seçili pil / gaz / panzehir); arkadaki oyun eylemi (askılık, kapı, not) çalışmaz.
+	if ((Eylem == TEXT("Muhurle") || Eylem == TEXT("NotKapi")) &amp;&amp; UEnvanterEkrani::Aktif())
+	{
+		UEnvanterEkrani::TusGirdi(EEnvanterTusu::Kullan);
+		return;
+	}
+
+	// E (Muhurle): kapı askılığına buhurdan as / yak / söndür. Askılık hedefteyse eski doğrudan-mühürleme Blueprint yolu çalışmaz.
+	if (Eylem == TEXT("Muhurle") &amp;&amp; LanetAskilikEtkilesim(Cast&lt;APawn&gt;(Sahip)))
+	{
+		return;
+	}
+
+	// Envanter açıkken G, Blueprint'in "ilk eşyayı at" olayı yerine seçili eşyayı fırlatır.
+	if (Eylem == TEXT("AnahtarBirak"))
+	{
+		bGYutuldu = UEnvanterEkrani::SecileniBirak(Cast&lt;APawn&gt;(Sahip));
+		if (bGYutuldu)
+		{
+			return;
+		}
+	}
+	else if (Eylem == TEXT("AnahtarBirak_Birak") &amp;&amp; bGYutuldu)
+	{
+		bGYutuldu = false;
+		return;
+	}
+
+	// Envanter aç/kapa. Eskiden envanterin kendi Blueprint'i her karede "E yeni basıldı mı" diye bakıp kendini
+	// kapatıyordu: açan basış aynı anda kapatıyor, tuş yeniden atanınca da hiç çalışmıyordu. Artık karar burada.
+	if (Eylem == TEXT("Envanter_Birak"))
+	{
+		bEnvanterBasili = false;
+		return;
+	}
+	if (Eylem == TEXT("Envanter"))
+	{
+		const double Simdi = FPlatformTime::Seconds();
+		if (bEnvanterBasili || Simdi - SonEnvanterZamani &lt; 0.25)
+		{
+			return;   // tuş basılı / çok hızlı tekrar: yok say
+		}
+		bEnvanterBasili = true;
+		SonEnvanterZamani = Simdi;
+
+		if (UEnvanterEkrani::Kapat())
+		{
+			return;   // açıktı, kapatıldı
+		}
+
+		if (OyunEylemiOncelikli(Eylem, Cast&lt;APawn&gt;(Sahip)))
+		{
+			return;   // aynı tuşta bir oyun eylemi var ve bir şeye bakılıyor: envanter açılmaz
+		}
+		// kapalıydı: Blueprint açar; kapalı durumu garantiye al ki açma dalına girsin
+		if (const APawn* P = Cast&lt;APawn&gt;(Sahip))
+		{
+			if (AController* C = P-&gt;GetController())
+			{
+				if (const FBoolProperty* Acik = FindFProperty&lt;FBoolProperty&gt;(C-&gt;GetClass(), TEXT("EnvanterAcikMi")))
+				{
+					Acik-&gt;SetPropertyValue_InContainer(C, false);
+				}
+			}
+		}
+	}
+
+	if (Eylem == TEXT("Fener") &amp;&amp; OyunEylemiOncelikli(Eylem, Cast&lt;APawn&gt;(Sahip)))
+	{
+		return;
+	}
+
+	// Oda görevi nesneleri (kol, kadran, yuva, düğme, eşya...) önce: hem F (NotKapi) hem Q (Etkilesim, "Al / Kullan") ile çalışır.
+	if (Eylem == TEXT("NotKapi") || Eylem == TEXT("Etkilesim"))
+	{
+		if (AGorevYoneticisi::YerelTusla(Cast&lt;APawn&gt;(Sahip)))
+		{
+			return;
+		}
+	}
+
+	// Çekmece / dolap kapağı / sandık kapağı: nişan alınan bir parça varsa onu aç-kapa, kapı olayı çalışmasın.
+	// Asansör kolları (kabin içi / çağırma): nişanda kol varsa kullanılır.
+	if (Eylem == TEXT("NotKapi") || Eylem == TEXT("Etkilesim"))
+	{
+		if (KasetEsyaTusla(Cast&lt;APawn&gt;(Sahip)) || AKarakolDava::YerelTusla(Cast&lt;APawn&gt;(Sahip)) || AAsansor::YerelTusla(Cast&lt;APawn&gt;(Sahip)))
+		{
+			return;
+		}
+	}
+
+	if (Eylem == TEXT("NotKapi"))
+	{
+		if (AMobilyaYoneticisi::YerelTusla(Cast&lt;APawn&gt;(Sahip)))
+		{
+			return;
+		}
+	}
+
+	// El animasyonu: kapı / kasa / anahtar / mühür gibi eski Blueprint hedeflerine de gerçek el uzanır (kapıya itme, eşyaya alma).
+	if (Eylem == TEXT("NotKapi") || Eylem == TEXT("Etkilesim") || Eylem == TEXT("KasaAc") || Eylem == TEXT("Muhurle"))
+	{
+		APawn* ElPawn = Cast&lt;APawn&gt;(Sahip);
+		APlayerController* ElPC = ElPawn ? Cast&lt;APlayerController&gt;(ElPawn-&gt;GetController()) : nullptr;
+		if (AActor* Hedef = ElPC ? EtkilesimIpucuYardim::LazerAktoru(ElPC, ElPawn, 250.f) : nullptr)
+		{
+			const bool bKapi = Hedef-&gt;GetClass()-&gt;GetName().ToLower().StartsWith(TEXT("bp_kap"));
+			UElBileseni::ElUzatAktor(ElPawn, Hedef, bKapi ? EElPozu::Itme : EElPozu::Al, bKapi ? 0.8f : 0.5f);
+		}
+	}
+
+	// 03.12: AÇIK çekmece/dolap içindeki anahtar. Blueprint'in kendi hedef seçimi (küre izi + yakınlık) kabın gövdesine takılıp anahtarı
+	// hiç seçmiyor; Eylem_Etkilesim ise bileşenin Hedef'ini alır. Burada anahtarı kendimiz bulup Hedef'e yazıyoruz.
+	if (Eylem == TEXT("NotKapi") || Eylem == TEXT("Etkilesim"))
+	{
+		APawn* AP = Cast&lt;APawn&gt;(Sahip);
+		APlayerController* APC = AP ? Cast&lt;APlayerController&gt;(AP-&gt;GetController()) : nullptr;
+		UWorld* AW = AP ? AP-&gt;GetWorld() : nullptr;
+		if (APC &amp;&amp; AW)
+		{
+			AActor* EnIyi = EtkilesimIpucuYardim::KapAnahtariBul(APC, AP, 250.f);
+			if (EnIyi)
+			{
+				for (UActorComponent* C : AP-&gt;GetComponents())
+				{
+					if (C &amp;&amp; C-&gt;GetClass()-&gt;GetName().Contains(TEXT("EtkilesimVurgu")))
+					{
+						if (const FObjectProperty* HP = FindFProperty&lt;FObjectProperty&gt;(C-&gt;GetClass(), TEXT("Hedef")))
+						{
+							if (HP-&gt;GetObjectPropertyValue_InContainer(C) != EnIyi)
+							{
+								HP-&gt;SetObjectPropertyValue_InContainer(C, EnIyi);
+							}
+						}
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	// LAZER (17.11): tüm etkileşimler kamera ortasından atılan ince ışının değdiği eşyayla olur. Blueprint'in kendi (koni/yakınlık)
+	// seçtiği hedef lazerin değdiği eşya değilse etkileşim çalışmaz.
+	if (Eylem == TEXT("NotKapi") || Eylem == TEXT("Etkilesim"))
+	{
+		if (EtkilesimIpucuYardim::BPHedefiLazerleUyusmuyor(Cast&lt;APawn&gt;(Sahip), 250.f))
+		{
+			return;
+		}
+	}
+
+	// Karakter Blueprint'indeki custom event: Eylem_Etkilesim, Eylem_Fener ...
+	const FName FnAd(*FString::Printf(TEXT("Eylem_%s"), *Eylem.ToString()));
+	if (UFunction* Fn = Sahip-&gt;FindFunction(FnAd))
+	{
+		Sahip-&gt;ProcessEvent(Fn, nullptr);
+	}
+	else if (bZorunlu)
+	{
+		UE_LOG(LogTusYonlendirici, Warning,
+			TEXT("%s custom event'i karakter Blueprint'inde yok, eylem calismadi."),
+			*FnAd.ToString());
+	}
+}
+
+
+// Test: mahzen.tus &lt;Eylem&gt;  (ör. mahzen.tus NotKapi) yerel oyuncunun tuş yönlendiricisini tetikler.
+#include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"
+static FAutoConsoleCommandWithWorldAndArgs GKomutTus(TEXT("mahzen.tus"),
+	TEXT("mahzen.tus &lt;Eylem&gt;: tusa basilmis gibi calistirir (Etkilesim, NotKapi, KasaAc, Muhurle, Fener, Envanter)."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray&lt;FString&gt;&amp; A, UWorld* W)
+	{
+		APawn* P = (W &amp;&amp; W-&gt;IsGameWorld() &amp;&amp; A.Num() &gt; 0) ? UGameplayStatics::GetPlayerPawn(W, 0) : nullptr;
+		if (UTusYonlendirici* T = P ? P-&gt;FindComponentByClass&lt;UTusYonlendirici&gt;() : nullptr)
+		{
+			T-&gt;EylemiTetikle(FName(*A[0]));
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("mahzen.tus: pawn ya da TusYonlendirici yok"));
+		}
+	}));</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="TestRehberi.h.html">Önceki: TestRehberi.h</a><a href="TusYonlendirici.h.html">Sonraki: TusYonlendirici.h</a></div></main></body></html>

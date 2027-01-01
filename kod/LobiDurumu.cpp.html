@@ -1,0 +1,331 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>LobiDurumu.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="LanetTasma.h.html">Önceki: LanetTasma.h</a><a href="LobiDurumu.h.html">Sonraki: LobiDurumu.h</a></div><h1>LobiDurumu.cpp <small>331 satır</small></h1><pre>#include "LobiDurumu.h"
+#include "MahzenOturum.h"
+#include "OyunDurumu.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+#include "Components/BorderSlot.h"
+#include "Components/Button.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Containers/Ticker.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Net/UnrealNetwork.h"
+#include "Styling/CoreStyle.h"
+
+namespace
+{
+	const FLinearColor Altin(1.f, 0.82f, 0.35f, 1.f);
+	const FLinearColor Soluk(0.75f, 0.72f, 0.66f, 1.f);
+
+	UTextBlock* YaziKur(UWidgetTree* Agac, int32 Boyut, const FLinearColor&amp; Renk)
+	{
+		UTextBlock* Y = Agac-&gt;ConstructWidget&lt;UTextBlock&gt;();
+		Y-&gt;SetFont(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), Boyut));
+		Y-&gt;SetColorAndOpacity(FSlateColor(Renk));
+		Y-&gt;SetJustification(ETextJustify::Center);
+		return Y;
+	}
+
+	void LobiEkle(UVerticalBox* Kutu, UWidget* Cocuk, float Ust)
+	{
+		if (UVerticalBoxSlot* S = Cast&lt;UVerticalBoxSlot&gt;(Kutu-&gt;AddChild(Cocuk)))
+		{
+			S-&gt;SetHorizontalAlignment(HAlign_Fill);
+			S-&gt;SetPadding(FMargin(0.f, Ust, 0.f, 0.f));
+		}
+	}
+
+	/** Dünya zamanı zorluk ekranında donduğu için gerçek zamanlı tikleyici kullanılır. */
+	constexpr float LobiTikAraligi = 0.2f;
+
+	bool GEkranAcik = false;
+}
+
+bool ALobiDurumu::EkranAcikMi()
+{
+	return GEkranAcik;
+}
+
+// ─── ÖN SALON AKTÖRÜ ────────────────────────────────────────────────────────
+
+ALobiDurumu::ALobiDurumu()
+{
+	bReplicates = true;
+	bAlwaysRelevant = true;
+	SetNetUpdateFrequency(5.f);
+	PrimaryActorTick.bCanEverTick = false;
+}
+
+void ALobiDurumu::GetLifetimeReplicatedProps(TArray&lt;FLifetimeProperty&gt;&amp; OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ALobiDurumu, Faz);
+}
+
+void ALobiDurumu::Baslat(UWorld* Dunya)
+{
+	if (!Dunya || !Dunya-&gt;IsGameWorld() || Dunya-&gt;GetNetMode() != NM_ListenServer)
+	{
+		return;
+	}
+	// Yalnız yeni co-op oyun: kayıttan devam ya da menü kipinde ön salon yok.
+	if (UOyunDurumu::Mod() != EOyunModu::Oynanis || UOyunDurumu::BeklemedeMi())
+	{
+		return;
+	}
+	for (TActorIterator&lt;ALobiDurumu&gt; It(Dunya); It; ++It)
+	{
+		return;   // zaten var
+	}
+	FActorSpawnParameters Par;
+	Par.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Dunya-&gt;SpawnActor&lt;ALobiDurumu&gt;(FVector::ZeroVector, FRotator::ZeroRotator, Par);
+}
+
+void ALobiDurumu::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// Steam odası, host'un haritası YÜKLENDİKTEN sonra kurulur. Eskiden menüde kuruluyordu; harita
+	// yüklenirken (düşük donanımda yarım dakika) gelen arkadaşın bağlantısı düşüyordu.
+	if (HasAuthority())
+	{
+		if (UMahzenOturum* Oturum = UMahzenOturum::Al(this))
+		{
+			if (Oturum-&gt;OdaKodu().IsEmpty() &amp;&amp; !Oturum-&gt;KurulumBekliyor())
+			{
+				Oturum-&gt;OturumKur([](bool) {});
+			}
+		}
+	}
+	TikTutamaci = FTSTicker::GetCoreTicker().AddTicker(
+		FTickerDelegate::CreateUObject(this, &amp;ALobiDurumu::Tikla), LobiTikAraligi);
+}
+
+void ALobiDurumu::EndPlay(const EEndPlayReason::Type Neden)
+{
+	FTSTicker::GetCoreTicker().RemoveTicker(TikTutamaci);
+	if (Neden == EEndPlayReason::Destroyed)
+	{
+		EkraniKapat();   // dünya kapanırken girdi kipine dokunma
+	}
+	else if (Ekran)
+	{
+		Ekran-&gt;RemoveFromParent();
+		Ekran = nullptr;
+	}
+	Super::EndPlay(Neden);
+}
+
+void ALobiDurumu::TamamBasildi()
+{
+	if (!HasAuthority() || Faz != ELobiFaz::Bekleme)
+	{
+		return;
+	}
+	Faz = ELobiFaz::ZorlukSeciliyor;
+	ForceNetUpdate();
+	EkraniKapat();   // altta bekleyen zorluk ekranı ortaya çıkar
+}
+
+bool ALobiDurumu::Tikla(float DeltaTime)
+{
+	UWorld* W = GetWorld();
+	if (!W || !IsValid(this))
+	{
+		return false;
+	}
+
+	// Sunucu: zorluk düğmesi dünyayı tekrar akıttığı an oyun başlamış sayılır.
+	if (HasAuthority() &amp;&amp; Faz == ELobiFaz::ZorlukSeciliyor
+		&amp;&amp; UGameplayStatics::GetGlobalTimeDilation(W) &gt; 0.5f)
+	{
+		Faz = ELobiFaz::Basladi;
+		ForceNetUpdate();
+	}
+
+	if (Faz == ELobiFaz::Basladi)
+	{
+		EkraniKapat();
+		return false;   // iş bitti
+	}
+
+	// Host: yalnız TAMAM'a kadar gösterilir. Diğerleri: oyun başlayana kadar.
+	const bool bGosterilmeli = HasAuthority() ? (Faz == ELobiFaz::Bekleme) : true;
+	if (!bGosterilmeli)
+	{
+		EkraniKapat();
+		return true;
+	}
+
+	if (!Ekran)
+	{
+		EkraniKur();
+	}
+	if (Ekran)
+	{
+		const AGameStateBase* GS = W-&gt;GetGameState();
+		const int32 Toplam = GS ? GS-&gt;PlayerArray.Num() : 1;
+		FString Kod;
+		bool bKuruluyor = false;
+		if (HasAuthority())
+		{
+			if (const UMahzenOturum* Oturum = UMahzenOturum::Al(this))
+			{
+				Kod = Oturum-&gt;OdaKodu();
+				bKuruluyor = Oturum-&gt;KurulumBekliyor();
+			}
+		}
+		Ekran-&gt;Guncelle(Faz, Kod, Toplam, bKuruluyor);
+	}
+	return true;
+}
+
+void ALobiDurumu::EkraniKur()
+{
+	UWorld* W = GetWorld();
+	APlayerController* PC = W ? W-&gt;GetFirstPlayerController() : nullptr;
+	if (!PC || !PC-&gt;IsLocalController())
+	{
+		return;
+	}
+	Ekran = CreateWidget&lt;ULobiWidget&gt;(PC);
+	if (!Ekran)
+	{
+		return;
+	}
+	Ekran-&gt;bHost = HasAuthority();
+	Ekran-&gt;Sahip = this;
+	Ekran-&gt;AddToViewport(100);   // zorluk ekranının (z=0) üstünde
+	GEkranAcik = true;
+
+	PC-&gt;bShowMouseCursor = true;
+	if (!HasAuthority())
+	{
+		// Katılan oyuncu bu sırada yürüyüp dünyayla oynamasın.
+		FInputModeUIOnly Mod;
+		Mod.SetWidgetToFocus(Ekran-&gt;TakeWidget());
+		PC-&gt;SetInputMode(Mod);
+		bYerelGirdiDegisti = true;
+	}
+}
+
+void ALobiDurumu::EkraniKapat()
+{
+	GEkranAcik = false;
+	if (Ekran)
+	{
+		Ekran-&gt;RemoveFromParent();
+		Ekran = nullptr;
+	}
+	if (bYerelGirdiDegisti)
+	{
+		bYerelGirdiDegisti = false;
+		UWorld* W = GetWorld();
+		if (APlayerController* PC = W ? W-&gt;GetFirstPlayerController() : nullptr)
+		{
+			PC-&gt;SetInputMode(FInputModeGameOnly());
+			PC-&gt;bShowMouseCursor = false;
+		}
+	}
+}
+
+// ─── ÖN SALON EKRANI ────────────────────────────────────────────────────────
+
+TSharedRef&lt;SWidget&gt; ULobiWidget::RebuildWidget()
+{
+	if (WidgetTree &amp;&amp; !WidgetTree-&gt;RootWidget)
+	{
+		UBorder* Karartma = WidgetTree-&gt;ConstructWidget&lt;UBorder&gt;();
+		Karartma-&gt;SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.93f));
+		WidgetTree-&gt;RootWidget = Karartma;
+
+		UBorder* Kart = WidgetTree-&gt;ConstructWidget&lt;UBorder&gt;();
+		Kart-&gt;SetBrushColor(FLinearColor(0.10f, 0.085f, 0.07f, 1.f));
+		Kart-&gt;SetPadding(FMargin(90.f, 54.f));
+		if (UBorderSlot* S = Cast&lt;UBorderSlot&gt;(Karartma-&gt;AddChild(Kart)))
+		{
+			S-&gt;SetHorizontalAlignment(HAlign_Center);
+			S-&gt;SetVerticalAlignment(VAlign_Center);
+		}
+
+		UVerticalBox* Dikey = WidgetTree-&gt;ConstructWidget&lt;UVerticalBox&gt;();
+		Kart-&gt;AddChild(Dikey);
+
+		Baslik = YaziKur(WidgetTree, 44, FLinearColor::White);
+		LobiEkle(Dikey, Baslik, 0.f);
+
+		KodYazi = YaziKur(WidgetTree, 96, Altin);
+		LobiEkle(Dikey, KodYazi, 22.f);
+
+		Ipucu = YaziKur(WidgetTree, 22, Soluk);
+		LobiEkle(Dikey, Ipucu, 14.f);
+
+		Sayi = YaziKur(WidgetTree, 32, FLinearColor::White);
+		LobiEkle(Dikey, Sayi, 34.f);
+
+		BtnTamam = WidgetTree-&gt;ConstructWidget&lt;UButton&gt;();
+		BtnTamam-&gt;SetBackgroundColor(FLinearColor(0.45f, 0.10f, 0.08f, 1.f));
+		UTextBlock* TamamYazi = YaziKur(WidgetTree, 34, FLinearColor::White);
+		TamamYazi-&gt;SetText(FText::FromString(TEXT("TAMAM")));
+		BtnTamam-&gt;AddChild(TamamYazi);
+		BtnTamam-&gt;OnClicked.AddDynamic(this, &amp;ULobiWidget::TamamTikla);
+		LobiEkle(Dikey, BtnTamam, 34.f);
+		if (!bHost)
+		{
+			BtnTamam-&gt;SetVisibility(ESlateVisibility::Collapsed);
+			KodYazi-&gt;SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+	return Super::RebuildWidget();
+}
+
+void ULobiWidget::Guncelle(ELobiFaz Faz, const FString&amp; Kod, int32 ToplamOyuncu, bool bKuruluyor)
+{
+	if (!Baslik || !KodYazi || !Ipucu || !Sayi)
+	{
+		return;
+	}
+
+	if (bHost)
+	{
+		Baslik-&gt;SetText(FText::FromString(TEXT("ODA KODUN")));
+		KodYazi-&gt;SetText(FText::FromString(Kod.IsEmpty() ? FString(bKuruluyor ? TEXT("...") : TEXT("YOK")) : Kod));
+		Ipucu-&gt;SetText(FText::FromString(!Kod.IsEmpty()
+			? TEXT("Arkadaşların ana menüden ODAYA KATIL'a basıp bu kodu yazsın.")
+			: (bKuruluyor ? TEXT("Oda kuruluyor, kod birazdan çıkacak...")
+			              : TEXT("Steam bağlantısı kurulamadı, arkadaşların bu odaya katılamaz."))));
+
+		const int32 Katilan = FMath::Max(0, ToplamOyuncu - 1);
+		Sayi-&gt;SetText(FText::FromString(Katilan == 0
+			? FString(TEXT("Henüz kimse katılmadı"))
+			: FString::Printf(TEXT("%d kişi katıldı"), Katilan)));
+		return;
+	}
+
+	// Katılan oyuncu
+	if (Faz == ELobiFaz::ZorlukSeciliyor)
+	{
+		Baslik-&gt;SetText(FText::FromString(TEXT("HOST MODU SEÇİYOR")));
+		Ipucu-&gt;SetText(FText::FromString(TEXT("Mod seçilince oyun başlayacak.")));
+	}
+	else
+	{
+		Baslik-&gt;SetText(FText::FromString(TEXT("ODAYA KATILDIN")));
+		Ipucu-&gt;SetText(FText::FromString(TEXT("Host'un oyunu başlatması bekleniyor.")));
+	}
+	Sayi-&gt;SetText(FText::FromString(FString::Printf(TEXT("Odada %d kişi var"), FMath::Max(1, ToplamOyuncu))));
+}
+
+void ULobiWidget::TamamTikla()
+{
+	if (ALobiDurumu* A = Sahip.Get())
+	{
+		A-&gt;TamamBasildi();
+	}
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="LanetTasma.h.html">Önceki: LanetTasma.h</a><a href="LobiDurumu.h.html">Sonraki: LobiDurumu.h</a></div></main></body></html>

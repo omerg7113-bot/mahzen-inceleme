@@ -1,0 +1,95 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>LobiDurumu.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="LobiDurumu.cpp.html">Önceki: LobiDurumu.cpp</a><a href="MahzenArayuz.cpp.html">Sonraki: MahzenArayuz.cpp</a></div><h1>LobiDurumu.h <small>95 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "GameFramework/Info.h"
+#include "LobiDurumu.generated.h"
+
+class UButton;
+class UTextBlock;
+class ALobiDurumu;
+
+UENUM()
+enum class ELobiFaz : uint8
+{
+	Bekleme,           // host oda kodunu gösteriyor, oyuncular katılıyor
+	ZorlukSeciliyor,   // host TAMAM'a bastı, zorluk ekranı host'ta
+	Basladi            // zorluk seçildi, oyun akıyor
+};
+
+/**
+ * Co-op ön salonu (lobi). Oda kuran (listen server) oyuncunun haritasında
+ * oyun başında bir kez doğar ve herkese yansır.
+ *
+ *  - HOST: "ODA KODUN: XXXXX", "N kişi katıldı", TAMAM. TAMAM'a basınca ön salon
+ *    kapanır ve altta bekleyen zorluk ekranı görünür (o ekran zaten yalnız
+ *    sunucuda açılıyor ve zorluk seçilene kadar dünyayı donduruyor).
+ *  - DİĞERLERİ: "Host'un başlatması bekleniyor", TAMAM'dan sonra "Host modu
+ *    seçiyor". Host zorluğu seçip dünya tekrar akmaya başlayınca ekran kalkar.
+ *
+ * Tek oyunculu oyunda ve kayıttan devamda hiç doğmaz.
+ */
+UCLASS()
+class MYPROJECT2_API ALobiDurumu : public AInfo
+{
+	GENERATED_BODY()
+
+public:
+	ALobiDurumu();
+
+	/** Koşullar uygunsa (listen server, yeni oyun) ön salonu doğurur. Yalnız sunucuda. */
+	static void Baslat(UWorld* Dunya);
+
+	/** Host'un TAMAM düğmesi. */
+	void TamamBasildi();
+
+	/** Zorluk seçildi, oyun akıyor mu (oyuncu sayısı artık kesin). */
+	bool OyunBasladiMi() const { return Faz == ELobiFaz::Basladi; }
+
+	/** Bu makinede ön salon ekranı açık mı (girdi bekçisi imleci ezmesin). */
+	static bool EkranAcikMi();
+
+	virtual void GetLifetimeReplicatedProps(TArray&lt;FLifetimeProperty&gt;&amp; Out) const override;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Neden) override;
+
+private:
+	UPROPERTY(Replicated)
+	ELobiFaz Faz = ELobiFaz::Bekleme;
+
+	UPROPERTY() TObjectPtr&lt;class ULobiWidget&gt; Ekran;
+
+	FTSTicker::FDelegateHandle TikTutamaci;
+	bool Tikla(float DeltaTime);
+
+	void EkraniKur();
+	void EkraniKapat();
+	bool bYerelGirdiDegisti = false;
+};
+
+/** Ön salon ekranı; tamamen C++'ta kurulur (editörde widget yok). */
+UCLASS()
+class MYPROJECT2_API ULobiWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	bool bHost = false;
+	TWeakObjectPtr&lt;ALobiDurumu&gt; Sahip;
+
+	void Guncelle(ELobiFaz Faz, const FString&amp; Kod, int32 ToplamOyuncu, bool bKuruluyor = false);
+
+protected:
+	virtual TSharedRef&lt;SWidget&gt; RebuildWidget() override;
+
+private:
+	UPROPERTY() TObjectPtr&lt;UTextBlock&gt; Baslik;
+	UPROPERTY() TObjectPtr&lt;UTextBlock&gt; KodYazi;
+	UPROPERTY() TObjectPtr&lt;UTextBlock&gt; Ipucu;
+	UPROPERTY() TObjectPtr&lt;UTextBlock&gt; Sayi;
+	UPROPERTY() TObjectPtr&lt;UButton&gt; BtnTamam;
+
+	UFUNCTION() void TamamTikla();
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="LobiDurumu.cpp.html">Önceki: LobiDurumu.cpp</a><a href="MahzenArayuz.cpp.html">Sonraki: MahzenArayuz.cpp</a></div></main></body></html>

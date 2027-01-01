@@ -1,0 +1,326 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>MahzenGoruntu.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenFragman.h.html">Önceki: MahzenFragman.h</a><a href="MahzenGoruntu.h.html">Sonraki: MahzenGoruntu.h</a></div><h1>MahzenGoruntu.cpp <small>326 satır</small></h1><pre>#include "MahzenGoruntu.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "MahzenFenerAyar.h"
+#include "FenerPili.h"
+
+namespace
+{
+	// ---- Görünüm (fener referans görüntüleri) ----
+	TAutoConsoleVariable&lt;int32&gt; CVarGorunum(
+		TEXT("mahzen.Gorunum"), 1,
+		TEXT("1: kameraya fener referans gorunumu (bloom/vinyet/doygunluk/kontrast/grain/kromatik, degerler Mahzen Fener &gt; Gorunum) yazilir, 0: yazilmaz."));
+
+	// ---- Pozlama testi ----
+	TAutoConsoleVariable&lt;int32&gt; CVarPozlama(
+		TEXT("mahzen.Pozlama"), 0,
+		TEXT("Pozlama testi. 0: mevcut (dokunma), 1: sabit (manual), 2: otomatik ama dar aralik + yavas adaptasyon."));
+	TAutoConsoleVariable&lt;float&gt; CVarPozlamaSabit(
+		TEXT("mahzen.Pozlama.Sabit"), 0.f,
+		TEXT("Mod 1: AutoExposureBias (EV). Artir = parlak, azalt = karanlik. Dogrulanmali."));
+	TAutoConsoleVariable&lt;float&gt; CVarPozlamaMin(
+		TEXT("mahzen.Pozlama.Min"), 0.6f,
+		TEXT("Mod 2: en dusuk parlaklik (AutoExposureMinBrightness). Dogrulanmali (birim projenin luminance araligina bagli)."));
+	TAutoConsoleVariable&lt;float&gt; CVarPozlamaMax(
+		TEXT("mahzen.Pozlama.Max"), 0.85f,
+		TEXT("Mod 2: en yuksek parlaklik (AutoExposureMaxBrightness). Min'in en fazla 2^0.5 (=0.5 EV) kati olabilir: karanlik sahnede pozlama dalgalanmasin."));
+	TAutoConsoleVariable&lt;float&gt; CVarPozlamaYukari(
+		TEXT("mahzen.Pozlama.Yukari"), 0.8f,
+		TEXT("Mod 2: karanliktan aydinliga adaptasyon hizi (AutoExposureSpeedUp). Dusuk = yavas."));
+	TAutoConsoleVariable&lt;float&gt; CVarPozlamaAsagi(
+		TEXT("mahzen.Pozlama.Asagi"), 0.5f,
+		TEXT("Mod 2: aydinliktan karanliga adaptasyon hizi (AutoExposureSpeedDown). Dusuk = yavas."));
+
+	// ---- Isik kalitesi ----
+	TAutoConsoleVariable&lt;int32&gt; CVarIsikKalitesi(
+		TEXT("mahzen.IsikKalitesi"), 0,
+		TEXT("0: Standart (Lumen GI kapali), 1: Yuksek (Lumen GI + yansima, kamera post-process ile). Pahali: FPS olc."));
+}
+
+bool UMahzenGoruntu::ShouldCreateSubsystem(UObject* Outer) const
+{
+	const UWorld* W = Cast&lt;UWorld&gt;(Outer);
+	return W &amp;&amp; W-&gt;IsGameWorld() &amp;&amp; W-&gt;GetNetMode() != NM_DedicatedServer;
+}
+
+TStatId UMahzenGoruntu::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UMahzenGoruntu, STATGROUP_Tickables);
+}
+
+void UMahzenGoruntu::Deinitialize()
+{
+	Temizle(SonKamera.Get());
+	Super::Deinitialize();
+}
+
+void UMahzenGoruntu::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	GeceGorusuPPSur(DeltaTime);
+
+	UWorld* W = GetWorld();
+	APlayerController* PC = W ? W-&gt;GetFirstPlayerController() : nullptr;
+	APawn* Pawn = PC ? PC-&gt;GetPawn() : nullptr;
+	UCameraComponent* Kam = Pawn ? Pawn-&gt;FindComponentByClass&lt;UCameraComponent&gt;() : nullptr;
+
+	if (Kam != SonKamera.Get())
+	{
+		Temizle(SonKamera.Get());   // eski kameradaki override'ları bırak
+		SonKamera = Kam;
+	}
+	if (Kam)
+	{
+		Uygula(Kam);
+	}
+}
+
+void UMahzenGoruntu::GeceGorusuPPSur(float DeltaTime)
+{
+	UWorld* W = GetWorld();
+	if (!W)
+	{
+		return;
+	}
+
+	// Henuz bulunamadiysa (harita yuklenirken) 2 sn'de bir ara; bulununca bir daha taramaz.
+	if (!GGMid)
+	{
+		GGAramaKalan -= DeltaTime;
+		if (GGAramaKalan &gt; 0.f)
+		{
+			return;
+		}
+		GGAramaKalan = 2.f;
+		for (TActorIterator&lt;APostProcessVolume&gt; It(W); It; ++It)
+		{
+			APostProcessVolume* V = *It;
+			TArray&lt;FWeightedBlendable&gt;&amp; Dizi = V-&gt;Settings.WeightedBlendables.Array;
+			for (int32 i = 0; i &lt; Dizi.Num(); ++i)
+			{
+				UMaterialInterface* Mat = Cast&lt;UMaterialInterface&gt;(Dizi[i].Object);
+				if (Mat &amp;&amp; Mat-&gt;GetPathName().Contains(TEXT("MI_PP_GeceGorusu")))
+				{
+					GGMid = UMaterialInstanceDynamic::Create(Mat, this);
+					if (GGMid)
+					{
+						GGMid-&gt;SetScalarParameterValue(TEXT("Blend"), 0.f);
+						Dizi[i].Object = GGMid;
+						Dizi[i].Weight = 0.f;
+						GGVolume = V;
+						GGIndeks = i;
+						GGBlend = 0.f;
+					}
+					break;
+				}
+			}
+			if (GGMid)
+			{
+				break;
+			}
+		}
+		return;
+	}
+
+	APostProcessVolume* V = GGVolume.Get();
+	if (!V || !V-&gt;Settings.WeightedBlendables.Array.IsValidIndex(GGIndeks))
+	{
+		GGMid = nullptr;   // volume gitti (harita degisti): yeniden ara
+		return;
+	}
+
+	// Yukari 0.125 sn, asagi 0.25 sn: gece gorusu acilirken/kapanirken yumusak gecis.
+	const float Hedef = UFenerPili::GeceGorusuAktif ? 1.f : 0.f;
+	GGBlend = FMath::FInterpConstantTo(GGBlend, Hedef, DeltaTime, Hedef &gt; GGBlend ? 8.f : 4.f);
+	GGMid-&gt;SetScalarParameterValue(TEXT("Blend"), GGBlend);
+	V-&gt;Settings.WeightedBlendables.Array[GGIndeks].Weight = GGBlend &gt; 0.01f ? 1.f : 0.f;   // 0 iken gecis calismaz (maliyet yok)
+}
+
+void UMahzenGoruntu::Uygula(UCameraComponent* Kam)
+{
+	FPostProcessSettings&amp; PP = Kam-&gt;PostProcessSettings;
+	const int32 Mod = FMath::Clamp(CVarPozlama.GetValueOnGameThread(), 0, 2);
+
+	// ---------------- Pozlama ----------------
+	if (Mod == 0)
+	{
+		if (bPozlamaYazildi)
+		{
+			Temizle(Kam);   // GI de sıfırlanır; aşağıda gerekiyorsa yeniden yazılır
+		}
+	}
+	else
+	{
+		bPozlamaYazildi = true;
+		PP.bOverride_AutoExposureMethod = true;
+		PP.bOverride_AutoExposureMinBrightness = true;
+		PP.bOverride_AutoExposureMaxBrightness = true;
+		PP.bOverride_AutoExposureSpeedUp = true;
+		PP.bOverride_AutoExposureSpeedDown = true;
+
+		if (Mod == 1)
+		{
+			PP.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+			// Bias'ı yalnız başkası sahiplenmemişse yaz (jumpscare PozlamaDusurme'yi ezme).
+			const float Sabit = CVarPozlamaSabit.GetValueOnGameThread();
+			const bool bBaskasiSahip = PP.bOverride_AutoExposureBias &amp;&amp; !(bBiasBizde &amp;&amp; FMath::IsNearlyEqual(PP.AutoExposureBias, SonBias));
+			if (!bBaskasiSahip)
+			{
+				PP.bOverride_AutoExposureBias = true;
+				PP.AutoExposureBias = Sabit;
+				bBiasBizde = true;
+				SonBias = Sabit;
+			}
+		}
+		else
+		{
+			PP.AutoExposureMethod = EAutoExposureMethod::AEM_Histogram;
+			const float Mn = CVarPozlamaMin.GetValueOnGameThread();
+			PP.AutoExposureMinBrightness = Mn;
+			// Min/Max farkı en çok 0.5 EV (x1.4142): histogram pozlaması karanlıkta oynamasın.
+			PP.AutoExposureMaxBrightness = FMath::Clamp(CVarPozlamaMax.GetValueOnGameThread(), Mn, Mn * 1.4142f);
+			PP.AutoExposureSpeedUp = CVarPozlamaYukari.GetValueOnGameThread();
+			PP.AutoExposureSpeedDown = CVarPozlamaAsagi.GetValueOnGameThread();
+			// Mod 2'de bias bize ait değil: bizim yazdığımız bir değer kaldıysa bırak.
+			if (bBiasBizde &amp;&amp; PP.bOverride_AutoExposureBias &amp;&amp; FMath::IsNearlyEqual(PP.AutoExposureBias, SonBias))
+			{
+				PP.bOverride_AutoExposureBias = false;
+			}
+			bBiasBizde = false;
+		}
+	}
+
+	// ---------------- Görünüm ----------------
+	GorunumUygula(Kam);
+
+	// ---------------- Işık kalitesi ----------------
+	const bool bYuksek = CVarIsikKalitesi.GetValueOnGameThread() &gt; 0;
+	if (bYuksek)
+	{
+		bGIYazildi = true;
+		PP.bOverride_DynamicGlobalIlluminationMethod = true;
+		PP.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::Lumen;
+		PP.bOverride_ReflectionMethod = true;
+		PP.ReflectionMethod = EReflectionMethod::Lumen;
+	}
+	else if (bGIYazildi)
+	{
+		bGIYazildi = false;
+		PP.bOverride_DynamicGlobalIlluminationMethod = false;
+		PP.bOverride_ReflectionMethod = false;
+	}
+}
+
+// Fener referans görünümü: kameraya bloom/vinyet/doygunluk/kontrast/grain/kromatik yazar. Başka sistem (jumpscare,
+// gece görüşü...) bir alanı sahiplenmişse (override açık ve değer bizim son yazdığımızdan farklı) o alana dokunmaz.
+void UMahzenGoruntu::GorunumUygula(UCameraComponent* Kam)
+{
+	const UMahzenFenerAyar* A = GetDefault&lt;UMahzenFenerAyar&gt;();
+	if (CVarGorunum.GetValueOnGameThread() &lt;= 0 || !A-&gt;bGorunumPP)
+	{
+		GorunumTemizle(Kam);
+		return;
+	}
+	bGorunumYazildi = true;
+	FPostProcessSettings&amp; PP = Kam-&gt;PostProcessSettings;
+
+	// bOverride_* alanları bit alanı (bool&amp; bağlanamaz): bu yüzden makro. Başkası sahipliyse (override açık ve değer
+	// bizim son yazdığımızdan farklı) yazma.
+	auto Sahipli = [this](int32 I, bool bOv, float Simdiki)
+	{
+		return bOv &amp;&amp; !(GBizde[I] &amp;&amp; FMath::IsNearlyEqual(Simdiki, GSon[I], 1e-4f));
+	};
+#define MAHZEN_GOR_YAZ(I, OV, DEGER, HEDEF) \
+	if (!Sahipli(I, PP.OV, PP.DEGER)) { PP.OV = true; PP.DEGER = (HEDEF); GSon[I] = (HEDEF); GBizde[I] = true; }
+
+	MAHZEN_GOR_YAZ(0, bOverride_BloomIntensity, BloomIntensity, A-&gt;GorBloom)
+	MAHZEN_GOR_YAZ(1, bOverride_BloomThreshold, BloomThreshold, A-&gt;GorBloomEsik)
+	MAHZEN_GOR_YAZ(2, bOverride_VignetteIntensity, VignetteIntensity, A-&gt;GorVinyet)
+	MAHZEN_GOR_YAZ(6, bOverride_SceneFringeIntensity, SceneFringeIntensity, A-&gt;GorKromatik)
+	MAHZEN_GOR_YAZ(7, bOverride_MotionBlurAmount, MotionBlurAmount, 0.0f)   // netlik: hareket bulaniklagi kapali
+	// Grain: gece görüşü patlaması kendi grain'ini yazarken ezme.
+	if (!UFenerPili::GeceGorusuAktif)
+	{
+		MAHZEN_GOR_YAZ(5, bOverride_FilmGrainIntensity, FilmGrainIntensity, A-&gt;GorGrain)
+	}
+#undef MAHZEN_GOR_YAZ
+
+	// Doygunluk / kontrast: FVector4 (x,y,z = RGB, w = hepsi). Sahiplik x bileşeninden okunur.
+	if (!Sahipli(3, PP.bOverride_ColorSaturation, static_cast&lt;float&gt;(PP.ColorSaturation.X)))
+	{
+		PP.bOverride_ColorSaturation = true;
+		PP.ColorSaturation = FVector4(A-&gt;GorDoygunluk, A-&gt;GorDoygunluk, A-&gt;GorDoygunluk, 1.0);
+		GSon[3] = A-&gt;GorDoygunluk;
+		GBizde[3] = true;
+	}
+	if (!Sahipli(4, PP.bOverride_ColorContrast, static_cast&lt;float&gt;(PP.ColorContrast.X)))
+	{
+		PP.bOverride_ColorContrast = true;
+		PP.ColorContrast = FVector4(A-&gt;GorKontrast, A-&gt;GorKontrast, A-&gt;GorKontrast, 1.0);
+		GSon[4] = A-&gt;GorKontrast;
+		GBizde[4] = true;
+	}
+}
+
+void UMahzenGoruntu::GorunumTemizle(UCameraComponent* Kam)
+{
+	if (Kam &amp;&amp; bGorunumYazildi)
+	{
+		FPostProcessSettings&amp; PP = Kam-&gt;PostProcessSettings;
+		auto Bizim = [this](int32 I, bool bOv, float Simdiki)
+		{
+			return GBizde[I] &amp;&amp; bOv &amp;&amp; FMath::IsNearlyEqual(Simdiki, GSon[I], 1e-4f);
+		};
+#define MAHZEN_GOR_BIRAK(I, OV, DEGER) if (Bizim(I, PP.OV, static_cast&lt;float&gt;(PP.DEGER))) { PP.OV = false; }
+		MAHZEN_GOR_BIRAK(0, bOverride_BloomIntensity, BloomIntensity)
+		MAHZEN_GOR_BIRAK(1, bOverride_BloomThreshold, BloomThreshold)
+		MAHZEN_GOR_BIRAK(2, bOverride_VignetteIntensity, VignetteIntensity)
+		MAHZEN_GOR_BIRAK(3, bOverride_ColorSaturation, ColorSaturation.X)
+		MAHZEN_GOR_BIRAK(4, bOverride_ColorContrast, ColorContrast.X)
+		MAHZEN_GOR_BIRAK(5, bOverride_FilmGrainIntensity, FilmGrainIntensity)
+		MAHZEN_GOR_BIRAK(6, bOverride_SceneFringeIntensity, SceneFringeIntensity)
+		MAHZEN_GOR_BIRAK(7, bOverride_MotionBlurAmount, MotionBlurAmount)
+#undef MAHZEN_GOR_BIRAK
+	}
+	bGorunumYazildi = false;
+	for (int32 I = 0; I &lt; GorunumAlan; ++I)
+	{
+		GBizde[I] = false;
+	}
+}
+
+void UMahzenGoruntu::Temizle(UCameraComponent* Kam)
+{
+	GorunumTemizle(Kam);
+	if (Kam)
+	{
+		FPostProcessSettings&amp; PP = Kam-&gt;PostProcessSettings;
+		if (bPozlamaYazildi)
+		{
+			PP.bOverride_AutoExposureMethod = false;
+			PP.bOverride_AutoExposureMinBrightness = false;
+			PP.bOverride_AutoExposureMaxBrightness = false;
+			PP.bOverride_AutoExposureSpeedUp = false;
+			PP.bOverride_AutoExposureSpeedDown = false;
+			if (bBiasBizde &amp;&amp; PP.bOverride_AutoExposureBias &amp;&amp; FMath::IsNearlyEqual(PP.AutoExposureBias, SonBias))
+			{
+				PP.bOverride_AutoExposureBias = false;
+			}
+		}
+		if (bGIYazildi)
+		{
+			PP.bOverride_DynamicGlobalIlluminationMethod = false;
+			PP.bOverride_ReflectionMethod = false;
+		}
+	}
+	bPozlamaYazildi = false;
+	bBiasBizde = false;
+	bGIYazildi = false;
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenFragman.h.html">Önceki: MahzenFragman.h</a><a href="MahzenGoruntu.h.html">Sonraki: MahzenGoruntu.h</a></div></main></body></html>

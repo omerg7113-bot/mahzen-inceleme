@@ -1,0 +1,76 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KapiGrafi.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KapiGrafi.cpp.html">Önceki: KapiGrafi.cpp</a><a href="KarakolDagitim.cpp.html">Sonraki: KarakolDagitim.cpp</a></div><h1>KapiGrafi.h <small>76 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "AnahtarDagitici.h"
+
+class UWorld;
+
+/**
+ * Haritadaki bp_kapı aktörlerinden ÇALIŞMA ZAMANINDA kurulan oda–kapı–koridor grafı.
+ *
+ * Sabit oda kuralları ("Depo yalnız salondan", "Kütüphane yalnız tapınaktan"...) yerine
+ * erişilebilirlik bu graftan okunur:
+ *  - Her kapının `gerekenanahtar` adı (kat, anahtar odası) verir; kapı o odanın kapısıdır.
+ *  - Kapının diğer tarafı: kapı konumu başka bir odanın (OdaMerkez/OdaYariBoyut) 60 cm
+ *    yakınındaysa o oda, değilse koridor. Yeni krokilerde diğer taraf HER ZAMAN koridordur.
+ *  - Kenar = (oda bölgesi) &lt;-&gt; (diğer bölge), geçmek için (kat, anahtar odası) anahtarı gerekir.
+ *  - 2. kat koridoru: iki Merdiven anahtarı (kat 1 + kat 2) birlikte gerekir.
+ * Koridor/giriş/güvenlik kapıları (kat önekli oda anahtarı taşımayanlar) grafa girmez.
+ */
+struct MYPROJECT2_API FMahzenKapiGrafi
+{
+	static constexpr int32 ODA_N = (int32)EMahzenOda::ODA_SAYISI;
+
+	struct FKenar
+	{
+		int32 A = 0;                               // anahtar odasının bölgesi
+		int32 B = 0;                               // kapının diğer tarafı (koridor ya da başka oda)
+		int32 AnahtarKat = 0;                      // 0 = 1. kat
+		EMahzenOda AnahtarOda = EMahzenOda::Koridor;
+		FString KapiAdi;
+		bool bOdaOda = false;                      // diğer taraf bir oda (yeni krokilerde hiç olmamalı)
+		bool bGecit = false;                       // kilitli koridor geçidi: iki taraf da koridor kümesi
+	};
+
+	/** Koridor bölgesi (MahzenBolgeler): ad, kat (0/1), AABB (XY), küme. */
+	struct FBolgeKutusu
+	{
+		FString Ad;
+		int32 Kat = 0;
+		FVector2D Min = FVector2D::ZeroVector;
+		FVector2D Max = FVector2D::ZeroVector;
+		int32 Kume = 0;
+	};
+
+	TArray&lt;FKenar&gt; Kenarlar;
+	TArray&lt;FBolgeKutusu&gt; Bolgeler;
+	int32 KumeSayisi = 0;                          // kilitli küme sayısı (kume 1..KumeSayisi)
+
+	/** Kilitli koridor kümesi düğümü: kume &gt;= 1. */
+	static int32 KumeDugumu(int32 Kume) { return 2 * ODA_N + (Kume - 1); }
+	int32 DugumSayisi() const { return 2 * ODA_N + KumeSayisi; }
+
+	/** Nokta (x,y,kat) hangi koridor bölgesinde? Küme döner (0 = başlangıç koridoru), bulunamazsa INDEX_NONE. */
+	int32 KumeBul(int32 Kat, double X, double Y) const;
+
+	/** Tam erişim: ilk ODA_N*2 düğüm oda/koridor (Bolge()), sonrası kilitli koridor kümeleri. */
+	void ErisilebilirTam(const bool bAnahtarVar[2][ODA_N], TArray&lt;bool&gt;&amp; Dugumler) const;
+
+	static int32 Bolge(int32 Kat, EMahzenOda Oda) { return Kat * ODA_N + (int32)Oda; }
+
+	/** Dünyadaki kapı aktörlerinden grafı kurar. Boşsa Kenarlar.Num() == 0. */
+	static FMahzenKapiGrafi Kur(UWorld* Dunya);
+
+	/** Eldeki anahtarlarla ulaşılabilen odalar (sabit nokta). bOdaErisilir[kat][oda], Koridor dahil. */
+	void Erisilebilir(const bool bAnahtarVar[2][ODA_N], bool bOdaErisilir[2][ODA_N]) const;
+
+	/** Doğrudan oda–oda kapısı sayısı (K2 ihlali tespiti). */
+	int32 OdaOdaKapiSayisi() const;
+
+	/** MuhurPanosu: "oda -&gt; o odaya açılan kapının sahibi oda" (yeni krokilerde boş). */
+	TMap&lt;FString, FString&gt; EkKosulHaritasi() const;
+
+	static FString OdaGorunenAdi(EMahzenOda Oda);
+	static FString Normalle(const FString&amp; Ad);
+	static bool OdaAdindanEnum(const FString&amp; Ad, EMahzenOda&amp; Out);
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KapiGrafi.cpp.html">Önceki: KapiGrafi.cpp</a><a href="KarakolDagitim.cpp.html">Sonraki: KarakolDagitim.cpp</a></div></main></body></html>

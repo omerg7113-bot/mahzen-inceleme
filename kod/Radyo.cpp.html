@@ -1,0 +1,283 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Radyo.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="OyunSonu.h.html">Önceki: OyunSonu.h</a><a href="Radyo.h.html">Sonraki: Radyo.h</a></div><h1>Radyo.cpp <small>283 satır</small></h1><pre>#include "Radyo.h"
+
+#include "CanSistemi.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/TargetPoint.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "GameFramework/GameStateBase.h"
+#include "Net/UnrealNetwork.h"
+#include "Net/VoiceConfig.h"
+#include "Sound/SoundAttenuation.h"
+#include "UObject/ConstructorHelpers.h"
+
+TAutoConsoleVariable&lt;int32&gt; GCVarTekKisilik(TEXT("mahzen.TekKisilik"), 1,
+	TEXT("1 = tek kisilik surum: co-op dugmeleri gizli, telsiz yok. 0 = co-op ve telsiz acik."));
+
+namespace
+{
+	TAutoConsoleVariable&lt;float&gt; CVarRadyoMesafe(TEXT("mahzen.Radyo.Mesafe"), 350.f,
+		TEXT("Yakin konusmada sesin tam duyuldugu ic mesafe (cm)."));
+	TAutoConsoleVariable&lt;float&gt; CVarRadyoDusus(TEXT("mahzen.Radyo.Dusus"), 1800.f,
+		TEXT("Yakin konusmada sesin sifira indigi sonum uzunlugu (cm)."));
+	TAutoConsoleVariable&lt;float&gt; CVarRadyoAlmaMesafe(TEXT("mahzen.Radyo.AlmaMesafe"), 190.f,
+		TEXT("Telsizi almak icin azami mesafe (cm)."));
+
+	constexpr float TelsizBoyu = 22.f; // cm, en uzun kenar
+	const FName TelsizEtiket(TEXT("TelsizNoktasi"));
+	TWeakObjectPtr&lt;UWorld&gt; GKurulanDunya;
+
+	ARadyo* EnYakinRadyo(const APawn* Pawn, bool bBakisSart)
+	{
+		if (!Pawn || !Pawn-&gt;GetWorld()) { return nullptr; }
+		FVector Goz; FRotator Bakis;
+		Pawn-&gt;GetActorEyesViewPoint(Goz, Bakis);
+		const FVector Ileri = Bakis.Vector();
+		const float Sinir = CVarRadyoAlmaMesafe.GetValueOnGameThread();
+		ARadyo* En = nullptr;
+		float EnMesafe = Sinir;
+		for (TActorIterator&lt;ARadyo&gt; It(Pawn-&gt;GetWorld()); It; ++It)
+		{
+			const FVector Fark = It-&gt;GetActorLocation() - Goz;
+			const float M = Fark.Size();
+			if (M &gt; EnMesafe) { continue; }
+			if (bBakisSart &amp;&amp; M &gt; 40.f &amp;&amp; FVector::DotProduct(Fark / M, Ileri) &lt; 0.55f) { continue; }
+			EnMesafe = M;
+			En = *It;
+		}
+		return En;
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// ARadyo
+// ---------------------------------------------------------------------------------------------
+
+ARadyo::ARadyo()
+{
+	bReplicates = true;
+	SetReplicatingMovement(false);
+	PrimaryActorTick.bCanEverTick = false;
+
+	Govde = CreateDefaultSubobject&lt;UStaticMeshComponent&gt;(TEXT("Govde"));
+	SetRootComponent(Govde);
+	Govde-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Govde-&gt;SetMobility(EComponentMobility::Movable);
+
+	static ConstructorHelpers::FObjectFinder&lt;UStaticMesh&gt; Mesh(
+		TEXT("/Game/Fab/Walkie_Talkie_-_Raw_Scan/walkie_talkie_raw_scan/StaticMeshes/walkie_talkie_raw_scan.walkie_talkie_raw_scan"));
+	if (Mesh.Succeeded())
+	{
+		Govde-&gt;SetStaticMesh(Mesh.Object);
+		const float Boy = Mesh.Object-&gt;GetBounds().BoxExtent.GetMax() * 2.f;
+		if (Boy &gt; KINDA_SMALL_NUMBER)
+		{
+			Govde-&gt;SetRelativeScale3D(FVector(TelsizBoyu / Boy));
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// URadyoBileseni
+// ---------------------------------------------------------------------------------------------
+
+URadyoBileseni::URadyoBileseni()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.TickInterval = 0.f;
+	SetIsReplicatedByDefault(true);
+}
+
+URadyoBileseni* URadyoBileseni::Sagla(APawn* Pawn)
+{
+	if (!Pawn || !Pawn-&gt;HasAuthority()) { return nullptr; }
+	if (URadyoBileseni* Var = Pawn-&gt;FindComponentByClass&lt;URadyoBileseni&gt;()) { return Var; }
+	URadyoBileseni* Yeni = NewObject&lt;URadyoBileseni&gt;(Pawn, TEXT("RadyoBileseni"));
+	Yeni-&gt;SetIsReplicated(true);
+	Yeni-&gt;RegisterComponent();
+	return Yeni;
+}
+
+void URadyoBileseni::DunyaKur(UWorld* Dunya)
+{
+	// Tek kisilik surumde telsiz yok (mahzen.TekKisilik 0 ile co-op ve telsiz acilir).
+	if (GCVarTekKisilik.GetValueOnGameThread() != 0) { return; }
+	if (!Dunya || Dunya-&gt;GetNetMode() == NM_Client || GKurulanDunya.Get() == Dunya) { return; }
+	GKurulanDunya = Dunya;
+
+	for (TActorIterator&lt;ARadyo&gt; It(Dunya); It; ++It) { return; } // zaten var
+
+	int32 Adet = 0;
+	for (TActorIterator&lt;ATargetPoint&gt; It(Dunya); It; ++It)
+	{
+		if (!It-&gt;ActorHasTag(TelsizEtiket)) { continue; }
+
+		FVector Yer = It-&gt;GetActorLocation();
+		FHitResult Vurus;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(TelsizYerlestir), false);
+		if (Dunya-&gt;LineTraceSingleByChannel(Vurus, Yer + FVector(0, 0, 60.f), Yer - FVector(0, 0, 220.f), ECC_Visibility, Q))
+		{
+			Yer.Z = Vurus.ImpactPoint.Z;
+		}
+
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ARadyo* R = Dunya-&gt;SpawnActor&lt;ARadyo&gt;(ARadyo::StaticClass(), Yer, FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), P);
+		if (R &amp;&amp; R-&gt;Govde)
+		{
+			R-&gt;Govde-&gt;UpdateBounds();
+			const float Alt = R-&gt;Govde-&gt;Bounds.GetBox().Min.Z;
+			R-&gt;SetActorLocation(R-&gt;GetActorLocation() + FVector(0, 0, Yer.Z - Alt));
+			++Adet;
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("Radyo: %d telsiz yerlestirildi"), Adet);
+}
+
+void URadyoBileseni::GetLifetimeReplicatedProps(TArray&lt;FLifetimeProperty&gt;&amp; OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(URadyoBileseni, bRadyoVar);
+	DOREPLIFETIME(URadyoBileseni, bTelsizBasili);
+}
+
+void URadyoBileseni::ServerRadyoAl_Implementation(ARadyo* Radyo)
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	if (!Pawn || !Radyo || bRadyoVar) { return; }
+	if (FVector::Dist(Radyo-&gt;GetActorLocation(), Pawn-&gt;GetActorLocation()) &gt; 450.f) { return; }
+	bRadyoVar = true;
+	Radyo-&gt;Destroy();
+}
+
+void URadyoBileseni::ServerTelsizBasili_Implementation(bool bBasili)
+{
+	bTelsizBasili = bBasili &amp;&amp; bRadyoVar;
+}
+
+void URadyoBileseni::YerelGirdi()
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	APlayerController* PC = Pawn ? Cast&lt;APlayerController&gt;(Pawn-&gt;GetController()) : nullptr;
+	if (!PC) { return; }
+
+	// Telsiz tuşu (T, basılı tut).
+	const bool bBasili = bRadyoVar &amp;&amp; PC-&gt;IsInputKeyDown(EKeys::T);
+	if (bBasili != bGonderilen)
+	{
+		bGonderilen = bBasili;
+		if (GetOwnerRole() == ROLE_Authority) { bTelsizBasili = bBasili; }
+		else { ServerTelsizBasili(bBasili); }
+	}
+
+	// Telsizi al (Q).
+	if (!bRadyoVar)
+	{
+		ARadyo* Yakin = EnYakinRadyo(Pawn, true);
+		if (Yakin)
+		{
+			SesSayac -= GetWorld()-&gt;GetDeltaSeconds();
+			const bool bQ = PC-&gt;IsInputKeyDown(EKeys::Q);
+			if (bQ &amp;&amp; !bQBasiliOnce)
+			{
+				if (GetOwnerRole() == ROLE_Authority)
+				{
+					bRadyoVar = true;
+					Yakin-&gt;Destroy();
+				}
+				else { ServerRadyoAl(Yakin); }
+				UCanBileseni::Bildirim(TEXT("Telsiz alındı. Konuşmak için T tuşunu basılı tut."), FLinearColor(0.75f, 0.9f, 0.75f), 4.f);
+			}
+			bQBasiliOnce = bQ;
+			YakinRadyoIpucu();
+		}
+		else { bQBasiliOnce = PC-&gt;IsInputKeyDown(EKeys::Q); }
+	}
+}
+
+void URadyoBileseni::YakinRadyoIpucu()
+{
+	if (SesSayac &lt;= 0.f)
+	{
+		SesSayac = 1.6f;
+		UCanBileseni::Bildirim(TEXT("Q: Telsizi al"), FLinearColor(0.85f, 0.85f, 0.85f), 1.7f);
+	}
+}
+
+void URadyoBileseni::SesGuncelle()
+{
+	UWorld* W = GetWorld();
+	APawn* Ben = Cast&lt;APawn&gt;(GetOwner());
+	AGameStateBase* GS = W ? W-&gt;GetGameState() : nullptr;
+	if (!GS || !Ben) { return; }
+
+	if (!Sonum)
+	{
+		Sonum = NewObject&lt;USoundAttenuation&gt;(this, TEXT("RadyoSonum"));
+		FSoundAttenuationSettings&amp; A = Sonum-&gt;Attenuation;
+		A.bAttenuate = true;
+		A.bSpatialize = true;
+		A.DistanceAlgorithm = EAttenuationDistanceModel::Logarithmic;
+		A.AttenuationShape = EAttenuationShape::Sphere;
+		A.bAttenuateWithLPF = true;
+		A.LPFFrequencyAtMin = 20000.f;
+		A.LPFFrequencyAtMax = 1800.f;
+	}
+	const float Ic = CVarRadyoMesafe.GetValueOnGameThread();
+	const float Dus = CVarRadyoDusus.GetValueOnGameThread();
+	Sonum-&gt;Attenuation.AttenuationShapeExtents = FVector(Ic, 0.f, 0.f);
+	Sonum-&gt;Attenuation.FalloffDistance = Dus;
+	Sonum-&gt;Attenuation.LPFRadiusMin = Ic;
+	Sonum-&gt;Attenuation.LPFRadiusMax = Ic + Dus;
+
+	for (APlayerState* PS : GS-&gt;PlayerArray)
+	{
+		if (!PS || PS == Ben-&gt;GetPlayerState()) { continue; }
+
+		TObjectPtr&lt;UVOIPTalker&gt;* Bulunan = Konusmacilar.Find(PS);
+		UVOIPTalker* T = Bulunan ? Bulunan-&gt;Get() : nullptr;
+		if (!T)
+		{
+			T = PS-&gt;FindComponentByClass&lt;UVOIPTalker&gt;();
+			if (!T) { T = UVOIPTalker::CreateTalkerForPlayer(PS); }
+			if (!T) { continue; }
+			Konusmacilar.Add(PS, T);
+		}
+
+		APawn* Uzak = PS-&gt;GetPawn();
+		const URadyoBileseni* UR = Uzak ? Uzak-&gt;FindComponentByClass&lt;URadyoBileseni&gt;() : nullptr;
+		const bool bTelsizle = bRadyoVar &amp;&amp; UR &amp;&amp; UR-&gt;bRadyoVar &amp;&amp; UR-&gt;bTelsizBasili;
+
+		if (bTelsizle || !Uzak)
+		{
+			// Telsiz: haritanın her yerinden, uzamsal olmayan (2B) ses.
+			T-&gt;Settings.ComponentToAttachTo = nullptr;
+			T-&gt;Settings.AttenuationSettings = nullptr;
+		}
+		else
+		{
+			T-&gt;Settings.ComponentToAttachTo = Uzak-&gt;GetRootComponent();
+			T-&gt;Settings.AttenuationSettings = Sonum;
+		}
+	}
+}
+
+void URadyoBileseni::TickComponent(float Dt, ELevelTick Tur, FActorComponentTickFunction* Fonk)
+{
+	Super::TickComponent(Dt, Tur, Fonk);
+
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	UWorld* W = GetWorld();
+	if (!Pawn || !W || W-&gt;GetNetMode() == NM_DedicatedServer) { return; }
+
+	if (Pawn-&gt;IsLocallyControlled())
+	{
+		YerelGirdi();
+		SesGuncelle();
+	}
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="OyunSonu.h.html">Önceki: OyunSonu.h</a><a href="Radyo.h.html">Sonraki: Radyo.h</a></div></main></body></html>

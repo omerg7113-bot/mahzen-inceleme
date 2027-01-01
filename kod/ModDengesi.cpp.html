@@ -1,0 +1,337 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ModDengesi.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ModAtmosferi.h.html">Önceki: ModAtmosferi.h</a><a href="ModDengesi.h.html">Sonraki: ModDengesi.h</a></div><h1>ModDengesi.cpp <small>337 satır</small></h1><pre>#include "ModDengesi.h"
+#include "MyCharacter.h"
+#include "KizHedefSecici.h"
+#include "MahzenHarita.h"
+#include "EngineUtils.h"
+#include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+
+namespace
+{
+	TAutoConsoleVariable&lt;int32&gt; CVarModDengesi(
+		TEXT("mahzen.ModDengesi"), 1,
+		TEXT("1: Agresif mod muhur sayisina baglanir (0 muhurde hic; ardi ardina yok; muhurden sonra ilk zar sakin). 0: BP zarina dokunma."));
+	TAutoConsoleVariable&lt;float&gt; CVarMuhurHedef(
+		TEXT("mahzen.ModDengesi.MuhurHedef"), 6.0f,
+		TEXT("Agresif'in BP tablosundaki tam oranina ulastigi kapanmis muhur sayisi."));
+	TAutoConsoleVariable&lt;int32&gt; CVarEnAzOlay(
+		TEXT("mahzen.ModDengesi.EnAzOlay"), 3,
+		TEXT("Bir zar araliginda (20 sn) bu kadar oyuncu olayi (esya/kapi/muhur/fener) olmadiysa oyuncu sessiz sayilir."));
+	TAutoConsoleVariable&lt;float&gt; CVarSessizCarpan(
+		TEXT("mahzen.ModDengesi.SessizCarpan"), 0.35f,
+		TEXT("Sessiz oynanan turda Agresif kabul olasiligi bu ile carpilir (1 = etkisiz)."));
+	TAutoConsoleVariable&lt;int32&gt; CVarArdArda(
+		TEXT("mahzen.ModDengesi.ArdArdaYasak"), 2,
+		TEXT("Agresif bittikten sonra kac mod Agresif gelmesin (1 veya 2)."));
+
+	// 26.12: dönütler "kız az görünüyor": Hayalet kısa ve art arda gelmez, Agresif lanetsiz de gelir ve oyun ilerledikçe artar.
+	TAutoConsoleVariable&lt;float&gt; CVarHayaletSn(
+		TEXT("mahzen.ModDengesi.HayaletSn"), 26.0f,
+		TEXT("Hayalet modunun en uzun suresi (sn). 0 = BP suresine dokunma."));
+	TAutoConsoleVariable&lt;float&gt; CVarAgresifIlkDk(
+		TEXT("mahzen.ModDengesi.AgresifIlkDk"), 2.5f,
+		TEXT("Lanet hic yapilmasa da Agresif bu dakikadan sonra gelebilir. 0 = yalniz lanetle (eski)."));
+	TAutoConsoleVariable&lt;float&gt; CVarAgresifTaban(
+		TEXT("mahzen.ModDengesi.AgresifTaban"), 0.45f,
+		TEXT("O dakikadan sonra lanetsiz Agresif kabul olasiligi; her dakika 0.04 artar, en cok 0.85."));
+
+	FString StrOku(const UObject* O, const TCHAR* Ad)
+	{
+		if (const FStrProperty* P = FindFProperty&lt;FStrProperty&gt;(O-&gt;GetClass(), Ad))
+		{
+			return P-&gt;GetPropertyValue_InContainer(O);
+		}
+		return FString();
+	}
+
+	bool KapiMi(const AActor* A)
+	{
+		return A &amp;&amp; A-&gt;GetClass()-&gt;GetName().StartsWith(TEXT("bp_kap"));
+	}
+
+	bool Muhurlu(const AActor* A)
+	{
+		if (const FBoolProperty* P = FindFProperty&lt;FBoolProperty&gt;(A-&gt;GetClass(), TEXT("bMuhurlenmis")))
+		{
+			return P-&gt;GetPropertyValue_InContainer(A);
+		}
+		return false;
+	}
+}
+
+bool UModDengesi::ShouldCreateSubsystem(UObject* Outer) const
+{
+	const UWorld* W = Cast&lt;UWorld&gt;(Outer);
+	return W &amp;&amp; W-&gt;IsGameWorld();
+}
+
+TStatId UModDengesi::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UModDengesi, STATGROUP_Tickables);
+}
+
+int32 UModDengesi::MuhurSayisi() const
+{
+	// 06.12: eskiden mühürlü KAPILAR sayılıyordu (bir odanın birkaç kapısı birden mühürlenir, ~3 odada hedef doluyordu).
+	// Artık benzersiz mühürlenen ODA sayısı.
+	return GetWorld() ? UMahzenHarita::MuhurlenenSayisi(GetWorld()) : 0;
+}
+
+AMyCharacter* UModDengesi::KizBul()
+{
+	if (Kiz.IsValid())
+	{
+		return Kiz.Get();
+	}
+	UWorld* W = GetWorld();
+	if (!W)
+	{
+		return nullptr;
+	}
+	for (TActorIterator&lt;AMyCharacter&gt; It(W); It; ++It)
+	{
+		if (FindFProperty&lt;FStrProperty&gt;(It-&gt;GetClass(), TEXT("GelecekModAdi")))
+		{
+			Kiz = *It;
+			AdlariTopla(*It);
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+bool UModDengesi::AgresifMi(const FString&amp; Mod) const
+{
+	return Mod.Equals(TEXT("Agresif"), ESearchCase::IgnoreCase);
+}
+
+void UModDengesi::AdlariTopla(AMyCharacter* K)
+{
+	// kizyurume BP'sindeki Ad_* metinleri (Ad_Hayalet, Ad_Takipci, Ad_Agresif ...)
+	DigerModlar.Reset();
+	for (TFieldIterator&lt;FStrProperty&gt; It(K-&gt;GetClass()); It; ++It)
+	{
+		if (It-&gt;GetName().StartsWith(TEXT("Ad_")))
+		{
+			const FString V = It-&gt;GetPropertyValue_InContainer(K);
+			if (!V.IsEmpty() &amp;&amp; !AgresifMi(V))
+			{
+				DigerModlar.AddUnique(V);
+			}
+		}
+	}
+	if (DigerModlar.Num() == 0)
+	{
+		DigerModlar.Add(TEXT("Hayalet"));
+	}
+	UE_LOG(LogTemp, Display, TEXT("ModDengesi: kiz=%s, Agresif disi modlar=%d (%s)"), *GetNameSafe(K), DigerModlar.Num(), *FString::Join(DigerModlar, TEXT(",")));
+}
+
+void UModDengesi::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	if (CVarModDengesi.GetValueOnGameThread() &lt;= 0)
+	{
+		return;
+	}
+	UWorld* W = GetWorld();
+	if (!W)
+	{
+		return;
+	}
+	AMyCharacter* K = KizBul();
+	if (!K)
+	{
+		return;
+	}
+	const FStrProperty* PG = FindFProperty&lt;FStrProperty&gt;(K-&gt;GetClass(), TEXT("GuncelModAdi"));
+	const FStrProperty* PN = FindFProperty&lt;FStrProperty&gt;(K-&gt;GetClass(), TEXT("GelecekModAdi"));
+	if (!PG || !PN)
+	{
+		return;
+	}
+
+	// muhur sayisi (yarim saniyede bir): artinca bir sonraki zar sakin
+	MuhurSaati += DeltaTime;
+	if (MuhurSaati &gt; 0.5f)
+	{
+		MuhurSaati = 0.f;
+		const int32 N = MuhurSayisi();
+		if (N &gt; SonMuhur)
+		{
+			bSakinlik = true;
+		}
+		SonMuhur = N;
+	}
+
+	FString Guncel = PG-&gt;GetPropertyValue_InContainer(K);
+	// 07.12: kiz BP'sinin baslangic modu Agresif (kayitta oyun Agresif basladi). Hic muhur yokken onaysiz Agresif'i ilk karede degistir.
+	static TWeakObjectPtr&lt;AMyCharacter&gt; SIlkKiz;
+	if (SIlkKiz.Get() != K)
+	{
+		SIlkKiz = K;
+		if (AgresifMi(Guncel) &amp;&amp; SonMuhur &lt; 1 &amp;&amp; DigerModlar.Num() &gt; 0 &amp;&amp; !(PG-&gt;HasAnyPropertyFlags(CPF_Net) &amp;&amp; W-&gt;GetNetMode() == NM_Client))
+		{
+			Guncel = DigerModlar[FMath::RandRange(0, DigerModlar.Num() - 1)];
+			const_cast&lt;FStrProperty*&gt;(PG)-&gt;SetPropertyValue_InContainer(K, Guncel);
+			UE_LOG(LogTemp, Display, TEXT("ModDengesi: baslangic Agresif modu %s olarak degistirildi"), *Guncel);
+		}
+	}
+	// BP'de Ad_* degiskeni yok: Agresif disi mod adlari oyunda goruldukce ogrenilir (Takipci'nin yazimi BP'den gelir)
+	for (const FString&amp; M : { Guncel, PN-&gt;GetPropertyValue_InContainer(K) })
+	{
+		if (!M.IsEmpty() &amp;&amp; !AgresifMi(M))
+		{
+			DigerModlar.AddUnique(M);
+		}
+	}
+	if (Guncel != SonGuncel)
+	{
+		if (!SonGuncel.IsEmpty())
+		{
+			Onceki = SonGuncel;
+		}
+		SonGuncel = Guncel;
+	}
+
+	// 26.12: BP aynı modu üst üste seçince ne Guncel ne Gelecek metni değişiyordu; yeni dönem sayacın başlangıcından anlaşılır.
+	static TWeakObjectPtr&lt;AMyCharacter&gt; SDonemKizi;
+	static double SDonem = -1.0, SHayaletSon = -1000.0;
+	const double SimdiW = W-&gt;GetTimeSeconds();
+	if (SDonemKizi.Get() != K) { SDonemKizi = K; SDonem = -1.0; SHayaletSon = -1000.0; }
+	const bool bHayaletSimdi = Guncel.Equals(TEXT("Hayalet"), ESearchCase::IgnoreCase);
+	if (bHayaletSimdi) { SHayaletSon = SimdiW; }
+	double Donem = SDonem;
+	if (const FNumericProperty* PZ = FindFProperty&lt;FNumericProperty&gt;(K-&gt;GetClass(), TEXT("SayacBaslangicZamani")))
+	{
+		if (PZ-&gt;IsFloatingPoint()) { Donem = PZ-&gt;GetFloatingPointPropertyValue(PZ-&gt;ContainerPtrToValuePtr&lt;void&gt;(K)); }
+	}
+	if (Donem != SDonem)
+	{
+		SDonem = Donem;
+		const float HSn = CVarHayaletSn.GetValueOnGameThread();
+		if (HSn &gt; 0.f &amp;&amp; Guncel.Equals(TEXT("Hayalet"), ESearchCase::IgnoreCase) &amp;&amp; W-&gt;GetNetMode() != NM_Client)
+		{
+			// kalansure = SayacBaslangicDegeri - geçen süre (BP): ikisi birlikte kısaltılır.
+			const int32 Yeni = FMath::Max(8, FMath::RoundToInt(HSn + FMath::FRandRange(-4.f, 4.f)));
+			for (const TCHAR* Ad : { TEXT("SayacBaslangicDegeri"), TEXT("kalansure") })
+			{
+				if (const FIntProperty* P = FindFProperty&lt;FIntProperty&gt;(K-&gt;GetClass(), Ad))
+				{
+					if (P-&gt;GetPropertyValue_InContainer(K) &gt; Yeni) { P-&gt;SetPropertyValue_InContainer(K, Yeni); }
+				}
+			}
+		}
+	}
+
+	// Hayalet arka arkaya ya da bittikten 75 sn geçmeden gelmez; Agresif de üst üste gelmez.
+	if (CVarHayaletSn.GetValueOnGameThread() &gt; 0.f &amp;&amp; W-&gt;GetNetMode() != NM_Client)
+	{
+		const FString G = PN-&gt;GetPropertyValue_InContainer(K);
+		const bool bYasakHayalet = G.Equals(TEXT("Hayalet"), ESearchCase::IgnoreCase) &amp;&amp; SimdiW - SHayaletSon &lt; 75.0;
+		if (bYasakHayalet || (AgresifMi(G) &amp;&amp; AgresifMi(Guncel)))
+		{
+			for (const FString&amp; M : DigerModlar)
+			{
+				if (!M.Equals(TEXT("Hayalet"), ESearchCase::IgnoreCase))
+				{
+					PN-&gt;SetPropertyValue_InContainer(K, M);
+					SonKarar = FString::Printf(TEXT("%s -&gt; %s [art arda yok]"), *G, *M);
+					UE_LOG(LogTemp, Display, TEXT("ModDengesi: %s"), *SonKarar);
+					break;
+				}
+			}
+		}
+	}
+
+	const FString Gelecek = PN-&gt;GetPropertyValue_InContainer(K);
+	if (Gelecek == SonGelecek)
+	{
+		return;
+	}
+	SonGelecek = Gelecek;
+	// bu zar araligindaki oyuncu eylemi (esya/kapi/muhur/fener) sayisi
+	int32 OlayFarki = 0;
+	if (const UKizHedefSecici* Sec = K-&gt;FindComponentByClass&lt;UKizHedefSecici&gt;())
+	{
+		OlayFarki = Sec-&gt;OlaySayisi - SonOlay;
+		SonOlay = Sec-&gt;OlaySayisi;
+	}
+	if (Gelecek.IsEmpty())
+	{
+		return;
+	}
+	if (!AgresifMi(Gelecek))
+	{
+		SonKarar = FString::Printf(TEXT("%s: dokunulmadi"), *Gelecek);
+		return;
+	}
+	if (PN-&gt;HasAnyPropertyFlags(CPF_Net) &amp;&amp; W-&gt;GetNetMode() == NM_Client)
+	{
+		return;   // sunucu yazar, istemci izler
+	}
+
+	// --- Agresif cikti: izin var mi?
+	const int32 Yasak = FMath::Clamp(CVarArdArda.GetValueOnGameThread(), 1, 2);
+	const bool bArdArda = AgresifMi(Guncel) || (Yasak &gt;= 2 &amp;&amp; AgresifMi(Onceki));
+	// 06.12: CVar varsayılan (6) ise hedef = toplam mühür/oda sayısı; elle başka değer verilmişse o kullanılır.
+	const float CvHedef = CVarMuhurHedef.GetValueOnGameThread();
+	const int32 ToplamOda = GetWorld() ? UMahzenHarita::ToplamMuhurSayisi(GetWorld()) : 0;
+	const float Hedef = FMath::Max(1.f, (FMath::IsNearlyEqual(CvHedef, 6.f) &amp;&amp; ToplamOda &gt; 0) ? static_cast&lt;float&gt;(ToplamOda) : CvHedef);
+	const bool bSessiz = OlayFarki &lt; CVarEnAzOlay.GetValueOnGameThread();
+	const float LanetOlasilik = FMath::Clamp(static_cast&lt;float&gt;(SonMuhur) / Hedef, 0.f, 1.f) * 0.6f * (bSessiz ? FMath::Clamp(CVarSessizCarpan.GetValueOnGameThread(), 0.f, 1.f) : 1.f);
+	const float Dk = static_cast&lt;float&gt;(W-&gt;GetTimeSeconds() / 60.0);
+	const float IlkDk = CVarAgresifIlkDk.GetValueOnGameThread();
+	const float TabanOlasilik = (IlkDk &gt; 0.f &amp;&amp; Dk &gt;= IlkDk) ? FMath::Min(0.85f, CVarAgresifTaban.GetValueOnGameThread() + 0.04f * (Dk - IlkDk)) : 0.f;
+	const float Olasilik = FMath::Max(LanetOlasilik, TabanOlasilik);
+	const bool bSans = FMath::FRand() &lt; Olasilik;
+	FString Sebep;
+	if (bArdArda)
+	{
+		Sebep = TEXT("ard arda yasak");
+	}
+	else if (bSakinlik)
+	{
+		Sebep = TEXT("muhur sonrasi sakinlik");
+	}
+	else if (!bSans)
+	{
+		Sebep = FString::Printf(TEXT("sans yok (muhur %d/%.0f, olay %d%s)"), SonMuhur, Hedef, OlayFarki, bSessiz ? TEXT(" sessiz") : TEXT(""));
+	}
+	bSakinlik = false;   // her zar sakinligi tuketir
+
+	if (Sebep.IsEmpty())
+	{
+		++Kabul;
+		SonKarar = FString::Printf(TEXT("Agresif KABUL (muhur %d/%.0f, olay %d)"), SonMuhur, Hedef, OlayFarki);
+	}
+	else
+	{
+		FString Yeni = DigerModlar[FMath::RandRange(0, DigerModlar.Num() - 1)];
+		if (CVarHayaletSn.GetValueOnGameThread() &gt; 0.f &amp;&amp; SimdiW - SHayaletSon &lt; 75.0)
+		{
+			for (const FString&amp; M : DigerModlar) { if (!M.Equals(TEXT("Hayalet"), ESearchCase::IgnoreCase)) { Yeni = M; } }
+		}
+		PN-&gt;SetPropertyValue_InContainer(K, Yeni);
+		SonGelecek = Yeni;
+		++Reddedilen;
+		SonKarar = FString::Printf(TEXT("Agresif -&gt; %s [%s]"), *Yeni, *Sebep);
+	}
+	UE_LOG(LogTemp, Display, TEXT("ModDengesi: guncel=%s onceki=%s -&gt; %s"), *Guncel, *Onceki, *SonKarar);
+}
+
+FString UModDengesi::Ozet() const
+{
+	return FString::Printf(TEXT("muhur=%d guncel=%s onceki=%s gelecek=%s sakinlik=%d kabul=%d red=%d son=[%s]"),
+		SonMuhur, *SonGuncel, *Onceki, *SonGelecek, bSakinlik ? 1 : 0, Kabul, Reddedilen, *SonKarar);
+}
+
+static FAutoConsoleCommandWithWorld CmdModDengesi(
+	TEXT("mahzen.moddurum"), TEXT("Mod dengesi durumunu yazar."),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		if (const UModDengesi* S = W ? W-&gt;GetSubsystem&lt;UModDengesi&gt;() : nullptr)
+		{
+			UE_LOG(LogTemp, Display, TEXT("ModDengesi: %s"), *S-&gt;Ozet());
+		}
+	}));</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ModAtmosferi.h.html">Önceki: ModAtmosferi.h</a><a href="ModDengesi.h.html">Sonraki: ModDengesi.h</a></div></main></body></html>

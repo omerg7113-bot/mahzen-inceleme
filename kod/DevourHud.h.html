@@ -1,0 +1,36 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>DevourHud.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="DevourHud.cpp.html">Önceki: DevourHud.cpp</a><a href="DisGiris.cpp.html">Sonraki: DisGiris.cpp</a></div><h1>DevourHud.h <small>36 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Widgets/SLeafWidget.h"
+
+/**
+ * Devour (2021 ilk sürüm) tarzı fener göstergesi (29.11): sağ üstte mor parlamalı yuvarlak halka, içinde tebeşirle çizilmiş
+ * diyagonal fener simgesi. Halka yayı pil yüzdesini gösterir (üstten saat yönünde dolu), fener kapalıyken soluk, pil az iken
+ * (kırmızı eşik) kırmızıya döner ve yanıp söner. Yalnız oynanış kipinde çizilir. Resim varlığı yok: hepsi çizgi/poligon.
+ */
+class SDevourFenerHalka : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SDevourFenerHalka) {}
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments&amp; Args);
+
+	/** Her karede/değişimde çağrılır. Yuzde 0..1, Renk: pil rengi (UFenerPili::Renk). */
+	void Ayarla(float InYuzde, bool bInFenerAcik, const FLinearColor&amp; InRenk);
+
+	/** Sol üstte gösterilen taşınan eşya (görev çantasındaki son eşyanın kimliği, örn. "sigorta_k"); boşsa simge yok. */
+	void EsyaAyarla(const FString&amp; InEsyaId) { EsyaId = InEsyaId; }
+
+	virtual int32 OnPaint(const FPaintArgs&amp; Args, const FGeometry&amp; AllottedGeometry, const FSlateRect&amp; MyCullingRect,
+		FSlateWindowElementList&amp; OutDrawElements, int32 LayerId, const FWidgetStyle&amp; InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(100.0, 100.0); }
+
+private:
+	float Yuzde = 1.f;
+	bool bFenerAcik = false;
+	FLinearColor PilRengi = FLinearColor::White;
+	FString EsyaId;
+	/** Fener açılıp kapanırken yumuşak geçiş (0 kapalı, 1 açık). */
+	mutable float AcikAlfa = 0.f;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="DevourHud.cpp.html">Önceki: DevourHud.cpp</a><a href="DisGiris.cpp.html">Sonraki: DisGiris.cpp</a></div></main></body></html>

@@ -1,0 +1,63 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>FragmanModu.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="FenerProfilHacmi.h.html">Önceki: FenerProfilHacmi.h</a><a href="GirdiBekcisi.cpp.html">Sonraki: GirdiBekcisi.cpp</a></div><h1>FragmanModu.cpp <small>63 satır</small></h1><pre>// Fragman modu: tek konsol komutuyla oyundaki tüm ekran yazılarını/HUD'u gizler (görev metni, pil, etkileşim ipuçları,
+// debug yazıları). Fragman kaydı alırken kullanılır. Oyun görüntüsü (3B sahne) etkilenmez.
+//
+//   mahzen.Fragman 1   -&gt; HUD gizli      mahzen.Fragman 0 -&gt; HUD geri
+//   mahzen.Fragman     -&gt; durumu yazar
+
+#include "CoreMinimal.h"
+#include "HAL/IConsoleManager.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Widgets/SViewport.h"
+#include "Widgets/SWidget.h"
+#include "Layout/Children.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogMahzenFragman, Log, All);
+
+namespace
+{
+	bool GFragmanAcik = false;
+	EVisibility GOncekiGorunum = EVisibility::Visible;
+
+	void FragmanUygula(bool bGizle)
+	{
+		GFragmanAcik = bGizle;
+		if (!GEngine)
+		{
+			return;
+		}
+		// Ekrandaki debug yazıları (test mesajları, PrintString).
+		GEngine-&gt;bEnableOnScreenDebugMessages = !bGizle;
+
+		// Oyun katmanı: görünüm penceresinin içeriği (UMG + Slate HUD parçaları buradadır).
+		UGameViewportClient* VP = GEngine-&gt;GameViewport;
+		if (!VP)
+		{
+			UE_LOG(LogMahzenFragman, Warning, TEXT("GameViewport yok: once oyunu baslat."));
+			return;
+		}
+		TSharedPtr&lt;SViewport&gt; Pencere = VP-&gt;GetGameViewportWidget();
+		if (!Pencere.IsValid() || Pencere-&gt;GetChildren()-&gt;Num() &lt; 1)
+		{
+			UE_LOG(LogMahzenFragman, Warning, TEXT("Viewport icerigi bulunamadi."));
+			return;
+		}
+		TSharedRef&lt;SWidget&gt; Icerik = Pencere-&gt;GetChildren()-&gt;GetChildAt(0);
+		if (bGizle &amp;&amp; Icerik-&gt;GetVisibility() != EVisibility::Collapsed) { GOncekiGorunum = Icerik-&gt;GetVisibility(); }
+		Icerik-&gt;SetVisibility(bGizle ? EVisibility::Collapsed : GOncekiGorunum);
+		UE_LOG(LogMahzenFragman, Log, TEXT("Fragman modu %s (icerik: %s)"), bGizle ? TEXT("ACIK") : TEXT("KAPALI"), *Icerik-&gt;GetTypeAsString());
+	}
+
+	FAutoConsoleCommand CmdFragman(
+		TEXT("mahzen.Fragman"),
+		TEXT("Fragman modu: 1 = HUD ve ekran yazilari gizli, 0 = geri. Argumansiz: durum."),
+		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray&lt;FString&gt;&amp; Args)
+		{
+			if (Args.Num() == 0)
+			{
+				UE_LOG(LogMahzenFragman, Log, TEXT("Fragman modu: %s"), GFragmanAcik ? TEXT("ACIK") : TEXT("KAPALI"));
+				return;
+			}
+			FragmanUygula(FCString::Atoi(*Args[0]) != 0);
+		}));
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="FenerProfilHacmi.h.html">Önceki: FenerProfilHacmi.h</a><a href="GirdiBekcisi.cpp.html">Sonraki: GirdiBekcisi.cpp</a></div></main></body></html>

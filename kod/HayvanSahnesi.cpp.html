@@ -1,0 +1,720 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>HayvanSahnesi.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="HaritaEkrani.h.html">Önceki: HaritaEkrani.h</a><a href="HayvanSahnesi.h.html">Sonraki: HayvanSahnesi.h</a></div><h1>HayvanSahnesi.cpp <small>720 satır</small></h1><pre>#include "HayvanSahnesi.h"
+
+#include "Animation/AnimSequence.h"
+#include "Components/AudioComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "DisMekanYonetici.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Animation/AnimSequenceBase.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
+#include "MyCharacter.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+	enum ESes { SKarga1, SKarga2, SKarga3, SKanat1, SKanat2, SKanat3, SHirlama, SHirlamaUzun, SHavlama1, SHavlama2, SUluma, SCakal, SSirtlan1, SSirtlan2, SZincir1, SZincir2, SBaykus, SGece, SSayi };
+	const TCHAR* SesAdlari[SSayi] = { TEXT("H_Karga1"), TEXT("H_Karga2"), TEXT("H_Karga3"), TEXT("H_Kanat1"), TEXT("H_Kanat2"), TEXT("H_Kanat3"),
+		TEXT("H_Hirlama"), TEXT("H_HirlamaUzun"), TEXT("H_Havlama1"), TEXT("H_Havlama2"), TEXT("H_Uluma"), TEXT("H_Cakal"),
+		TEXT("H_Sirtlan1"), TEXT("H_Sirtlan2"), TEXT("H_Zincir1"), TEXT("H_Zincir2"), TEXT("H_Baykus"), TEXT("H_Gece") };
+
+	const FVector Kazik(3830.f, 3160.f, 350.f);
+	const FVector KopekEvi(3905.f, 3085.f, 350.f);
+	constexpr float ZincirBoyu = 235.f;
+	constexpr float KopekOlcek = 0.060f;
+	constexpr float KargaOlcek = 0.78f;
+	constexpr float LabOlcek = 0.66f;
+	const FVector LabBaslangic(5165.f, 2295.f, 349.f);
+
+	// anahtarın olası beş yerine göre köpeğin duracağı nokta (kulübede Grimhound'dan uzakta kalır)
+	FVector LabHedef(int32 AnahtarNo)
+	{
+		switch (AnahtarNo)
+		{
+		case 0: return FVector(3640.f, 2815.f, 349.f);
+		case 1: return FVector(4120.f, 1285.f, 349.f);
+		case 2: return FVector(3450.f, 1500.f, 349.f);
+		case 3: return FVector(4300.f, 2815.f, 349.f);
+		default: return FVector(3085.f, 2330.f, 349.f);
+		}
+	}
+}
+AHayvanSahnesi::AHayvanSahnesi()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject&lt;USceneComponent&gt;(TEXT("Kok"));
+
+#define BUL(Hedef, Tur, Yol) { static ConstructorHelpers::FObjectFinder&lt;Tur&gt; F(TEXT(Yol)); Hedef = F.Object; }
+	BUL(KargaMes, USkeletalMesh, "/Game/AnimalVarietyPack/Crow/Meshes/SK_Crow.SK_Crow");
+	BUL(KopekMes, USkeletalMesh, "/Game/Hayvanlar/Grimhound/grimhound_rig/SkeletalMeshes/grimhound_rig.grimhound_rig");
+	BUL(KopekAnim, UAnimSequence, "/Game/Hayvanlar/Grimhound/grimhound_rig/SkeletalMeshes/grimhound_rig_Anim.grimhound_rig_Anim");
+	BUL(LabMes, USkeletalMesh, "/Game/Hayvanlar/Labrador/Labrador_AllAnimations/SkeletalMeshes/Labrador_AllAnimations.Labrador_AllAnimations");
+	BUL(FareMes, USkeletalMesh, "/Game/Hayvanlar/Fare2/SK_Fare.SK_Fare");
+	BUL(FareAnim, UAnimSequence, "/Game/Hayvanlar/Fare2/SK_Fare_Anim.SK_Fare_Anim");
+	for (const TCHAR* Ad : { TEXT("IdleLookAround"), TEXT("IdleScratchWing"), TEXT("IdleStretchWings"), TEXT("EatSomething"), TEXT("Hop"), TEXT("TakeOff"), TEXT("Fly"), TEXT("Glide") })
+	{
+		const FString Yol = FString::Printf(TEXT("/Game/AnimalVarietyPack/Crow/Animations/ANIM_Crow_%s.ANIM_Crow_%s"), Ad, Ad);
+		ConstructorHelpers::FObjectFinder&lt;UAnimSequence&gt; F(*Yol);
+		KargaAnim.Add(F.Object);
+	}
+	for (const TCHAR* Ad : { TEXT("Idle"), TEXT("Walk"), TEXT("Trot"), TEXT("Sniff"), TEXT("Sit"), TEXT("Sit_Idle"), TEXT("Bark"), TEXT("Lie_Down"), TEXT("Lie_Idle") })
+	{
+		const FString Yol = FString::Printf(TEXT("/Game/Hayvanlar/Labrador/Labrador_AllAnimations/SkeletalMeshes/%s.%s"), Ad, Ad);
+		ConstructorHelpers::FObjectFinder&lt;UAnimSequence&gt; F(*Yol);
+		LabAnim.Add(F.Object);
+	}	BUL(HalkaMes, UStaticMesh, "/Game/Hayvanlar/Mesh/DM_Halka.DM_Halka");
+	BUL(DirekMes, UStaticMesh, "/Game/Mahzen/DisMekan/Mesh/DM_Direk.DM_Direk");
+	BUL(KureMes, UStaticMesh, "/Engine/BasicShapes/Sphere.Sphere");
+	BUL(KapMes, UStaticMesh, "/Game/Dungeon/Meshes/Props/SM_Dungeon_bowl.SM_Dungeon_bowl");
+
+	BUL(GozKizil, UMaterialInterface, "/Game/Hayvanlar/MI_Goz_Kizil.MI_Goz_Kizil");
+#undef BUL
+	Sesler.SetNum(SSayi);
+	for (int32 i = 0; i &lt; SSayi; ++i)
+	{
+		const FString Yol = FString::Printf(TEXT("/Game/Hayvanlar/Ses/%s.%s"), SesAdlari[i], SesAdlari[i]);
+		ConstructorHelpers::FObjectFinder&lt;USoundBase&gt; F(*Yol);
+		Sesler[i] = F.Object;
+	}
+}
+
+void AHayvanSahnesi::BeginPlay()
+{
+	Super::BeginPlay();
+	Mesafe = NewObject&lt;USoundAttenuation&gt;(this);
+	Mesafe-&gt;Attenuation.bAttenuate = true;
+	Mesafe-&gt;Attenuation.bSpatialize = true;
+	Mesafe-&gt;Attenuation.AttenuationShapeExtents = FVector(280.f, 0.f, 0.f);
+	Mesafe-&gt;Attenuation.FalloffDistance = 3200.f;
+}
+
+UStaticMeshComponent* AHayvanSahnesi::Mes(USceneComponent* Ust, UStaticMesh* M, UMaterialInterface* Mat)
+{
+	UStaticMeshComponent* C = NewObject&lt;UStaticMeshComponent&gt;(this);
+	C-&gt;SetMobility(EComponentMobility::Movable);
+	C-&gt;SetStaticMesh(M);
+	if (Mat) { C-&gt;SetMaterial(0, Mat); }
+	C-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C-&gt;SetCanEverAffectNavigation(false);
+	C-&gt;bReceivesDecals = false;
+	C-&gt;LightingChannels.bChannel1 = true;
+	C-&gt;SetupAttachment(Ust ? Ust : GetRootComponent());
+	C-&gt;RegisterComponent();
+	return C;
+}
+
+USkeletalMeshComponent* AHayvanSahnesi::Iskelet(USkeletalMesh* M, float Olcek)
+{
+	USkeletalMeshComponent* C = NewObject&lt;USkeletalMeshComponent&gt;(this);
+	C-&gt;SetMobility(EComponentMobility::Movable);
+	C-&gt;SetSkeletalMeshAsset(M);
+	C-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C-&gt;SetCanEverAffectNavigation(false);
+	C-&gt;bReceivesDecals = false;
+	C-&gt;LightingChannels.bChannel1 = true;
+	C-&gt;VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	C-&gt;SetupAttachment(GetRootComponent());
+	C-&gt;RegisterComponent();
+	C-&gt;SetWorldScale3D(FVector(Olcek));
+	C-&gt;SetBoundsScale(2.f);
+	C-&gt;SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	return C;
+}
+
+void AHayvanSahnesi::Oynat(USkeletalMeshComponent* C, UAnimSequence* A, float Zaman)
+{
+	if (!C || !A) { return; }
+	if (C-&gt;AnimationData.AnimToPlay != A)
+	{
+		C-&gt;SetAnimation(A);
+		C-&gt;AnimationData.AnimToPlay = A;
+		C-&gt;Stop();
+	}
+	C-&gt;SetPosition(Zaman, false);
+}
+
+void AHayvanSahnesi::Cal(USoundBase* S, const FVector&amp; Yer, float Ses, float Perde)
+{
+	if (S)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, S, Yer, Ses, Perde, 0.f, Mesafe);
+	}
+}
+
+bool AHayvanSahnesi::EnYakinOyuncu(const FVector&amp; Yer, FVector&amp; OutKonum, float&amp; OutMesafe) const
+{
+	OutMesafe = BIG_NUMBER;
+	for (TActorIterator&lt;APawn&gt; It(GetWorld()); It; ++It)
+	{
+		if (It-&gt;GetPlayerState() &amp;&amp; !It-&gt;IsHidden() &amp;&amp; !It-&gt;IsA&lt;AMyCharacter&gt;())
+		{
+			const float M = FVector::Dist2D(It-&gt;GetActorLocation(), Yer);
+			if (M &lt; OutMesafe)
+			{
+				OutMesafe = M;
+				OutKonum = It-&gt;GetActorLocation();
+			}
+		}
+	}
+	return OutMesafe &lt; BIG_NUMBER;
+}
+
+void AHayvanSahnesi::Kur()
+{
+	bKuruldu = true;
+	// tünekler: direk, çit, kuyu çatısı, salıncak kirişi, veranda saçağı, tabela ve yerde yem arayanlar
+	const FVector4 Yerler[] = {
+		FVector4(5000, 2218, 576, 10), FVector4(4720, 600, 505, 80), FVector4(5600, 2720, 503, 175), FVector4(4100, 1050, 612, 40),
+		FVector4(3350, 1185, 583, -20), FVector4(2985, 1880, 662, 0), FVector4(5108, 1752, 486, 20), FVector4(4290, 2790, 350, 130),
+		FVector4(4345, 2725, 350, -60), FVector4(4205, 2360, 350, 60), FVector4(4560, 600, 505, 100), FVector4(3760, 1500, 350, -140) };
+	for (const FVector4&amp; Y : Yerler)
+	{
+		FKarga K;
+		K.Yer = FVector(Y.X, Y.Y, Y.Z);
+		K.Yaw = Y.W;
+		K.bYerde = Y.Z &lt; 380.f;
+		K.Mesh = Iskelet(KargaMes, KargaOlcek * FMath::FRandRange(0.9f, 1.1f));
+		K.Mesh-&gt;SetWorldLocationAndRotation(K.Yer, FRotator(0.f, K.Yaw - 90.f, 0.f));
+		K.Faz = FMath::FRandRange(0.f, 6.28f);
+		Tunekler.Add(K);
+	}
+	// evin üstünde dönen sürü
+	for (int32 i = 0; i &lt; 11; ++i)
+	{
+		FKarga K;
+		K.Mesh = Iskelet(KargaMes, FMath::FRandRange(1.7f, 2.4f));
+		K.Mesh-&gt;SetBoundsScale(4.f);
+		K.Yaricap = FMath::FRandRange(380.f, 950.f);
+		K.Yukseklik = FMath::FRandRange(1180.f, 1750.f);
+		K.Hiz = FMath::FRandRange(0.28f, 0.55f);
+		K.Aci = FMath::FRandRange(0.f, 6.28f);
+		K.Faz = FMath::FRandRange(0.f, 6.28f);
+		K.AnimZaman = FMath::FRandRange(0.f, 1.f);
+		Suru.Add(K);
+	}
+	// rehber köpek: minibüsün yanında oturur
+	Lab = Iskelet(LabMes, LabOlcek);
+	LabKonum = LabBaslangic;
+	LabYaw = -25.f;
+	// kulübenin fareleri
+	for (int32 i = 0; i &lt; 3; ++i)
+	{
+		FFare F;
+		F.Mesh = Iskelet(FareMes, FMath::FRandRange(0.85f, 1.1f));
+		F.Mesh-&gt;SetVisibility(false);
+		F.Gecikme = i * 0.28f;
+		F.Yol = { FVector(3425.f + i * 18.f, 3335.f, 357.f), FVector(3500.f + i * 14.f, 3180.f - i * 10.f, 357.f), FVector(3520.f, 3085.f, 350.f),
+			FVector(3330.f - i * 25.f, 3075.f, 350.f), FVector(3285.f - i * 30.f, 3340.f + i * 20.f, 350.f) };
+		Fareler.Add(F);
+	}	// zincirli köpek
+	UStaticMeshComponent* Direk = Mes(nullptr, DirekMes);
+	Direk-&gt;SetWorldLocation(Kazik);
+	Direk-&gt;SetWorldScale3D(FVector(0.7f, 0.7f, 0.36f));
+	UStaticMeshComponent* Kap = Mes(nullptr, KapMes);
+	Kap-&gt;SetWorldLocation(Kazik + FVector(95.f, -30.f, 0.f));
+	for (int32 i = 0; i &lt; 30; ++i)
+	{
+		Zincir.Add(Mes(nullptr, HalkaMes));
+	}
+	Kopek = Iskelet(KopekMes, KopekOlcek);
+	KopekKonum = KopekEvi;
+	KopekYaw = -10.f;
+	for (int32 i = 0; i &lt; 2; ++i)
+	{
+		KopekGoz[i] = Mes(nullptr, KureMes, GozKizil);
+		KopekGoz[i]-&gt;SetWorldScale3D(FVector(0.036f));
+		KopekGoz[i]-&gt;SetCastShadow(false);
+	}
+}
+
+void AHayvanSahnesi::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const ADisMekanYonetici* Y = ADisMekanYonetici::Bul(GetWorld());
+	if (!Y || Y-&gt;AsamaNo() == 0)
+	{
+		return;
+	}
+	if (!bKuruldu)
+	{
+		Kur();
+	}
+	const float Dt = FMath::Min(DeltaSeconds, 0.05f);
+	Gecen += Dt;
+	// kapı arkadan çarpınca dışarısı bir an ayağa kalkar
+	if (!bCarpma &amp;&amp; Y-&gt;AsamaNo() == 4)
+	{
+		bCarpma = true;
+		Cal(Sesler[SUluma], FVector(3500.f, 2050.f, 480.f), 2.2f, 0.82f);
+		Cal(Sesler[SHavlama2], KopekKonum, 1.8f, 0.7f);
+		Cal(Sesler[SKarga3], FVector(2900.f, 2050.f, 800.f), 1.8f, 0.9f);
+		for (FKarga&amp; K : Tunekler)
+		{
+			if (K.UcusSure &lt; 0.f &amp;&amp; K.Donus &lt;= 0.f) { K.Kalkis = FMath::FRandRange(0.1f, 0.9f); K.Bas = FVector(2700.f, 2050.f, 450.f); }
+		}
+	}
+	KargaTick(Dt);
+	SuruTick(Dt);
+	KopekTick(Dt);
+	LabradorTick(Dt);
+	FareTick(Dt);
+	SesTick(Dt);
+}
+
+void AHayvanSahnesi::KargaTick(float Dt)
+{
+	for (FKarga&amp; K : Tunekler)
+	{
+		FVector P;
+		float M;
+		const bool bVar = EnYakinOyuncu(K.Yer, P, M);
+		if (K.Donus &gt; 0.f)
+		{
+			K.Donus -= Dt;
+			if (K.Donus &lt;= 0.f)
+			{
+				if (bVar &amp;&amp; M &lt; 1100.f) { K.Donus = 8.f; }
+				else
+				{
+					K.Mesh-&gt;SetVisibility(true);
+					K.Mesh-&gt;SetWorldLocationAndRotation(K.Yer, FRotator(0.f, K.Yaw - 90.f, 0.f));
+					K.KlipSure = 0.f;
+				}
+			}
+			continue;
+		}
+		if (K.UcusSure &lt; 0.f)
+		{
+			K.KlipSure -= Dt;
+			if (K.KlipSure &lt;= 0.f)
+			{
+				// tünekte bakınır, kanadını kaşır, gerinir; yerdekiler ayrıca gagalar ve seker
+				K.Klip = K.bYerde ? (FMath::FRand() &lt; 0.55f ? 3 : (FMath::FRand() &lt; 0.5f ? 4 : 0)) : (FMath::FRand() &lt; 0.65f ? 0 : FMath::RandRange(1, 2));
+				const float Uz = KargaAnim.IsValidIndex(K.Klip) &amp;&amp; KargaAnim[K.Klip] ? KargaAnim[K.Klip]-&gt;GetPlayLength() : 1.f;
+				K.KlipSure = Uz * (K.Klip == 3 || K.Klip == 4 ? FMath::RandRange(1, 3) : 1);
+				K.AnimZaman = 0.f;
+			}
+			K.AnimZaman += Dt;
+			if (KargaAnim.IsValidIndex(K.Klip) &amp;&amp; KargaAnim[K.Klip]) { Oynat(K.Mesh, KargaAnim[K.Klip], FMath::Fmod(K.AnimZaman, KargaAnim[K.Klip]-&gt;GetPlayLength())); }
+			if (K.Kalkis &lt; 0.f &amp;&amp; bVar &amp;&amp; M &lt; (K.bYerde ? 520.f : 430.f))
+			{
+				K.Kalkis = 0.02f;
+				K.Bas = P;
+				for (FKarga&amp; D : Tunekler)   // komşular da ürker
+				{
+					if (&amp;D != &amp;K &amp;&amp; D.UcusSure &lt; 0.f &amp;&amp; D.Donus &lt;= 0.f &amp;&amp; D.Kalkis &lt; 0.f &amp;&amp; FVector::Dist(D.Yer, K.Yer) &lt; 330.f)
+					{
+						D.Kalkis = FMath::FRandRange(0.15f, 0.7f);
+						D.Bas = P;
+					}
+				}
+			}
+			if (K.Kalkis &gt;= 0.f)
+			{
+				K.Kalkis -= Dt;
+				if (K.Kalkis &lt; 0.f)
+				{
+					K.UcusSure = 0.f;
+					K.Yon = ((K.Yer - K.Bas).GetSafeNormal2D() + FVector(FMath::FRandRange(-0.6f, 0.6f), FMath::FRandRange(-0.6f, 0.6f), 0.f)).GetSafeNormal2D();
+					K.Mesh-&gt;SetBoundsScale(4.f);
+					Cal(Sesler[SKanat1 + FMath::RandRange(0, 2)], K.Yer, 1.5f, FMath::FRandRange(0.85f, 1.15f));
+					if (FMath::FRand() &lt; 0.7f) { Cal(Sesler[SKarga1 + FMath::RandRange(0, 2)], K.Yer, 1.3f, FMath::FRandRange(0.88f, 1.1f)); }
+				}
+			}
+			continue;
+		}
+		K.UcusSure += Dt;
+		const float T = K.UcusSure;
+		const FVector Yan = FVector::CrossProduct(K.Yon, FVector::UpVector);
+		const float Ivme = FMath::Max(0.f, T - 0.35f);
+		const FVector Yer = K.Yer + K.Yon * (60.f * T + 190.f * Ivme * Ivme) + FVector::UpVector * (70.f * T + 200.f * Ivme) + Yan * FMath::Sin(T * 2.7f + K.Faz) * 40.f * Ivme;
+		K.Mesh-&gt;SetWorldLocationAndRotation(Yer, FRotator(0.f, K.Yon.Rotation().Yaw - 90.f + FMath::Sin(T * 2.7f + K.Faz) * 14.f, 0.f));
+		const float KalkisUz = KargaAnim.IsValidIndex(5) &amp;&amp; KargaAnim[5] ? KargaAnim[5]-&gt;GetPlayLength() : 1.3f;
+		if (T &lt; KalkisUz) { Oynat(K.Mesh, KargaAnim[5], T); }
+		else if (KargaAnim[6]) { Oynat(K.Mesh, KargaAnim[6], FMath::Fmod(T * 1.25f, KargaAnim[6]-&gt;GetPlayLength())); }
+		if (T &gt; 4.8f)
+		{
+			K.UcusSure = -1.f;
+			K.Kalkis = -1.f;
+			K.Donus = FMath::FRandRange(40.f, 80.f);
+			K.Mesh-&gt;SetVisibility(false);
+		}
+	}
+}
+
+void AHayvanSahnesi::SuruTick(float Dt)
+{
+	const FVector Merkez(3150.f, 2100.f, 0.f);
+	const float Acele = bCarpma ? 1.8f : 1.f;
+	for (FKarga&amp; K : Suru)
+	{
+		K.Aci += K.Hiz * Acele * Dt;
+		const float R = K.Yaricap + 90.f * FMath::Sin(Gecen * 0.37f + K.Faz);
+		const FVector P = Merkez + FVector(FMath::Cos(K.Aci) * R, FMath::Sin(K.Aci) * R * 1.35f, K.Yukseklik + 80.f * FMath::Sin(Gecen * 0.8f + K.Faz * 2.f));
+		const FVector Teget(-FMath::Sin(K.Aci), FMath::Cos(K.Aci) * 1.35f, 0.f);
+		K.Mesh-&gt;SetWorldLocationAndRotation(P, FRotator(12.f, Teget.Rotation().Yaw - 90.f, 0.f));
+		const bool bSuzul = FMath::Sin(Gecen * 0.9f + K.Faz * 3.f) &gt; 0.45f &amp;&amp; !bCarpma;
+		UAnimSequence* A = KargaAnim.IsValidIndex(7) ? KargaAnim[bSuzul ? 7 : 6] : nullptr;
+		if (A)
+		{
+			K.AnimZaman += Dt * Acele;
+			Oynat(K.Mesh, A, FMath::Fmod(K.AnimZaman, A-&gt;GetPlayLength()));
+		}
+	}
+}
+void AHayvanSahnesi::KopekTick(float Dt)
+{
+	FVector P = FVector::ZeroVector;
+	float M;
+	const bool bVar = EnYakinOyuncu(Kazik, P, M) &amp;&amp; P.X &lt; 5620.f &amp;&amp; P.X &gt; 2675.f;
+	if (Duello &gt;= 0.f &amp;&amp; !bKopekSustu)
+	{
+		P = LabKonum;                       // karşısında artık Labrador var
+	}
+	const bool bFarkinda = !bKopekSustu &amp;&amp; (Duello &gt;= 0.f || (bVar &amp;&amp; M &lt; 780.f));
+	AtilmaBekleme -= Dt;
+	HirlamaBekleme -= Dt;
+
+	float HedefYaw = -10.f;
+	if (bFarkinda) { HedefYaw = (P - KopekKonum).Rotation().Yaw; }
+	KopekYaw = FMath::RInterpTo(FRotator(0.f, KopekYaw, 0.f), FRotator(0.f, HedefYaw, 0.f), Dt, Atilma &gt;= 0.f ? 14.f : 3.5f).Yaw;
+
+	if (!bKopekSustu &amp;&amp; Atilma &lt; 0.f &amp;&amp; AtilmaBekleme &lt;= 0.f &amp;&amp; ((Duello &lt; 0.f &amp;&amp; bVar &amp;&amp; M &lt; 470.f) || (Duello &gt; 0.5f &amp;&amp; Duello &lt; 2.4f)))
+	{
+		Atilma = 0.f;
+		AtilmaYon = (P - Kazik).GetSafeNormal2D();
+		Cal(Sesler[FMath::RandBool() ? SHavlama1 : SHavlama2], KopekKonum, 2.2f, FMath::FRandRange(0.68f, 0.8f));
+		Cal(Sesler[SZincir1], Kazik, 1.8f, 0.85f);
+	}
+
+	FVector Hedef = bKopekSustu ? FVector(3925.f, 3250.f, 349.f) : KopekEvi;
+	float Egim = bKopekSustu ? -7.f : 0.f;      // sinmiş: başı yerde
+	float AnimHizi = bFarkinda ? 1.9f : (bKopekSustu ? 0.4f : 0.7f);
+	if (Atilma &gt;= 0.f)
+	{
+		Atilma += Dt;
+		if (Atilma &lt; 1.35f)
+		{
+			// zincirin sonuna kadar fırlar, gerilir, boğuşur
+			Hedef = Kazik + AtilmaYon * ZincirBoyu;
+			Egim = Atilma &lt; 0.3f ? 10.f : 19.f + 5.f * FMath::Sin(Atilma * 31.f);
+			AnimHizi = 3.4f;
+		}
+		else
+		{
+			Atilma = -1.f;
+			AtilmaBekleme = FMath::FRandRange(2.4f, 4.2f);
+			Cal(Sesler[SZincir2], Kazik, 1.2f, 0.9f);
+		}
+	}
+	else if (bFarkinda)
+	{
+		Hedef = Kazik + (P - Kazik).GetSafeNormal2D() * 120.f;
+		if (HirlamaBekleme &lt;= 0.f)
+		{
+			Cal(Sesler[M &lt; 600.f ? SHirlamaUzun : SHirlama], KopekKonum, 1.4f, 0.72f);
+			HirlamaBekleme = M &lt; 600.f ? 6.5f : 3.4f;
+		}
+	}
+	KopekKonum = FMath::VInterpTo(KopekKonum, Hedef, Dt, Atilma &gt;= 0.f ? 11.f : 2.2f);
+	FVector Titreme = FVector::ZeroVector;
+	if (Atilma &gt; 0.3f) { Titreme = FVector(FMath::FRandRange(-3.f, 3.f), FMath::FRandRange(-3.f, 3.f), FMath::Abs(FMath::Sin(Atilma * 23.f)) * 9.f); }
+
+	const FRotator Yon(0.f, KopekYaw, 0.f);
+	const FQuat Sah(FRotationMatrix(Yon).GetUnitAxis(EAxis::Y), FMath::DegreesToRadians(-Egim));   // ön kısım kalkar
+	Kopek-&gt;SetWorldLocationAndRotation(KopekKonum + Titreme + FVector(0.f, 0.f, Egim * 0.9f), Sah * FRotator(0.f, KopekYaw - 90.f, 0.f).Quaternion());
+	KopekAnimZaman = FMath::Fmod(KopekAnimZaman + Dt * AnimHizi, 2.45f);
+	Oynat(Kopek, KopekAnim, KopekAnimZaman);
+
+	const FVector Ileri = Yon.Vector();
+	const FVector Sag = FRotationMatrix(Yon).GetUnitAxis(EAxis::Y);
+	const FName GozKemik[2] = { TEXT("Eye_L_7"), TEXT("Eye_R_8") };
+	const bool bKirp = !bFarkinda &amp;&amp; FMath::Frac(Gecen * 0.23f) &gt; (bKopekSustu ? 0.35f : 0.93f);
+	for (int32 i = 0; i &lt; 2; ++i)
+	{
+		FVector G = Kopek-&gt;GetBoneIndex(GozKemik[i]) != INDEX_NONE ? Kopek-&gt;GetBoneLocation(GozKemik[i])
+			: KopekKonum + Ileri * 115.f + Sag * (i ? 9.f : -9.f) + FVector(0.f, 0.f, 105.f);
+		G += Ileri * 3.5f + Sag * (i ? 1.2f : -1.2f);
+		KopekGoz[i]-&gt;SetWorldLocation(G);
+		KopekGoz[i]-&gt;SetWorldScale3D(FVector(bFarkinda ? 0.05f : 0.034f));
+		KopekGoz[i]-&gt;SetVisibility(!bKirp);
+	}
+
+	// zincir: kazıktan boyna sarkan halkalar; atılınca gerilir
+	const FVector A = Kazik + FVector(0.f, 0.f, 62.f);
+	const FName Boyun(TEXT("Neck_12"));
+	const FVector B = Kopek-&gt;GetBoneIndex(Boyun) != INDEX_NONE ? Kopek-&gt;GetBoneLocation(Boyun) : KopekKonum + FVector(0.f, 0.f, 85.f);
+	const float Sarkma = FMath::Clamp((ZincirBoyu + 40.f - FVector::Dist(A, B)) * 0.6f, 2.f, 110.f);
+	auto Nokta = [&amp;](float T)
+	{
+		FVector N = FMath::Lerp(A, B, T);
+		N.Z = FMath::Max(352.f, N.Z - Sarkma * FMath::Sin(PI * T));
+		return N;
+	};
+	for (int32 i = 0; i &lt; Zincir.Num(); ++i)
+	{
+		const float T0 = static_cast&lt;float&gt;(i) / Zincir.Num(), T1 = static_cast&lt;float&gt;(i + 1) / Zincir.Num();
+		const FVector P0 = Nokta(T0), P1 = Nokta(T1);
+		FRotator R = (P1 - P0).Rotation();
+		R.Roll = (i % 2) ? 90.f : 8.f;
+		Zincir[i]-&gt;SetWorldLocationAndRotation((P0 + P1) * 0.5f, R);
+		Zincir[i]-&gt;SetWorldScale3D(FVector(FMath::Max(1.2f, FVector::Dist(P0, P1) / 6.8f), 1.9f, 1.9f));
+	}
+}
+
+void AHayvanSahnesi::LabOynat(int32 Klip, float Dt, float Hiz)
+{
+	if (!LabAnim.IsValidIndex(Klip) || !LabAnim[Klip]) { return; }
+	if (LabKlip != Klip) { LabKlip = Klip; LabZaman = 0.f; }
+	LabZaman += Dt * Hiz;
+	const float Uz = LabAnim[Klip]-&gt;GetPlayLength();
+	const bool bBirKez = Klip == 4 || Klip == 7;   // oturma ve yatma son karede kalır
+	Oynat(Lab, LabAnim[Klip], bBirKez ? FMath::Min(LabZaman, Uz - 0.02f) : FMath::Fmod(LabZaman, Uz));
+}
+
+void AHayvanSahnesi::LabradorTick(float Dt)
+{
+	ADisMekanYonetici* Yon = ADisMekanYonetici::Bul(GetWorld());
+	if (!Yon || !Lab) { return; }
+	const int32 Asama = Yon-&gt;AsamaNo();
+	FVector P = LabKonum + FVector(100.f, 0.f, 0.f);
+	float M;
+	const bool bVar = EnYakinOyuncu(LabKonum, P, M);
+	LabSure += Dt;
+	LabHavlama -= Dt;
+
+	auto YolKur = [this](const FVector&amp; Hedef)
+	{
+		LabYol.Reset();
+		if (LabKonum.X &gt; 4990.f &amp;&amp; Hedef.X &lt; 4990.f) { LabYol.Add(FVector(5085.f, 2050.f, 349.f)); LabYol.Add(FVector(4870.f, 2050.f, 349.f)); }
+		if (Hedef.X &lt; 3800.f &amp;&amp; LabKonum.X &gt; 4200.f) { LabYol.Add(FVector(4120.f, 2230.f, 349.f)); }
+		LabYol.Add(Hedef);
+		LabNokta = 0;
+		LabSure = 0.f;
+	};
+	const FVector Veranda(3300.f, 1625.f, 349.f);   // bodrum kapağının başı
+	auto GorevYolu = [&amp;]()
+	{
+		if (Asama == 1) { LabDurum = 1; YolKur(LabHedef(Yon-&gt;AnahtarNo())); }
+		else if (Asama == 2) { LabDurum = 1; YolKur(Veranda); }
+		else { LabDurum = 3; YolKur(Veranda); }
+	};
+	if (Asama != LabAsama)
+	{
+		LabAsama = Asama;
+		LabSure = 0.f;
+		if (LabDurum != 4 &amp;&amp; Asama &gt;= 2)
+		{
+			GorevYolu();
+			if (Asama == 2) { Yon-&gt;Soyle(TEXT("Köpek bodrum kapağına yöneliyor."), 4.f); }
+			if (Asama == 3) { Yon-&gt;Soyle(TEXT("Köpek kapağın başında durdu. Aşağı inmek istemiyor."), 6.f); }
+		}
+	}
+
+	// --- canavar hırlayınca Labrador araya girer ve onu susturur ---
+	FVector C;
+	float Cm;
+	const bool bCanavaraYakin = EnYakinOyuncu(Kazik, C, Cm) &amp;&amp; Cm &lt; 720.f &amp;&amp; C.X &lt; 4990.f &amp;&amp; C.X &gt; 2675.f;
+	if (!bKopekSustu &amp;&amp; LabDurum != 4 &amp;&amp; Asama &gt;= 1 &amp;&amp; Asama &lt;= 2 &amp;&amp; bCanavaraYakin)
+	{
+		LabDurum = 4;
+		Duello = -1.f;
+		FVector Siper = Kazik + (C - Kazik).GetSafeNormal2D() * 335.f;
+		if (Siper.X &lt; 3700.f &amp;&amp; Siper.Y &gt; 3000.f) { Siper = FVector(3760.f, 2830.f, 349.f); }
+		Siper.Z = 349.f;
+		YolKur(Siper);
+		Cal(Sesler[SHavlama2], LabKonum, 1.4f, 1.05f);
+		Yon-&gt;Soyle(TEXT("Köpek araya girmek için atılıyor!"), 3.f);
+	}
+
+	float HedefYaw = LabYaw;
+	const bool bYolda = LabNokta &lt; LabYol.Num();
+
+	if (LabDurum == 0)
+	{
+		// minibüsün yanında oturup bekler; yaklaşınca kalkıp öne düşer
+		HedefYaw = bVar ? (P - LabKonum).Rotation().Yaw : -25.f;
+		LabOynat(5, Dt);
+		if (Asama == 1 &amp;&amp; bVar &amp;&amp; M &lt; 330.f)
+		{
+			GorevYolu();
+			Cal(Sesler[SHavlama2], LabKonum, 0.9f, 1.18f);
+			Yon-&gt;Soyle(TEXT("Bu köpek size bir şey göstermek istiyor. Peşinden gidin."), 6.f);
+		}
+	}
+	else if (bYolda)
+	{
+		const FVector Sonraki = LabYol[LabNokta];
+		const bool bSavunma = LabDurum == 4;
+		const bool bKapiBekle = !bSavunma &amp;&amp; LabKonum.X &gt; 5000.f &amp;&amp; Sonraki.X &lt; 5000.f &amp;&amp; !(bVar &amp;&amp; FVector::Dist2D(P, FVector(5000.f, 2050.f, 0.f)) &lt; 380.f);
+		const bool bYurur = bSavunma || (!bKapiBekle &amp;&amp; (LabAsama &gt;= 3 || (bVar &amp;&amp; M &lt; 520.f)));
+		if (bYurur)
+		{
+			const float Hiz = bSavunma ? 380.f : 190.f;
+			const FVector F = Sonraki - LabKonum;
+			if (F.Size2D() &lt;= Hiz * Dt + 4.f) { LabKonum = Sonraki; ++LabNokta; LabSure = 0.f; }
+			else { LabKonum += F.GetSafeNormal2D() * Hiz * Dt; }
+			if (!F.IsNearlyZero()) { HedefYaw = F.Rotation().Yaw; }
+			LabOynat(2, Dt, bSavunma ? 1.7f : 0.95f);
+		}
+		else
+		{
+			// geride kalanı sessizce bekler, dönüp bakar; uzun sürerse bir kez çağırır
+			if (bVar) { HedefYaw = (P - LabKonum).Rotation().Yaw; }
+			if (LabHavlama &lt; 0.f &amp;&amp; bVar &amp;&amp; M &lt; 1600.f) { LabHavlama = 11.f; Cal(Sesler[SHavlama2], LabKonum, 0.7f, 1.2f); }
+			LabOynat(0, Dt);
+		}
+	}
+	else if (LabDurum == 4)
+	{
+		// yüzleşme: canavarın karşısına dikilip havlar; sonunda öteki siner
+		Duello = Duello &lt; 0.f ? 0.f : Duello + Dt;
+		HedefYaw = (KopekKonum - LabKonum).Rotation().Yaw;
+		LabOynat(6, Dt, 1.35f);
+		if (LabHavlama &lt; 0.f &amp;&amp; Duello &lt; 4.2f) { LabHavlama = 1.1f; Cal(Sesler[SHavlama2], LabKonum, 1.6f, FMath::FRandRange(0.95f, 1.12f)); }
+		if (!bKopekSustu &amp;&amp; Duello &gt; 3.6f)
+		{
+			bKopekSustu = true;
+			Atilma = -1.f;
+			Cal(Sesler[SHirlama], KopekKonum, 0.8f, 1.45f);       // incelip kesilen hırıltı
+			Cal(Sesler[SZincir2], Kazik, 1.0f, 0.8f);
+		}
+		if (Duello &gt; 5.2f)
+		{
+			Duello = -1.f;
+			LabHavlama = 9.f;
+			Yon-&gt;Soyle(TEXT("Hırıltı kesildi. Canavar sindi."), 4.5f);
+			bAnahtarSoylendi = false;
+			GorevYolu();
+		}
+	}
+	else if (LabDurum == 1 &amp;&amp; Asama == 1)
+	{
+		LabDurum = 2;
+		LabSure = 0.f;
+	}
+	else if (LabDurum == 2 &amp;&amp; Asama == 1)
+	{
+		// anahtarın yanında: burnunu anahtara doğrultur, koklar ve havlayıp gösterir
+		HedefYaw = (Yon-&gt;AnahtarYeri() - LabKonum).Rotation().Yaw;
+		if (!bAnahtarSoylendi) { bAnahtarSoylendi = true; Yon-&gt;Soyle(TEXT("Köpek bir şey buldu. Gösterdiği yere bakın."), 6.f); }
+		const float D = FMath::Fmod(LabSure, 6.f);
+		if (D &lt; 2.8f) { LabOynat(3, Dt); }
+		else
+		{
+			LabOynat(6, Dt);
+			if (LabHavlama &lt; 0.f) { LabHavlama = 5.5f; Cal(Sesler[SHavlama2], LabKonum, 0.9f, 1.15f); }
+		}
+	}
+	else if (LabDurum == 3)
+	{
+		if (Asama == 3)
+		{
+			HedefYaw = (FVector(2900.f, 1450.f, 349.f) - LabKonum).Rotation().Yaw;
+			if (LabHavlama &lt; 0.f) { LabHavlama = 3.4f; Cal(Sesler[FMath::RandBool() ? SHirlama : SHavlama2], LabKonum, 0.9f, 1.2f); }
+			LabOynat(6, Dt);
+		}
+		else if (LabSure &lt; 6.f) { HedefYaw = (FVector(2900.f, 1450.f, 349.f) - LabKonum).Rotation().Yaw; if (LabHavlama &lt; 0.f) { LabHavlama = 2.8f; Cal(Sesler[SHavlama2], LabKonum, 1.2f, 1.1f); } LabOynat(6, Dt); }
+		else if (LabSure &lt; 9.3f) { LabOynat(7, Dt); }
+		else { LabOynat(8, Dt); }
+	}
+	else
+	{
+		if (bVar) { HedefYaw = (P - LabKonum).Rotation().Yaw; }
+		LabOynat(5, Dt);
+	}
+
+	LabYaw = FMath::RInterpTo(FRotator(0.f, LabYaw, 0.f), FRotator(0.f, HedefYaw, 0.f), Dt, 7.f).Yaw;
+	FVector Ciz = LabKonum;
+	if (Ciz.X &lt; 2978.f &amp;&amp; Ciz.Y &gt; 1740.f &amp;&amp; Ciz.Y &lt; 2360.f) { Ciz.Z = 356.f; }
+	Lab-&gt;SetWorldLocationAndRotation(Ciz, FRotator(0.f, LabYaw - 90.f, 0.f));
+}
+void AHayvanSahnesi::FareTick(float Dt)
+{
+	if (!bFareKacti)
+	{
+		FVector P;
+		float M;
+		if (EnYakinOyuncu(FVector(3500.f, 3080.f, 350.f), P, M) &amp;&amp; M &lt; 330.f)
+		{
+			bFareKacti = true;   // oyun başına bir kez
+			for (FFare&amp; F : Fareler) { F.T = 0.f; }
+		}
+		return;
+	}
+	for (FFare&amp; F : Fareler)
+	{
+		if (F.T &lt; 0.f) { continue; }
+		F.T += Dt;
+		float Yol = (F.T - F.Gecikme) * 215.f;
+		if (Yol &lt; 0.f) { continue; }
+		bool bBitti = true;
+		for (int32 i = 0; i + 1 &lt; F.Yol.Num(); ++i)
+		{
+			const FVector A = F.Yol[i], B = F.Yol[i + 1];
+			const float Uz = FVector::Dist(A, B);
+			if (Yol &lt;= Uz)
+			{
+				const FVector Yan = FVector::CrossProduct((B - A).GetSafeNormal2D(), FVector::UpVector);
+				F.Mesh-&gt;SetWorldLocationAndRotation(FMath::Lerp(A, B, Yol / Uz) + Yan * FMath::Sin(F.T * 13.f + F.Gecikme * 9.f) * 5.f, FRotator(0.f, (B - A).Rotation().Yaw - 90.f, 0.f));
+				F.Mesh-&gt;SetVisibility(true);
+				bBitti = false;
+				break;
+			}
+			Yol -= Uz;
+		}
+		if (FareAnim) { Oynat(F.Mesh, FareAnim, FMath::Fmod(F.T * 1.3f, FareAnim-&gt;GetPlayLength())); }
+		if (bBitti) { F.Mesh-&gt;SetVisibility(false); F.T = -1.f; }
+	}
+}
+void AHayvanSahnesi::SesTick(float Dt)
+{
+	APlayerController* PC = GetWorld()-&gt;GetFirstPlayerController();
+	if (!PC)
+	{
+		return;
+	}
+	FVector Goz;
+	FRotator Bakis;
+	PC-&gt;GetPlayerViewPoint(Goz, Bakis);
+	const bool bDisarida = Goz.X &gt; 2675.f || Goz.X &lt; -290.f || Goz.Y &lt; 375.f || Goz.Y &gt; 4440.f;
+	if (bDisarida &amp;&amp; (!Gece || !Gece-&gt;IsPlaying()) &amp;&amp; Sesler[SGece])
+	{
+		Gece = UGameplayStatics::SpawnSound2D(this, Sesler[SGece], 0.28f);
+	}
+	if (Gece)
+	{
+		Gece-&gt;SetVolumeMultiplier(bDisarida ? 0.28f : 0.001f);
+	}
+	if (!bDisarida)
+	{
+		return;
+	}
+	KargaSes -= Dt;
+	BaykusSes -= Dt;
+	CakalSes -= Dt;
+	if (KargaSes &lt;= 0.f)
+	{
+		const FKarga&amp; K = Suru[FMath::RandRange(0, Suru.Num() - 1)];
+		Cal(Sesler[SKarga1 + FMath::RandRange(0, 2)], K.Mesh-&gt;GetComponentLocation(), 1.4f, FMath::FRandRange(0.85f, 1.1f));
+		KargaSes = FMath::FRandRange(4.f, 11.f);
+	}
+	if (BaykusSes &lt;= 0.f)
+	{
+		Cal(Sesler[SBaykus], FVector(4720.f, 3300.f, 620.f), 1.3f, FMath::FRandRange(0.92f, 1.05f));
+		BaykusSes = FMath::FRandRange(24.f, 45.f);
+	}
+	if (CakalSes &lt;= 0.f)
+	{
+		Cal(Sesler[SCakal], Goz + FVector(FMath::FRandRange(-1500.f, 1500.f), FMath::FRandRange(-1500.f, 1500.f), 200.f), 0.8f, FMath::FRandRange(0.8f, 0.95f));
+		CakalSes = FMath::FRandRange(45.f, 90.f);
+	}
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="HaritaEkrani.h.html">Önceki: HaritaEkrani.h</a><a href="HayvanSahnesi.h.html">Sonraki: HayvanSahnesi.h</a></div></main></body></html>

@@ -1,0 +1,83 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Radyo.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="Radyo.cpp.html">Önceki: Radyo.cpp</a><a href="RahatsizBebek.cpp.html">Sonraki: RahatsizBebek.cpp</a></div><h1>Radyo.h <small>83 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Components/ActorComponent.h"
+#include "Radyo.generated.h"
+
+class UStaticMeshComponent;
+class UVOIPTalker;
+class USoundAttenuation;
+class APlayerState;
+
+/**
+ * Telsiz eşyası (20.12). Telsiz odasında 4 tane durur; yakından Q ile alınır (çantaya değil, oyuncunun telsiz bileşenine).
+ * Konum: haritada "TelsizNoktasi" etiketli ATargetPoint'ler (URadyoBileseni::DunyaKur yerden/masadan ışınla oturtur).
+ */
+UCLASS()
+class MYPROJECT2_API ARadyo : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ARadyo();
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr&lt;UStaticMeshComponent&gt; Govde;
+};
+
+/**
+ * Oyuncu pawn'ındaki telsiz + ses sistemi (20.12). Sunucu bileşeni her pawn'a ekler (UCanBileseni gibi).
+ *
+ * Ses kuralı (her istemcide yerel uygulanır; VOIP paketleri zaten herkese gider):
+ *  - Normal konuşma: yalnız yakındakiler duyar (mesafe sönümlemeli, 3B).
+ *  - Telsiz: konuşan da dinleyen de telsiz taşıyorsa ve konuşan T tuşunu basılı tutuyorsa ses haritanın her yerinden, 2B gelir.
+ *  - Telsizsiz oyuncu telsiz konuşmasını yalnız yakından duyar.
+ *
+ * Ayar (CVar): mahzen.Radyo.Mesafe (iç mesafe cm), mahzen.Radyo.Dusus (sönüm uzunluğu cm).
+ */
+UCLASS()
+class MYPROJECT2_API URadyoBileseni : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	URadyoBileseni();
+
+	/** Sunucu: pawn'da bileşen yoksa oluşturur. */
+	static URadyoBileseni* Sagla(APawn* Pawn);
+
+	/** Sunucu: dünyada bir kez, "TelsizNoktasi" etiketli noktalara telsiz yerleştirir. */
+	static void DunyaKur(UWorld* Dunya);
+
+	UPROPERTY(Replicated)
+	bool bRadyoVar = false;
+
+	/** Telsiz tuşu basılı (yalnız telsiz varken anlamlı). */
+	UPROPERTY(Replicated)
+	bool bTelsizBasili = false;
+
+	virtual void TickComponent(float Dt, ELevelTick Tur, FActorComponentTickFunction* Fonk) override;
+	virtual void GetLifetimeReplicatedProps(TArray&lt;FLifetimeProperty&gt;&amp; OutLifetimeProps) const override;
+
+private:
+	UFUNCTION(Server, Reliable)
+	void ServerRadyoAl(ARadyo* Radyo);
+
+	UFUNCTION(Server, Reliable)
+	void ServerTelsizBasili(bool bBasili);
+
+	void YerelGirdi();
+	void SesGuncelle();
+	void YakinRadyoIpucu();
+
+	bool bGonderilen = false;
+	bool bQBasiliOnce = false;
+	float SesSayac = 0.f;
+
+	UPROPERTY()
+	TMap&lt;TObjectPtr&lt;APlayerState&gt;, TObjectPtr&lt;UVOIPTalker&gt;&gt; Konusmacilar;
+
+	UPROPERTY()
+	TObjectPtr&lt;USoundAttenuation&gt; Sonum;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="Radyo.cpp.html">Önceki: Radyo.cpp</a><a href="RahatsizBebek.cpp.html">Sonraki: RahatsizBebek.cpp</a></div></main></body></html>

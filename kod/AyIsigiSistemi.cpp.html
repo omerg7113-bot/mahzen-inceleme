@@ -1,0 +1,119 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>AyIsigiSistemi.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="AudioFunctionLibrary.h.html">Önceki: AudioFunctionLibrary.h</a><a href="AyIsigiSistemi.h.html">Sonraki: AyIsigiSistemi.h</a></div><h1>AyIsigiSistemi.cpp <small>119 satır</small></h1><pre>#include "AyIsigiSistemi.h"
+#include "MyCharacter.h"
+#include "EngineUtils.h"
+#include "Components/LightComponent.h"
+#include "Engine/Light.h"
+#include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+
+namespace
+{
+	TAutoConsoleVariable&lt;float&gt; CVarAySiddet(
+		TEXT("mahzen.ay.siddet"), 1.0f,
+		TEXT("Pencere ay isiklarinin siddet carpani (0 = kapali, 1 = haritadaki deger)."));
+	TAutoConsoleVariable&lt;float&gt; CVarAyDalga(
+		TEXT("mahzen.ay.dalga"), 0.10f,
+		TEXT("Bulut gecisi dalgalanmasi (0..0.5): siddetin +- bu orani."));
+}
+
+bool UAyIsigiSistemi::ShouldCreateSubsystem(UObject* Outer) const
+{
+	const UWorld* W = Cast&lt;UWorld&gt;(Outer);
+	return W &amp;&amp; W-&gt;IsGameWorld();
+}
+
+TStatId UAyIsigiSistemi::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UAyIsigiSistemi, STATGROUP_Tickables);
+}
+
+void UAyIsigiSistemi::Tara()
+{
+	UWorld* W = GetWorld();
+	if (!W)
+	{
+		return;
+	}
+	TSet&lt;const ULightComponent*&gt; Bilinen;
+	for (const FAy&amp; A : Isiklar)
+	{
+		if (A.Isik.IsValid())
+		{
+			Bilinen.Add(A.Isik.Get());
+		}
+	}
+	for (TActorIterator&lt;ALight&gt; It(W); It; ++It)
+	{
+		if (!It-&gt;ActorHasTag(TEXT("AyIsigi")))
+		{
+			continue;
+		}
+		ULightComponent* L = It-&gt;GetLightComponent();
+		if (L &amp;&amp; !Bilinen.Contains(L))
+		{
+			FAy Y;
+			Y.Isik = L;
+			Y.Baz = L-&gt;Intensity;
+				// Haritadaki renk Python'da (b,g,r) sirasi karisikligiyla turuncu-pembe kalmisti (255,178,150);
+				// ay isigi soguk, hafif mavi olmali: kodda sabitle.
+				L-&gt;SetLightColor(FLinearColor::FromSRGBColor(FColor(150, 178, 255)));
+			Y.Faz = FMath::FRand() * 6.2831853f;
+			Isiklar.Add(Y);
+		}
+	}
+}
+
+bool UAyIsigiSistemi::AgresifMi()
+{
+	if (!Kiz.IsValid())
+	{
+		for (TActorIterator&lt;AMyCharacter&gt; It(GetWorld()); It; ++It)
+		{
+			if (FindFProperty&lt;FStrProperty&gt;(It-&gt;GetClass(), TEXT("GuncelModAdi")))
+			{
+				Kiz = *It;
+				break;
+			}
+		}
+	}
+	if (const AMyCharacter* K = Kiz.Get())
+	{
+		if (const FStrProperty* P = FindFProperty&lt;FStrProperty&gt;(K-&gt;GetClass(), TEXT("GuncelModAdi")))
+		{
+			return P-&gt;GetPropertyValue_InContainer(K).Equals(TEXT("Agresif"), ESearchCase::IgnoreCase);
+		}
+	}
+	return false;
+}
+
+void UAyIsigiSistemi::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	Zaman += DeltaTime;
+	TaraSaati += DeltaTime;
+	if (TaraSaati &gt; 2.f)
+	{
+		TaraSaati = 0.f;
+		Tara();
+	}
+	if (Isiklar.Num() == 0)
+	{
+		return;
+	}
+	Seviye = FMath::FInterpTo(Seviye, AgresifMi() ? 0.3f : 1.f, DeltaTime, 1.2f);
+	const float Genel = FMath::Max(0.f, CVarAySiddet.GetValueOnGameThread());
+	const float Dalga = FMath::Clamp(CVarAyDalga.GetValueOnGameThread(), 0.f, 0.5f);
+	for (int32 i = Isiklar.Num() - 1; i &gt;= 0; --i)
+	{
+		ULightComponent* L = Isiklar[i].Isik.Get();
+		if (!L)
+		{
+			Isiklar.RemoveAtSwap(i);
+			continue;
+		}
+		// iki yavas sinus (periyot ~23 sn ve ~9 sn): ayni anda herkes ayni anda degil, her isigin kendi fazi var
+		const float Z = Zaman + Isiklar[i].Faz;
+		const float Salinim = 1.f + Dalga * (0.65f * FMath::Sin(Z * 0.27f) + 0.35f * FMath::Sin(Z * 0.70f));
+		L-&gt;SetIntensity(Isiklar[i].Baz * Genel * Seviye * Salinim);
+	}
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="AudioFunctionLibrary.h.html">Önceki: AudioFunctionLibrary.h</a><a href="AyIsigiSistemi.h.html">Sonraki: AyIsigiSistemi.h</a></div></main></body></html>

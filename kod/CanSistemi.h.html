@@ -1,0 +1,73 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>CanSistemi.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="CanSistemi.cpp.html">Önceki: CanSistemi.cpp</a><a href="CctvSistemi.cpp.html">Sonraki: CctvSistemi.cpp</a></div><h1>CanSistemi.h <small>73 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "CanSistemi.generated.h"
+
+class SWidget;
+class SBox;
+class SBorder;
+class STextBlock;
+
+/**
+ * Can çubuğu (15.12). Lanetli bir odanın koridora TAŞAN lanetine değdikçe can yavaş yavaş azalır (ULanetSistemi::TasmaSiddeti).
+ * Sunucu hasarı hesaplar, `Can` çoğaltılır; yerel oyuncuda sol altta bir çubuk görünür (hasar alırken ya da can eksikken).
+ * Can bitince mevcut ölüm akışı çalışır (UEtkilesimSunucu::OlumTamamlandi: ilk can aynı yerde yeniden doğar, son can ölüm).
+ * Bileşeni ULanetSistemi sunucuda her oyuncu pawn'ına ekler (UCanBileseni::Sagla), blueprint'e dokunulmaz.
+ *
+ * Ayar (CVar, canlı): mahzen.Can.Hasar (sn başına, tam şiddette), mahzen.Can.Yenilenme, mahzen.Can.YenilenmeGecikme,
+ * mahzen.Can.Bagisiklik (yeniden doğma sonrası, sn), mahzen.Can.Tani (konum/bölge/şiddet yazdırır).
+ */
+UCLASS()
+class MYPROJECT2_API UCanBileseni : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UCanBileseni();
+
+	/** Sunucu: pawn'da can bileşeni yoksa oluşturur. */
+	static UCanBileseni* Sagla(APawn* Pawn);
+
+	static constexpr float MaksCan = 100.f;
+
+	UPROPERTY(Replicated)
+	float Can = MaksCan;
+
+	/** Sunucu: canı doldurur ve kısa bağışıklık verir (yeniden doğma). */
+	void Yenile();
+
+	/** Sunucu: iyileştirme (panzehir vb.). */
+	void Iyilestir(float Miktar);
+
+	/** Sunucu: panzehir — can +60 ve 12 sn lanet taşmasına bağışıklık (taşmada içerken iyileşip hemen düşmesin). */
+	void Panzehir();
+
+	/** Yerel ekranda kısa, alt-orta bir bildirim yazısı (Sure sn sonra kalkar). */
+	static void Bildirim(const FString&amp; Metin, const FLinearColor&amp; Renk, float Sure);
+
+	/** Yerel ekranda kısa tam ekran renk parlaması (kullanma efekti, Sure sn'de söner). Yer tutucu: asıl animasyon sonra. */
+	static void KullanEfekti(const FLinearColor&amp; Renk, float Sure);
+
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+	virtual void EndPlay(const EEndPlayReason::Type Neden) override;
+	virtual void GetLifetimeReplicatedProps(TArray&lt;FLifetimeProperty&gt;&amp; OutLifetimeProps) const override;
+
+private:
+	void SunucuAdimi(float Dt);
+	void YerelCubuk(float Dt);
+	void CubukKur();
+	void CubukKaldir();
+
+	float TasmadaSure = 0.f;      // tasmada olmadan geçen süre (yenilenme gecikmesi)
+	float Bagisiklik = 0.f;
+	float SonSiddet = 0.f;        // yerel görsel için yumuşatılmış şiddet
+	float GosterSayac = 0.f;
+
+	TSharedPtr&lt;SWidget&gt; Kok;
+	TSharedPtr&lt;SBox&gt; DolguKutu;
+	TSharedPtr&lt;SBorder&gt; DolguRenk;
+	TSharedPtr&lt;SBorder&gt; Sis;
+	TSharedPtr&lt;STextBlock&gt; Etiket;
+	TSharedPtr&lt;SWidget&gt; CubukKutu;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="CanSistemi.cpp.html">Önceki: CanSistemi.cpp</a><a href="CctvSistemi.cpp.html">Sonraki: CctvSistemi.cpp</a></div></main></body></html>

@@ -1,0 +1,194 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>GuvenlikKameraAgi.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="GuvenlikKameraAgi.cpp.html">Önceki: GuvenlikKameraAgi.cpp</a><a href="HalusinasyonBileseni.cpp.html">Sonraki: HalusinasyonBileseni.cpp</a></div><h1>GuvenlikKameraAgi.h <small>194 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "GuvenlikKameraAgi.generated.h"
+
+class UTextureRenderTarget2D;
+class USceneCaptureComponent2D;
+class USpotLightComponent;
+class UMaterialInstanceDynamic;
+class UStaticMeshComponent;
+class UFont;
+class ACharacter;
+
+/** Tek bir kamera + onu gosteren ekran. */
+USTRUCT()
+struct FGuvenlikKanal
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TObjectPtr&lt;AActor&gt; Kamera = nullptr;
+	UPROPERTY() TObjectPtr&lt;AActor&gt; EkranAktoru = nullptr;
+	UPROPERTY() TObjectPtr&lt;USceneCaptureComponent2D&gt; Yakalayici = nullptr;
+	UPROPERTY() TObjectPtr&lt;USpotLightComponent&gt; IRIsik = nullptr;
+	UPROPERTY() TObjectPtr&lt;UTextureRenderTarget2D&gt; Hedef = nullptr;
+	UPROPERTY() TObjectPtr&lt;UMaterialInstanceDynamic&gt; Mid = nullptr;
+
+	float FOV = 90.0f;
+	bool bAktif = false;
+	bool bHicYakalanmadi = true;
+	float GorusKaybiSn = 0.0f;     // hedef tam gorunmez olali beri
+	float KapaliSn = 0.0f;         // sondukten beri (parazit yukselsin)
+	float SenkronKalan = 0.0f;
+};
+
+/**
+ * Guvenlik odasi kamera agi.
+ *
+ * - 'GVN_CAM_xx' etiketli CameraActor'lar kanal, 'GVN_EKRAN_xx' etiketli aktorler
+ *   (UV'si 0-1 plane, materyali MI_CctvCrt) onlarin ekranidir; xx ayni olan eslesir.
+ * - Bir kanal YALNIZCA hedef (kiz) kameranin goruntusunde TAMAMEN gorunuyorsa ve
+ *   mesafe esik icindeyse yakalama yapar. Digerlerinde render YOK, ekran parazit.
+ * - Mesafe histerezisli: AcmaMesafesi icinde acilir, KapanmaMesafesi disinda kapanir.
+ * - Ayni anda en fazla MaksAktif kanal yakalar (en yakin olanlar).
+ */
+UCLASS()
+class MYPROJECT2_API AGuvenlikKameraAgi : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AGuvenlikKameraAgi();
+
+	virtual void Tick(float DeltaTime) override;
+
+	// --- eslesme ---
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guvenlik|Eslesme")
+	FName KameraEtiketOneki = TEXT("GVN_CAM_");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guvenlik|Eslesme")
+	FName EkranEtiketOneki = TEXT("GVN_EKRAN_");
+
+	// --- hedef ---
+	/** Hedef karakterin sinif adinda gecen parca (kiz Blueprint'i: 'yurume'). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guvenlik|Hedef")
+	FString HedefSinifParcasi = TEXT("yurume");
+
+	/** Kiz bulunamazsa/gizliyse oyuncuyu hedef al (kamera testi icin). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Hedef")
+	bool bKizYoksaOyuncuyuHedefAl = true;
+
+	/** Her zaman oyuncuyu hedef al (yalniz test). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Hedef")
+	bool bHerZamanOyuncuyuHedefAl = false;
+
+	// --- acilma kurallari ---
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Kurallar")
+	float AcmaMesafesi = 1500.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Kurallar")
+	float KapanmaMesafesi = 1900.0f;
+
+	/** Hedef tam gorunmez olunca kanal bu kadar sn sonra kapanir (titremeyi onler). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Kurallar")
+	float KapanmaGecikmesiSn = 0.6f;
+
+	/** Gorus konisinin kenarindan pay: 0.9 = kenara %10 kala 'tam gorunur' sayilir. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Kurallar", meta = (ClampMin = "0.5", ClampMax = "1.0"))
+	float KoniPayi = 0.9f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Kurallar", meta = (ClampMin = "1", ClampMax = "10"))
+	int32 MaksAktif = 2;
+
+	/** Algilama saniyede kac kez (yakalamadan bagimsiz, ucuz hesap). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Kurallar", meta = (ClampMin = "2.0", ClampMax = "30.0"))
+	float AlgilamaHzi = 10.0f;
+
+	// --- yakalama ---
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Yakalama", meta = (ClampMin = "1.0", ClampMax = "30.0"))
+	float YakalamaFps = 8.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guvenlik|Yakalama", meta = (ClampMin = "64", ClampMax = "1280"))
+	int32 CozunurlukX = 640;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guvenlik|Yakalama", meta = (ClampMin = "64", ClampMax = "720"))
+	int32 CozunurlukY = 360;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Yakalama")
+	float UzakKirpma = 3500.0f;
+
+	// --- IR ---
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|IR")
+	bool bIRIsigi = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|IR")
+	float IRSiddeti = 100.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|IR")
+	float IRMenzili = 2400.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|IR")
+	float IRAcisi = 80.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|IR")
+	FLinearColor IRRengi = FLinearColor(0.75f, 0.85f, 1.0f, 1.0f);
+
+	// --- ekran efekti ---
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Ekran")
+	float TabanParazit = 0.06f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Ekran")
+	float SenkronSuresiSn = 0.35f;
+
+	/** Kanal sonunca goruntu bu surede paraziti yukseltip sonuyor. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Ekran")
+	float SonmeSuresiSn = 1.2f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Ekran")
+	bool bKanalYazisi = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Ekran")
+	FString KanalYazisiOneki = TEXT("CAM ");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Ekran")
+	float KanalYazisiOlcegi = 2.2f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Ekran")
+	FName ParamGoruntu = TEXT("Goruntu");
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Ekran")
+	FName ParamParazit = TEXT("Parazit");
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Ekran")
+	FName ParamSenkron = TEXT("Senkron");
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Ekran")
+	FName ParamKanal = TEXT("Kanal");
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Ekran")
+	FName ParamAcik = TEXT("Acik");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guvenlik|Hata Ayiklama")
+	bool bLogla = true;
+
+	/** Su an yakalayan kanal sayisi (profil/hata ayiklama icin). */
+	UFUNCTION(BlueprintPure, Category = "Guvenlik")
+	int32 AktifKanalSayisi() const;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Sebep) override;
+
+private:
+	UPROPERTY() TArray&lt;FGuvenlikKanal&gt; Kanallar;
+	UPROPERTY() TObjectPtr&lt;UFont&gt; OsdFontu = nullptr;
+
+	TWeakObjectPtr&lt;ACharacter&gt; Hedef;
+	float HedefAramaZamani = 0.0f;
+	float AlgilamaBirikimi = 0.0f;
+	float YakalamaBirikimi = 0.0f;
+	int32 SiradakiKanal = -1;   // sıralı (round-robin) yakalama
+
+	void KanallariKur();
+	void YakalayiciyiKur(FGuvenlikKanal&amp; K);
+	ACharacter* HedefiBul();
+	void Algila(float Dt);
+	bool HedefTamGorunuyor(const FGuvenlikKanal&amp; K, const ACharacter* H, float&amp; OutMesafe) const;
+	void Yakala(FGuvenlikKanal&amp; K, int32 Indeks);
+	void EkranParametreleri(FGuvenlikKanal&amp; K, int32 Indeks, float Dt);
+
+public:
+	/** Sürpriz (güvenlik): rastgele bir kanal birkaç saniye parazitlenip yanıp söner (kamerada bir şey var hissi). */
+	void SurprizBaslat(float Sure = 3.0f);
+private:
+	float SurprizKalan = 0.f;
+	int32 SurprizKanal = 0;
+	void KanalAktifle(FGuvenlikKanal&amp; K, int32 Indeks, bool bAc);
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="GuvenlikKameraAgi.cpp.html">Önceki: GuvenlikKameraAgi.cpp</a><a href="HalusinasyonBileseni.cpp.html">Sonraki: HalusinasyonBileseni.cpp</a></div></main></body></html>

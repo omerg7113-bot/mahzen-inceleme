@@ -1,0 +1,247 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>DevourHud.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="DegiskenYansitici.h.html">Önceki: DegiskenYansitici.h</a><a href="DevourHud.h.html">Sonraki: DevourHud.h</a></div><h1>DevourHud.cpp <small>247 satır</small></h1><pre>#include "DevourHud.h"
+
+#include "Misc/App.h"
+#include "OyunDurumu.h"
+#include "Rendering/DrawElements.h"
+
+void SDevourFenerHalka::Construct(const FArguments&amp; Args)
+{
+	SetVisibility(EVisibility::HitTestInvisible);
+}
+
+void SDevourFenerHalka::Ayarla(float InYuzde, bool bInFenerAcik, const FLinearColor&amp; InRenk)
+{
+	Yuzde = FMath::Clamp(InYuzde, 0.f, 1.f);
+	bFenerAcik = bInFenerAcik;
+	PilRengi = InRenk;
+}
+
+namespace
+{
+	void Cizgi(FSlateWindowElementList&amp; L, int32 Layer, const FGeometry&amp; G, const TArray&lt;FVector2f&gt;&amp; Nokta, const FLinearColor&amp; Renk, float Kalinlik)
+	{
+		if (Nokta.Num() &gt;= 2 &amp;&amp; Renk.A &gt; 0.001f)
+		{
+			FSlateDrawElement::MakeLines(L, Layer, G.ToPaintGeometry(), Nokta, ESlateDrawEffect::None, Renk, true, Kalinlik);
+		}
+	}
+
+	/** Yay: Bas..Bit (0..1 tur, 0 = tepe, saat yönünde). */
+	void YayNoktalari(TArray&lt;FVector2f&gt;&amp; Out, const FVector2f&amp; Orta, float Yaricap, float Bas, float Bit)
+	{
+		const int32 Adim = FMath::Max(2, FMath::CeilToInt(FMath::Abs(Bit - Bas) * 64.f));
+		for (int32 i = 0; i &lt;= Adim; ++i)
+		{
+			const float T = FMath::Lerp(Bas, Bit, static_cast&lt;float&gt;(i) / Adim);
+			const float Aci = T * 2.f * PI - 0.5f * PI;   // tepeden başla
+			Out.Add(Orta + FVector2f(FMath::Cos(Aci), FMath::Sin(Aci)) * Yaricap);
+		}
+	}
+
+	FVector2f Don(const FVector2f&amp; P, float Aci)
+	{
+		const float C = FMath::Cos(Aci), S = FMath::Sin(Aci);
+		return FVector2f(P.X * C - P.Y * S, P.X * S + P.Y * C);
+	}
+}
+
+int32 SDevourFenerHalka::OnPaint(const FPaintArgs&amp; Args, const FGeometry&amp; AllottedGeometry, const FSlateRect&amp; MyCullingRect,
+	FSlateWindowElementList&amp; OutDrawElements, int32 LayerId, const FWidgetStyle&amp; InWidgetStyle, bool bParentEnabled) const
+{
+	if (UOyunDurumu::Mod() != EOyunModu::Oynanis)
+	{
+		return LayerId;
+	}
+
+	const FVector2f Boyut = AllottedGeometry.GetLocalSize();
+	const float O = FMath::Max(0.4f, Boyut.Y / 1080.f);   // 1080p'ye göre ölçek
+	const FVector2f Orta(Boyut.X - 96.f * O, 90.f * O);
+	const float R = 38.f * O;
+
+	// Açık/kapalı yumuşak geçiş (yaklaşık 0.15 sn).
+	static double SonZaman = 0.0;
+	const double Simdi = FApp::GetCurrentTime();
+	const float Dt = static_cast&lt;float&gt;(FMath::Clamp(Simdi - SonZaman, 0.0, 0.1));
+	SonZaman = Simdi;
+	AcikAlfa = FMath::FInterpConstantTo(AcikAlfa, bFenerAcik ? 1.f : 0.f, Dt, 7.f);
+
+	const bool bDusuk = PilRengi.R &gt; 0.8f &amp;&amp; PilRengi.G &lt; 0.4f;   // kırmızı eşik
+	const float Nabiz = bDusuk &amp;&amp; Yuzde &gt; 0.f ? 0.65f + 0.35f * FMath::Sin(static_cast&lt;float&gt;(Simdi) * 7.f) : 1.f;
+	const float Genel = FMath::Lerp(0.5f, 1.f, AcikAlfa) * Nabiz;
+
+	const FLinearColor Mor(0.50f, 0.28f, 0.95f, 1.f);
+	const FLinearColor HalkaRengi = bDusuk ? FLinearColor(1.0f, 0.22f, 0.18f, 1.f) : Mor;
+
+	int32 L = LayerId;
+
+	// 1) Parlama: dışa doğru sönen eşmerkezli halkalar
+	for (int32 i = 0; i &lt; 6; ++i)
+	{
+		TArray&lt;FVector2f&gt; Halka;
+		YayNoktalari(Halka, Orta, R + (2.f + i * 2.6f) * O, 0.f, 1.f);
+		FLinearColor C = HalkaRengi;
+		C.A = 0.16f * Genel * (1.f - i / 6.f);
+		Cizgi(OutDrawElements, L, AllottedGeometry, Halka, C, (3.f + i * 1.5f) * O);
+	}
+
+	// 2) Soluk tam halka + dolu yay (pil)
+	{
+		TArray&lt;FVector2f&gt; Tam;
+		YayNoktalari(Tam, Orta, R, 0.f, 1.f);
+		FLinearColor Iz = HalkaRengi;
+		Iz.A = 0.28f * Genel;
+		Cizgi(OutDrawElements, L + 1, AllottedGeometry, Tam, Iz, 3.f * O);
+
+		if (Yuzde &gt; 0.002f)
+		{
+			TArray&lt;FVector2f&gt; Yay;
+			YayNoktalari(Yay, Orta, R, 0.f, Yuzde);
+			FLinearColor Dolu = HalkaRengi;
+			Dolu.A = 0.95f * Genel;
+			Cizgi(OutDrawElements, L + 2, AllottedGeometry, Yay, Dolu, 5.5f * O);
+		}
+	}
+
+	// 3) Tebeşirle çizilmiş diyagonal fener (kafa yukarı-sola, 35° eğik)
+	{
+		const float Egim = FMath::DegreesToRadians(-35.f);
+		const float S = R * 0.82f;
+		auto Nokta = [&amp;](float X, float Y) { return Orta + Don(FVector2f(X, Y) * S, Egim); };
+
+		TArray&lt;FVector2f&gt; Kafa = { Nokta(-0.34f, -0.50f), Nokta(0.34f, -0.50f), Nokta(0.20f, -0.20f), Nokta(-0.20f, -0.20f), Nokta(-0.34f, -0.50f) };
+		TArray&lt;FVector2f&gt; Govde = { Nokta(-0.20f, -0.20f), Nokta(-0.17f, 0.50f), Nokta(0.17f, 0.50f), Nokta(0.20f, -0.20f) };
+		TArray&lt;FVector2f&gt; Dugme = { Nokta(0.f, 0.02f), Nokta(0.f, 0.20f) };
+		TArray&lt;FVector2f&gt; Isin1 = { Nokta(-0.24f, -0.62f), Nokta(-0.42f, -0.82f) };
+		TArray&lt;FVector2f&gt; Isin2 = { Nokta(0.f, -0.66f), Nokta(0.f, -0.90f) };
+		TArray&lt;FVector2f&gt; Isin3 = { Nokta(0.24f, -0.62f), Nokta(0.42f, -0.82f) };
+
+		const float Beyaz = FMath::Lerp(0.55f, 1.f, AcikAlfa);
+		const FLinearColor Krem(Beyaz, Beyaz, Beyaz * 0.98f, 0.95f);
+		const FLinearColor Golge(0.f, 0.f, 0.f, 0.55f);
+		for (const TArray&lt;FVector2f&gt;* P : { &amp;Kafa, &amp;Govde, &amp;Dugme })
+		{
+			Cizgi(OutDrawElements, L + 3, AllottedGeometry, *P, Golge, 4.6f * O);
+			Cizgi(OutDrawElements, L + 4, AllottedGeometry, *P, Krem, 2.2f * O);
+		}
+		// Işın çizgileri yalnız fener açıkken
+		if (AcikAlfa &gt; 0.05f)
+		{
+			FLinearColor Isin = Krem;
+			Isin.A = 0.9f * AcikAlfa;
+			for (const TArray&lt;FVector2f&gt;* P : { &amp;Isin1, &amp;Isin2, &amp;Isin3 })
+			{
+				Cizgi(OutDrawElements, L + 4, AllottedGeometry, *P, Isin, 2.2f * O);
+			}
+		}
+	}
+
+	// 4) Sol üst: taşınan eşyanın tebeşir çizimi simgesi (Devour: sol üstte beyaz karalama simge)
+	if (!EsyaId.IsEmpty())
+	{
+		const FVector2f IO(100.f * O, 84.f * O);
+		const float S2 = 30.f * O;
+		auto P = [&amp;](float X, float Y) { return IO + FVector2f(X, Y) * S2; };
+		auto Daire = [&amp;](float CX, float CY, float Rr)
+		{
+			TArray&lt;FVector2f&gt; D;
+			for (int32 i = 0; i &lt;= 20; ++i)
+			{
+				const float A = i * 2.f * PI / 20.f;
+				D.Add(P(CX + Rr * FMath::Cos(A), CY + Rr * FMath::Sin(A)));
+			}
+			return D;
+		};
+		auto Kutu = [&amp;](float X0, float Y0, float X1, float Y1)
+		{
+			return TArray&lt;FVector2f&gt;{ P(X0, Y0), P(X1, Y0), P(X1, Y1), P(X0, Y1), P(X0, Y0) };
+		};
+		TArray&lt;TArray&lt;FVector2f&gt;&gt; Ciz;
+		const FString Id = EsyaId.ToLower();
+		auto Icerir = [&amp;](const TCHAR* A) { return Id.Contains(A); };
+		if (Icerir(TEXT("anahtar")) || Icerir(TEXT("key")))
+		{
+			Ciz.Add(Daire(-0.45f, -0.45f, 0.30f));
+			Ciz.Add({ P(-0.24f, -0.24f), P(0.75f, 0.75f) });
+			Ciz.Add({ P(0.45f, 0.45f), P(0.68f, 0.22f) });
+			Ciz.Add({ P(0.62f, 0.62f), P(0.86f, 0.38f) });
+		}
+		else if (Icerir(TEXT("sigorta")))
+		{
+			Ciz.Add(Kutu(-0.26f, -0.50f, 0.26f, 0.50f));
+			Ciz.Add({ P(-0.34f, -0.50f), P(0.34f, -0.50f) });
+			Ciz.Add({ P(-0.34f, 0.50f), P(0.34f, 0.50f) });
+			Ciz.Add({ P(-0.26f, -0.15f), P(0.26f, -0.15f) });
+		}
+		else if (Icerir(TEXT("yakit")) || Icerir(TEXT("bidon")))
+		{
+			Ciz.Add(Kutu(-0.50f, -0.30f, 0.50f, 0.75f));
+			Ciz.Add({ P(0.05f, -0.30f), P(0.05f, -0.70f), P(0.40f, -0.70f), P(0.40f, -0.30f) });
+			Ciz.Add({ P(-0.50f, -0.30f), P(-0.22f, -0.62f), P(-0.05f, -0.62f) });
+			Ciz.Add({ P(-0.30f, 0.05f), P(0.30f, 0.05f) });
+		}
+		else if (Icerir(TEXT("kaset")))
+		{
+			Ciz.Add(Kutu(-0.80f, -0.50f, 0.80f, 0.50f));
+			Ciz.Add(Daire(-0.35f, -0.05f, 0.20f));
+			Ciz.Add(Daire(0.35f, -0.05f, 0.20f));
+			Ciz.Add({ P(-0.45f, 0.50f), P(-0.30f, 0.28f), P(0.30f, 0.28f), P(0.45f, 0.50f) });
+		}
+		else if (Icerir(TEXT("foto")))
+		{
+			Ciz.Add(Kutu(-0.58f, -0.72f, 0.58f, 0.72f));
+			Ciz.Add(Kutu(-0.42f, -0.56f, 0.42f, 0.18f));
+			Ciz.Add({ P(-0.42f, 0.18f), P(-0.12f, -0.20f), P(0.08f, 0.02f), P(0.22f, -0.12f), P(0.42f, 0.18f) });
+		}
+		else if (Icerir(TEXT("mum")) || Icerir(TEXT("kibrit")))
+		{
+			Ciz.Add(Kutu(-0.20f, -0.10f, 0.20f, 0.75f));
+			Ciz.Add({ P(0.f, -0.10f), P(-0.16f, -0.42f), P(0.f, -0.88f), P(0.16f, -0.42f), P(0.f, -0.10f) });
+		}
+		else if (Icerir(TEXT("kafatasi")))
+		{
+			Ciz.Add(Daire(0.f, -0.12f, 0.56f));
+			Ciz.Add({ P(-0.30f, 0.32f), P(-0.30f, 0.70f), P(0.30f, 0.70f), P(0.30f, 0.32f) });
+			Ciz.Add(Daire(-0.22f, -0.08f, 0.13f));
+			Ciz.Add(Daire(0.22f, -0.08f, 0.13f));
+		}
+		else if (Icerir(TEXT("levye")))
+		{
+			Ciz.Add({ P(-0.62f, 0.72f), P(0.32f, -0.52f), P(0.58f, -0.52f), P(0.70f, -0.28f) });
+			Ciz.Add({ P(-0.50f, 0.80f), P(0.44f, -0.44f) });
+		}
+		else if (Icerir(TEXT("telsiz")))
+		{
+			Ciz.Add(Kutu(-0.68f, -0.30f, 0.68f, 0.62f));
+			Ciz.Add({ P(0.42f, -0.30f), P(0.62f, -0.90f) });
+			Ciz.Add(Daire(-0.25f, 0.16f, 0.22f));
+			Ciz.Add(Daire(0.36f, 0.10f, 0.10f));
+		}
+		else if (Icerir(TEXT("vana")))
+		{
+			Ciz.Add(Daire(0.f, 0.f, 0.62f));
+			Ciz.Add(Daire(0.f, 0.f, 0.12f));
+			Ciz.Add({ P(-0.62f, 0.f), P(0.62f, 0.f) });
+			Ciz.Add({ P(0.f, -0.62f), P(0.f, 0.62f) });
+		}
+		else if (Icerir(TEXT("pim")))
+		{
+			Ciz.Add({ P(-0.10f, -0.70f), P(-0.10f, 0.50f) });
+			Ciz.Add(Daire(-0.10f, 0.62f, 0.14f));
+			Ciz.Add({ P(-0.30f, -0.70f), P(0.10f, -0.70f) });
+		}
+		else
+		{
+			// Bilinmeyen eşya: genel kutu/paket
+			Ciz.Add(Kutu(-0.55f, -0.45f, 0.55f, 0.55f));
+			Ciz.Add({ P(-0.55f, -0.45f), P(-0.30f, -0.75f), P(0.30f, -0.75f), P(0.55f, -0.45f) });
+			Ciz.Add({ P(0.f, -0.45f), P(0.f, 0.55f) });
+		}
+		for (const TArray&lt;FVector2f&gt;&amp; C : Ciz)
+		{
+			Cizgi(OutDrawElements, L + 5, AllottedGeometry, C, FLinearColor(0.f, 0.f, 0.f, 0.55f), 4.6f * O);
+			Cizgi(OutDrawElements, L + 6, AllottedGeometry, C, FLinearColor(1.f, 1.f, 0.98f, 0.95f), 2.2f * O);
+		}
+	}
+
+	return L + 8;
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="DegiskenYansitici.h.html">Önceki: DegiskenYansitici.h</a><a href="DevourHud.h.html">Sonraki: DevourHud.h</a></div></main></body></html>

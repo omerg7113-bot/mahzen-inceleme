@@ -1,0 +1,185 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ZorlukHudGizleyici.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ZamanKoruyucu.h.html">Önceki: ZamanKoruyucu.h</a><a href="ZorlukHudGizleyici.h.html">Sonraki: ZorlukHudGizleyici.h</a></div><h1>ZorlukHudGizleyici.cpp <small>185 satır</small></h1><pre>#include "ZorlukHudGizleyici.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Engine/World.h"
+#include "FenerPiliWidget.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/PlayerController.h"
+#include "Blueprint/UserWidget.h"
+
+namespace
+{
+	TAutoConsoleVariable&lt;int32&gt; CVarZorlukHudGizle(
+		TEXT("mahzen.ZorlukHudGizle"), 1,
+		TEXT("1: zorluk secim ekrani acikken oyun HUD'i (pil, 'Q Ac' ipucu) gizlenir, 0: gizlenmez."));
+
+	// Zorluk ekrani widget sinifinin adi (/Game/blueprint/NewWidgetBlueprint).
+	bool ZorlukEkraniMi(const UUserWidget* W)
+	{
+		return W &amp;&amp; W-&gt;GetClass()-&gt;GetName().StartsWith(TEXT("NewWidgetBlueprint"));
+	}
+
+	bool HudParcasiMi(const UUserWidget* W)
+	{
+		return W &amp;&amp; (W-&gt;IsA&lt;UFenerPiliWidget&gt;() || W-&gt;GetClass()-&gt;GetName().Contains(TEXT("EtkilesimIpucu")));
+	}
+}
+
+bool UZorlukHudGizleyici::ShouldCreateSubsystem(UObject* Outer) const
+{
+	const UWorld* W = Cast&lt;UWorld&gt;(Outer);
+	return W &amp;&amp; W-&gt;IsGameWorld() &amp;&amp; W-&gt;GetNetMode() != NM_DedicatedServer;
+}
+
+void UZorlukHudGizleyici::Initialize(FSubsystemCollectionBase&amp; Collection)
+{
+	Super::Initialize(Collection);
+	TickerTutamaci = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &amp;UZorlukHudGizleyici::Guncelle), 0.f);
+}
+
+void UZorlukHudGizleyici::Deinitialize()
+{
+	FTSTicker::GetCoreTicker().RemoveTicker(TickerTutamaci);
+	Geri();
+	Super::Deinitialize();
+}
+
+void UZorlukHudGizleyici::Geri()
+{
+	for (const TPair&lt;TWeakObjectPtr&lt;UUserWidget&gt;, ESlateVisibility&gt;&amp; Kayit : Gizlenen)
+	{
+		if (UUserWidget* W = Kayit.Key.Get())
+		{
+			W-&gt;SetVisibility(Kayit.Value);
+		}
+	}
+	Gizlenen.Reset();
+}
+
+void UZorlukHudGizleyici::YasakliEkraniKaldir()
+{
+	TArray&lt;UUserWidget*&gt; Hepsi;
+	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(this, Hepsi, UUserWidget::StaticClass(), true);
+	bool bGorunurdu = false;
+	for (UUserWidget* W : Hepsi)
+	{
+		if (ZorlukEkraniMi(W) &amp;&amp; W-&gt;IsInViewport())
+		{
+			bGorunurdu |= W-&gt;IsVisible();
+			W-&gt;RemoveFromParent();
+		}
+	}
+	if (!bGorunurdu)
+	{
+		return;
+	}
+	// Ekranın Construct'ı dünyayı dondurup girdiyi UI'a vermişti: geri ver.
+	UE_LOG(LogTemp, Warning, TEXT("ZorlukHud: zorluk secildikten sonra ekran yeniden cikti, sokuldu (zaman/girdi geri verildi)"));
+	UGameplayStatics::SetGlobalTimeDilation(this, 1.0f);
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		PC-&gt;SetInputMode(FInputModeGameOnly());
+		PC-&gt;bShowMouseCursor = false;
+	}
+}
+
+void UZorlukHudGizleyici::Tara(bool&amp; bZorlukEkraniVar)
+{
+	bZorlukEkraniVar = false;
+	TArray&lt;UUserWidget*&gt; Hepsi;
+	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(this, Hepsi, UUserWidget::StaticClass(), true);
+	for (UUserWidget* W : Hepsi)
+	{
+		if (ZorlukEkraniMi(W) &amp;&amp; W-&gt;IsInViewport() &amp;&amp; W-&gt;IsVisible())   // seçimden sonra widget bazen kaldırılmadan Collapsed oluyor
+		{
+			bZorlukEkraniVar = true;
+			break;
+		}
+	}
+	if (!bZorlukEkraniVar)
+	{
+		return;
+	}
+	for (UUserWidget* W : Hepsi)
+	{
+		if (HudParcasiMi(W))
+		{
+			const TWeakObjectPtr&lt;UUserWidget&gt; Anahtar(W);
+			if (!Gizlenen.Contains(Anahtar))
+			{
+				Gizlenen.Add(Anahtar, W-&gt;GetVisibility());   // gerçek (ilk) görünürlüğü sakla
+			}
+			W-&gt;SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+}
+
+bool UZorlukHudGizleyici::Guncelle(float DeltaTime)
+{
+	if (CVarZorlukHudGizle.GetValueOnGameThread() &lt;= 0)
+	{
+		if (Gizlenen.Num() &gt; 0)
+		{
+			Geri();
+		}
+		bEkranVardi = false;
+		return true;
+	}
+
+	// Seçim tespiti (ekranın görünürlüğüne bağlı değil): ekran donuk dünyada görüldüyse ve zaman sonradan akmaya başladıysa zorluk seçilmiştir.
+	const bool bDonuk = UGameplayStatics::GetGlobalTimeDilation(this) &lt; 0.5f;
+	if (bEkranVardi &amp;&amp; bDonuk)
+	{
+		bGordu = true;
+	}
+	if (bGordu &amp;&amp; !bDonuk &amp;&amp; !bSecildi)
+	{
+		bSecildi = true;
+		UE_LOG(LogTemp, Log, TEXT("ZorlukHud: zorluk secildi (zaman akti), ekran artik yasak"));
+	}
+
+	if (bSecildi)
+	{
+		YasakliEkraniKaldir();   // oyun akarken zorluk ekranı hiçbir sebeple geri gelemez (her kare)
+	}
+
+	const double Simdi = FPlatformTime::Seconds();   // gerçek zaman (dünya zamanı zorluk ekranında donuk)
+	if (Simdi - SonTaramaZamani &gt;= 0.25)
+	{
+		SonTaramaZamani = Simdi;
+		bool bVar = false;
+		Tara(bVar);
+		if (bVar != bEkranVardi)
+		{
+			bEkranVardi = bVar;
+			UE_LOG(LogTemp, Log, TEXT("ZorlukHud: zorluk ekrani %s, gizlenen HUD parcasi=%d"), bVar ? TEXT("ACIK") : TEXT("KAPANDI"), Gizlenen.Num());
+			if (!bVar)
+				{
+					// Ekran kapanirken zaman akiyorsa oyuncu zorluk secmistir (bekleme sirasinda dilation ~1e-4).
+					if (UGameplayStatics::GetGlobalTimeDilation(this) &gt;= 0.5f)
+					{
+						bSecildi = true;
+					}
+					Geri();   // ekran kapandı: HUD eski görünürlüğüne döner
+			}
+		}
+		return true;
+	}
+
+	// Ara karelerde: etkileşim ipucu kendi görünürlüğünü sürekli yeniden yazar, bilinenleri gizli tut.
+	if (bEkranVardi)
+	{
+		for (TPair&lt;TWeakObjectPtr&lt;UUserWidget&gt;, ESlateVisibility&gt;&amp; Kayit : Gizlenen)
+		{
+			if (UUserWidget* W = Kayit.Key.Get())
+			{
+				if (W-&gt;GetVisibility() != ESlateVisibility::Collapsed)
+				{
+					W-&gt;SetVisibility(ESlateVisibility::Collapsed);
+				}
+			}
+		}
+	}
+	return true;
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ZamanKoruyucu.h.html">Önceki: ZamanKoruyucu.h</a><a href="ZorlukHudGizleyici.h.html">Sonraki: ZorlukHudGizleyici.h</a></div></main></body></html>

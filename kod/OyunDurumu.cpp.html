@@ -1,0 +1,582 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>OyunDurumu.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="OyunDestek.h.html">Önceki: OyunDestek.h</a><a href="OyunDurumu.h.html">Sonraki: OyunDurumu.h</a></div><h1>OyunDurumu.cpp <small>582 satır</small></h1><pre>#include "OyunDurumu.h"
+
+#include "EngineUtils.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "MyCharacter.h"
+#include "UObject/UnrealType.h"
+
+namespace
+{
+	const TCHAR* GYuva = TEXT("OyunDurumu");
+
+	/** Harita açılışında kayıt uygulanacak mı (seviye değişimini aşması gerekiyor). */
+	bool GUygulaBekliyor = false;
+
+	/** Harita hangi kipte açılacak. İlk açılış = menü. */
+	EOyunModu GMod = EOyunModu::Menu;
+
+	/** Sarf eşyaları kayıttan konan dünya. */
+	TWeakObjectPtr&lt;const UWorld&gt; GSarfKayitDunyasi;
+
+	bool OyunKapiMi(const AActor* A)
+	{
+		// Sınıf adı "bp_kapı_C"; Türkçe harfi aramamak için önekle bak.
+		return A &amp;&amp; A-&gt;GetClass()-&gt;GetName().StartsWith(TEXT("bp_kap"));
+	}
+
+	bool KasaMi(const AActor* A)
+	{
+		return A &amp;&amp; A-&gt;GetClass()-&gt;GetName().StartsWith(TEXT("Bp_Kasa"));
+	}
+
+	bool OyunEsyaMi(const AActor* A)
+	{
+		if (!A)
+		{
+			return false;
+		}
+		const FString Ad = A-&gt;GetClass()-&gt;GetName();
+		return Ad.StartsWith(TEXT("bm_key")) || Ad.StartsWith(TEXT("neckale"))
+			|| Ad.StartsWith(TEXT("kasaanahtar"));
+	}
+
+	bool BoolOku(const UObject* O, const TCHAR* Ad, bool bVars = false)
+	{
+		if (!O)
+		{
+			return bVars;
+		}
+		if (const FBoolProperty* P = FindFProperty&lt;FBoolProperty&gt;(O-&gt;GetClass(), Ad))
+		{
+			return P-&gt;GetPropertyValue_InContainer(O);
+		}
+		return bVars;
+	}
+
+	void BoolYaz(UObject* O, const TCHAR* Ad, bool bDeger)
+	{
+		if (!O)
+		{
+			return;
+		}
+		if (const FBoolProperty* P = FindFProperty&lt;FBoolProperty&gt;(O-&gt;GetClass(), Ad))
+		{
+			P-&gt;SetPropertyValue_InContainer(O, bDeger);
+		}
+	}
+
+	FString StrOku(const UObject* O, const TCHAR* Ad)
+	{
+		if (!O)
+		{
+			return FString();
+		}
+		if (const FStrProperty* P = FindFProperty&lt;FStrProperty&gt;(O-&gt;GetClass(), Ad))
+		{
+			return P-&gt;GetPropertyValue_InContainer(O);
+		}
+		return FString();
+	}
+
+	void StrYaz(UObject* O, const TCHAR* Ad, const FString&amp; Deger)
+	{
+		if (!O)
+		{
+			return;
+		}
+		if (const FStrProperty* P = FindFProperty&lt;FStrProperty&gt;(O-&gt;GetClass(), Ad))
+		{
+			P-&gt;SetPropertyValue_InContainer(O, Deger);
+		}
+	}
+
+	int32 IntOku(const UObject* O, const TCHAR* Ad, int32 Vars = 0)
+	{
+		if (!O)
+		{
+			return Vars;
+		}
+		if (const FIntProperty* P = FindFProperty&lt;FIntProperty&gt;(O-&gt;GetClass(), Ad))
+		{
+			return P-&gt;GetPropertyValue_InContainer(O);
+		}
+		return Vars;
+	}
+
+	void IntYaz(UObject* O, const TCHAR* Ad, int32 Deger)
+	{
+		if (!O)
+		{
+			return;
+		}
+		if (const FIntProperty* P = FindFProperty&lt;FIntProperty&gt;(O-&gt;GetClass(), Ad))
+		{
+			P-&gt;SetPropertyValue_InContainer(O, Deger);
+		}
+	}
+
+	/** Oyuncunun `anahtarcantası` dizisini okur/yazar (yansıma ile). */
+	TArray&lt;FString&gt; CantaOku(UObject* O)
+	{
+		TArray&lt;FString&gt; Sonuc;
+		if (!O)
+		{
+			return Sonuc;
+		}
+		if (const FArrayProperty* Dizi = FindFProperty&lt;FArrayProperty&gt;(O-&gt;GetClass(), TEXT("anahtarcantası")))
+		{
+			if (const FStrProperty* Eleman = CastField&lt;FStrProperty&gt;(Dizi-&gt;Inner))
+			{
+				FScriptArrayHelper Yardim(Dizi, Dizi-&gt;ContainerPtrToValuePtr&lt;void&gt;(O));
+				for (int32 i = 0; i &lt; Yardim.Num(); ++i)
+				{
+					Sonuc.Add(Eleman-&gt;GetPropertyValue(Yardim.GetRawPtr(i)));
+				}
+			}
+		}
+		return Sonuc;
+	}
+
+	void CantaYaz(UObject* O, const TArray&lt;FString&gt;&amp; Degerler)
+	{
+		if (!O)
+		{
+			return;
+		}
+		if (const FArrayProperty* Dizi = FindFProperty&lt;FArrayProperty&gt;(O-&gt;GetClass(), TEXT("anahtarcantası")))
+		{
+			if (const FStrProperty* Eleman = CastField&lt;FStrProperty&gt;(Dizi-&gt;Inner))
+			{
+				FScriptArrayHelper Yardim(Dizi, Dizi-&gt;ContainerPtrToValuePtr&lt;void&gt;(O));
+				Yardim.Resize(Degerler.Num());
+				for (int32 i = 0; i &lt; Degerler.Num(); ++i)
+				{
+					Eleman-&gt;SetPropertyValue(Yardim.GetRawPtr(i), Degerler[i]);
+				}
+			}
+		}
+	}
+
+	void NavTazele(AActor* Kapi)
+	{
+		if (!Kapi)
+		{
+			return;
+		}
+		if (UFunction* Fn = Kapi-&gt;FindFunction(TEXT("NavDurumGuncelle")))
+		{
+			Kapi-&gt;ProcessEvent(Fn, nullptr);
+		}
+	}
+}
+
+TArray&lt;FString&gt; LanetAskidaBekleyenler(UWorld* W);   // LanetSistemi.cpp
+
+bool UOyunDurumu::SarfKayittanMi(const UWorld* Dunya)
+{
+	return Dunya &amp;&amp; GSarfKayitDunyasi.Get() == Dunya;
+}
+
+bool UOyunDurumu::VarMi()
+{
+	return UGameplayStatics::DoesSaveGameExist(GYuva, 0);
+}
+
+bool UOyunDurumu::KayitCoopMu()
+{
+	const UOyunDurumKayit* K = Cast&lt;UOyunDurumKayit&gt;(UGameplayStatics::LoadGameFromSlot(GYuva, 0));
+	return K &amp;&amp; K-&gt;bCoop;
+}
+
+void UOyunDurumu::Temizle()
+{
+	if (UGameplayStatics::DoesSaveGameExist(GYuva, 0))
+	{
+		UGameplayStatics::DeleteGameInSlot(GYuva, 0);
+	}
+	GUygulaBekliyor = false;
+	UE_LOG(LogTemp, Log, TEXT("OyunDurumu: kayit silindi (yeni oyun)"));
+}
+
+bool UOyunDurumu::BeklemedeMi()
+{
+	return GUygulaBekliyor;
+}
+
+static FString GAcilisSecenegi;
+
+void UOyunDurumu::Sifirla()
+{
+	GMod = EOyunModu::Menu;
+	GAcilisSecenegi.Empty();
+	GUygulaBekliyor = false;
+	UE_LOG(LogTemp, Log, TEXT("OyunDurumu: yeni oturum, kip -&gt; MENU (statikler sifirlandi)"));
+}
+
+void UOyunDurumu::HaritayiAc(const UObject* DunyaBaglami, FName Harita)
+{
+	UWorld* W = GEngine ? GEngine-&gt;GetWorldFromContextObject(DunyaBaglami, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!W)
+	{
+		return;
+	}
+
+	const bool bSunucu = W-&gt;GetNetMode() == NM_ListenServer || W-&gt;GetNetMode() == NM_DedicatedServer;
+	if (bSunucu &amp;&amp; W-&gt;GetNumPlayerControllers() &gt; 1)
+	{
+		// Bağlı istemciler var (PIE penceresi ya da bağlanmış oyuncu): onlar da taşınsın.
+		FString Yol = Harita.ToString();
+		if (!Yol.Contains(TEXT("/")))
+		{
+			Yol = FString(TEXT("/Game/FirstPerson/Maps/")) + Yol;
+		}
+		if (!GAcilisSecenegi.IsEmpty())
+		{
+			Yol += TEXT("?") + GAcilisSecenegi;
+		}
+		UE_LOG(LogTemp, Log, TEXT("OyunDurumu: ServerTravel %s"), *Yol);
+		W-&gt;ServerTravel(Yol);
+		return;
+	}
+
+	UGameplayStatics::OpenLevel(W, Harita, true, GAcilisSecenegi);
+}
+
+void UOyunDurumuOturum::Initialize(FSubsystemCollectionBase&amp; Collection)
+{
+	Super::Initialize(Collection);
+	UOyunDurumu::Sifirla();
+}
+
+void UOyunDurumu::AcilisSecenegiAyarla(const FString&amp; Secenek)
+{
+	GAcilisSecenegi = Secenek;
+}
+
+FString UOyunDurumu::AcilisSecenegiAl()
+{
+	return GAcilisSecenegi;
+}
+
+void UOyunDurumu::ModAyarla(EOyunModu Yeni)
+{
+	GMod = Yeni;
+	UE_LOG(LogTemp, Log, TEXT("OyunDurumu: kip -&gt; %s"),
+		Yeni == EOyunModu::Menu ? TEXT("MENU") : TEXT("OYNANIS"));
+}
+
+EOyunModu UOyunDurumu::Mod()
+{
+	return GMod;
+}
+
+bool UOyunDurumu::OynanisKipindeMi()
+{
+	return GMod == EOyunModu::Oynanis;
+}
+
+bool UOyunDurumu::Kaydet(const UObject* DunyaBaglami)
+{
+	UWorld* W = GEngine ? GEngine-&gt;GetWorldFromContextObject(DunyaBaglami, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!W)
+	{
+		return false;
+	}
+
+	// 29.12: gezinti haritaları (Karakol, Mezbaha, YatiliOkul, Otel) evdeki kaydın üstüne yazmasın.
+	const FString GezintiAdi = UWorld::RemovePIEPrefix(W-&gt;GetName());
+	if (GezintiAdi == TEXT("Karakol") || GezintiAdi == TEXT("Mezbaha") || GezintiAdi == TEXT("YatiliOkul") || GezintiAdi == TEXT("Otel"))
+	{
+		return false;
+	}
+
+	UOyunDurumKayit* K = Cast&lt;UOyunDurumKayit&gt;(
+		UGameplayStatics::CreateSaveGameObject(UOyunDurumKayit::StaticClass()));
+	if (!K)
+	{
+		return false;
+	}
+
+	// PIE'de dünya adı "UEDPIE_0_FirstPersonMap" olabiliyor; öneki atıyoruz.
+	FString Harita = W-&gt;GetName();
+	int32 Yer = INDEX_NONE;
+	if (Harita.StartsWith(TEXT("UEDPIE")) &amp;&amp; Harita.FindChar(TEXT('_'), Yer))
+	{
+		Harita = Harita.RightChop(Yer + 1);
+		if (Harita.FindChar(TEXT('_'), Yer))
+		{
+			Harita = Harita.RightChop(Yer + 1);
+		}
+	}
+	K-&gt;Harita = Harita;
+	K-&gt;Zaman = FDateTime::Now();
+
+	// --- oyuncu
+	if (APawn* P = UGameplayStatics::GetPlayerPawn(W, 0))
+	{
+		K-&gt;OyuncuKonum = P-&gt;GetActorLocation();
+		if (APlayerController* PC = Cast&lt;APlayerController&gt;(P-&gt;GetController()))
+		{
+			K-&gt;OyuncuBakis = PC-&gt;GetControlRotation();
+		}
+		K-&gt;Canta = CantaOku(P);
+	}
+
+	// Co-op: öbür oyuncuların anahtarları da kaydedilsin (geri dönüşte hepsi host'un çantasında olur;
+	// aksi halde onlar çıkınca anahtarlar yok olur ve oyun bitirilemez hale gelir).
+	K-&gt;bCoop = W-&gt;GetNetMode() == NM_ListenServer;
+	if (K-&gt;bCoop)
+	{
+		for (FConstPlayerControllerIterator It = W-&gt;GetPlayerControllerIterator(); It; ++It)
+		{
+			const APlayerController* PC = It-&gt;Get();
+			APawn* Diger = PC ? PC-&gt;GetPawn() : nullptr;
+			if (!Diger || Diger == UGameplayStatics::GetPlayerPawn(W, 0))
+			{
+				continue;
+			}
+			for (const FString&amp; Anahtar : CantaOku(Diger))
+			{
+				K-&gt;Canta.Add(Anahtar);   // aynı adlı sarflar (iki pil gibi) teke inmesin
+			}
+		}
+	}
+
+	// Askıya asılmış ama yakılmamış lanetler hiçbir çantada değildir: kaybolmasınlar.
+	for (const FString&amp; Lanet : LanetAskidaBekleyenler(W))
+	{
+		K-&gt;Canta.AddUnique(Lanet);
+	}
+
+	// --- kız
+	for (TActorIterator&lt;AMyCharacter&gt; It(W); It; ++It)
+	{
+		K-&gt;KizKonum = It-&gt;GetActorLocation();
+		K-&gt;KizMod = StrOku(*It, TEXT("GuncelModAdi"));
+		K-&gt;KizKalanSure = IntOku(*It, TEXT("kalansure"));
+		K-&gt;Zorluk = IntOku(*It, TEXT("UygulananZorluk"), -1);
+		break;
+	}
+
+	// --- dünya
+	for (TActorIterator&lt;AActor&gt; It(W); It; ++It)
+	{
+		AActor* A = *It;
+		if (OyunKapiMi(A))
+		{
+			FKayitliKapi Kayit;
+			Kayit.Ad = A-&gt;GetName();
+			Kayit.bKilidiAcildi = BoolOku(A, TEXT("bKilidiAcildi"));
+			Kayit.bMuhurlenmis = BoolOku(A, TEXT("bMuhurlenmis"));
+			Kayit.bAcik = BoolOku(A, TEXT("bAcik"));
+			K-&gt;Kapilar.Add(Kayit);
+		}
+		else if (KasaMi(A))
+		{
+			FKayitliKasa Kayit;
+			Kayit.Ad = A-&gt;GetName();
+			Kayit.bAcildiMi = BoolOku(A, TEXT("bAcildiMi"));
+			K-&gt;Kasalar.Add(Kayit);
+		}
+		else if (OyunEsyaMi(A))
+		{
+			FKayitliEsya Kayit;
+			Kayit.Ad = A-&gt;GetName();
+			Kayit.Isim = StrOku(A, TEXT("anahtarısmı"));
+			Kayit.Konum = A-&gt;GetActorLocation();
+			Kayit.bVar = true;
+			Kayit.Sinif = A-&gt;GetClass()-&gt;GetPathName();
+			K-&gt;Esyalar.Add(Kayit);
+		}
+	}
+
+	if (UGameInstance* GI = W-&gt;GetGameInstance())
+	{
+		K-&gt;MuhurlenmisOdaSayisi = IntOku(GI, TEXT("MuhurlenmisOdaSayisi"));
+	}
+
+	const bool bTamam = UGameplayStatics::SaveGameToSlot(K, GYuva, 0);
+	UE_LOG(LogTemp, Log,
+		TEXT("OyunDurumu: kaydedildi=%d harita=%s kapi=%d kasa=%d esya=%d canta=%d muhur=%d"),
+		bTamam ? 1 : 0, *K-&gt;Harita, K-&gt;Kapilar.Num(), K-&gt;Kasalar.Num(),
+		K-&gt;Esyalar.Num(), K-&gt;Canta.Num(), K-&gt;MuhurlenmisOdaSayisi);
+	return bTamam;
+}
+
+void UOyunDurumu::DevamEt(const UObject* DunyaBaglami)
+{
+	UWorld* W = GEngine ? GEngine-&gt;GetWorldFromContextObject(DunyaBaglami, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!W)
+	{
+		return;
+	}
+
+	UOyunDurumKayit* K = Cast&lt;UOyunDurumKayit&gt;(UGameplayStatics::LoadGameFromSlot(GYuva, 0));
+	if (!K)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("OyunDurumu: kayit yok, devam edilemiyor"));
+		return;
+	}
+
+	GUygulaBekliyor = true;
+	GMod = EOyunModu::Oynanis;   // kayıttan devam = oynanış kipi
+	const FName Harita(*(K-&gt;Harita.IsEmpty() ? FString(TEXT("FirstPersonMap")) : K-&gt;Harita));
+	UGameplayStatics::SetGamePaused(W, false);
+	// Co-op kaydında çağıran önce AcilisSecenegiAyarla("listen") demiş olur: oda host olarak yeniden kurulur.
+	UGameplayStatics::OpenLevel(W, Harita, true, GAcilisSecenegi);
+}
+
+void UOyunDurumu::Uygula(UWorld* W)
+{
+	GUygulaBekliyor = false;
+	if (!W)
+	{
+		return;
+	}
+
+	UOyunDurumKayit* K = Cast&lt;UOyunDurumKayit&gt;(UGameplayStatics::LoadGameFromSlot(GYuva, 0));
+	if (!K)
+	{
+		return;
+	}
+
+	// --- kapılar
+	TMap&lt;FString, const FKayitliKapi*&gt; KapiHarita;
+	for (const FKayitliKapi&amp; Kp : K-&gt;Kapilar)
+	{
+		KapiHarita.Add(Kp.Ad, &amp;Kp);
+	}
+	TMap&lt;FString, const FKayitliKasa*&gt; KasaHarita;
+	for (const FKayitliKasa&amp; Ks : K-&gt;Kasalar)
+	{
+		KasaHarita.Add(Ks.Ad, &amp;Ks);
+	}
+	TMap&lt;FString, const FKayitliEsya*&gt; EsyaHarita;
+	for (const FKayitliEsya&amp; Es : K-&gt;Esyalar)
+	{
+		EsyaHarita.Add(Es.Ad, &amp;Es);
+	}
+
+	int32 KapiSayi = 0, KasaSayi = 0, EsyaSayi = 0, SilinenEsya = 0;
+	TArray&lt;AActor*&gt; Silinecek;
+	TSet&lt;FString&gt; Bulunanlar;
+
+	for (TActorIterator&lt;AActor&gt; It(W); It; ++It)
+	{
+		AActor* A = *It;
+		const FString Ad = A-&gt;GetName();
+
+		if (OyunKapiMi(A))
+		{
+			if (const FKayitliKapi** Bulunan = KapiHarita.Find(Ad))
+			{
+				const FKayitliKapi* Kp = *Bulunan;
+				BoolYaz(A, TEXT("bKilidiAcildi"), Kp-&gt;bKilidiAcildi);
+				BoolYaz(A, TEXT("bMuhurlenmis"), Kp-&gt;bMuhurlenmis);
+				BoolYaz(A, TEXT("bAcik"), Kp-&gt;bAcik);
+				NavTazele(A);   // navmesh kapının yeni haline uysun
+				++KapiSayi;
+			}
+		}
+		else if (KasaMi(A))
+		{
+			if (const FKayitliKasa** Bulunan = KasaHarita.Find(Ad))
+			{
+				BoolYaz(A, TEXT("bAcildiMi"), (*Bulunan)-&gt;bAcildiMi);
+				++KasaSayi;
+			}
+		}
+		else if (OyunEsyaMi(A))
+		{
+			if (const FKayitliEsya** Bulunan = EsyaHarita.Find(Ad))
+			{
+				const FKayitliEsya* Es = *Bulunan;
+				// Anahtar dağıtımı yeniden rastgele yaptı; kaydı geri yaz.
+				StrYaz(A, TEXT("anahtarısmı"), Es-&gt;Isim);
+				A-&gt;SetActorLocation(Es-&gt;Konum, false, nullptr, ETeleportType::TeleportPhysics);
+				++EsyaSayi;
+				Bulunanlar.Add(Ad);
+			}
+			else
+			{
+				// Kayıtta yok = oyuncu toplamıştı.
+				Silinecek.Add(A);
+			}
+		}
+	}
+
+	for (AActor* A : Silinecek)
+	{
+		A-&gt;Destroy();
+		++SilinenEsya;
+	}
+
+	// --- oyunda doğmuş eşyalar (bırakılan anahtarlar, ölenin eşyaları, sarf): haritada karşılığı yok, yeniden doğur
+	int32 Dogan = 0;
+	for (const FKayitliEsya&amp; Es : K-&gt;Esyalar)
+	{
+		if (Es.Sinif.IsEmpty())
+		{
+			continue;   // eski kayıt
+		}
+		GSarfKayitDunyasi = W;
+		if (Bulunanlar.Contains(Es.Ad))
+		{
+			continue;
+		}
+		UClass* Sinif = LoadClass&lt;AActor&gt;(nullptr, *Es.Sinif);
+		const FTransform Tr(FRotator::ZeroRotator, Es.Konum);
+		AActor* Yeni = Sinif ? W-&gt;SpawnActorDeferred&lt;AActor&gt;(Sinif, Tr, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn) : nullptr;
+		if (!Yeni)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("OyunDurumu: kayitli esya dogurulamadi: %s"), *Es.Isim);
+			continue;
+		}
+		StrYaz(Yeni, TEXT("anahtarısmı"), Es.Isim);
+		IntYaz(Yeni, TEXT("KatmanNo"), 0);   // &gt;0 ise BeginPlay eşyayı rastgele bir noktaya ışınlıyor
+		Yeni-&gt;SetReplicates(true);
+		Yeni-&gt;SetReplicateMovement(true);
+		Yeni-&gt;FinishSpawning(Tr);
+		StrYaz(Yeni, TEXT("anahtarısmı"), Es.Isim);
+		Yeni-&gt;SetActorLocation(Es.Konum, false, nullptr, ETeleportType::TeleportPhysics);   // bm_key açılışta kendini ışınlayabiliyor
+		++Dogan;
+	}
+	UE_LOG(LogTemp, Log, TEXT("OyunDurumu: oyunda dogmus %d esya geri kondu"), Dogan);
+
+	// --- oyuncu
+	if (APawn* P = UGameplayStatics::GetPlayerPawn(W, 0))
+	{
+		P-&gt;SetActorLocation(K-&gt;OyuncuKonum, false, nullptr, ETeleportType::TeleportPhysics);
+		if (APlayerController* PC = Cast&lt;APlayerController&gt;(P-&gt;GetController()))
+		{
+			PC-&gt;SetControlRotation(K-&gt;OyuncuBakis);
+		}
+		CantaYaz(P, K-&gt;Canta);
+	}
+
+	// --- kız
+	for (TActorIterator&lt;AMyCharacter&gt; It(W); It; ++It)
+	{
+		It-&gt;SetActorLocation(K-&gt;KizKonum, false, nullptr, ETeleportType::TeleportPhysics);
+		if (!K-&gt;KizMod.IsEmpty())
+		{
+			StrYaz(*It, TEXT("GuncelModAdi"), K-&gt;KizMod);
+		}
+		IntYaz(*It, TEXT("kalansure"), K-&gt;KizKalanSure);
+		break;
+	}
+
+	if (UGameInstance* GI = W-&gt;GetGameInstance())
+	{
+		IntYaz(GI, TEXT("MuhurlenmisOdaSayisi"), K-&gt;MuhurlenmisOdaSayisi);
+	}
+
+	UE_LOG(LogTemp, Log,
+		TEXT("OyunDurumu: kayit uygulandi — kapi=%d kasa=%d esya=%d (silinen %d), canta=%d, muhur=%d"),
+		KapiSayi, KasaSayi, EsyaSayi, SilinenEsya, K-&gt;Canta.Num(), K-&gt;MuhurlenmisOdaSayisi);
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="OyunDestek.h.html">Önceki: OyunDestek.h</a><a href="OyunDurumu.h.html">Sonraki: OyunDurumu.h</a></div></main></body></html>

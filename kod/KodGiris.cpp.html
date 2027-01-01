@@ -1,0 +1,215 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KodGiris.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KizSesSistemi.h.html">Önceki: KizSesSistemi.h</a><a href="KodGiris.h.html">Sonraki: KodGiris.h</a></div><h1>KodGiris.cpp <small>215 satır</small></h1><pre>#include "KodGiris.h"
+#include "MahzenOturum.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+#include "Components/BorderSlot.h"
+#include "Components/Button.h"
+#include "Components/EditableText.h"
+#include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Styling/CoreStyle.h"
+
+namespace
+{
+	constexpr int32 KodUzunlugu = 5;
+
+	FSlateFontInfo Yazitipi(int32 Boyut)
+	{
+		return FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), Boyut);
+	}
+
+	UTextBlock* YaziKur(UWidgetTree* Agac, const TCHAR* Metin, int32 Boyut, const FLinearColor&amp; Renk)
+	{
+		UTextBlock* Y = Agac-&gt;ConstructWidget&lt;UTextBlock&gt;();
+		Y-&gt;SetText(FText::FromString(Metin));
+		Y-&gt;SetFont(Yazitipi(Boyut));
+		Y-&gt;SetColorAndOpacity(FSlateColor(Renk));
+		Y-&gt;SetJustification(ETextJustify::Center);
+		return Y;
+	}
+
+	UButton* DugmeKur(UWidgetTree* Agac, const TCHAR* Etiket, const FLinearColor&amp; Zemin)
+	{
+		UButton* D = Agac-&gt;ConstructWidget&lt;UButton&gt;();
+		D-&gt;SetBackgroundColor(Zemin);
+		D-&gt;AddChild(YaziKur(Agac, Etiket, 30, FLinearColor::White));
+		return D;
+	}
+
+	UVerticalBoxSlot* Ekle(UVerticalBox* Kutu, UWidget* Cocuk, float Ust)
+	{
+		UVerticalBoxSlot* S = Cast&lt;UVerticalBoxSlot&gt;(Kutu-&gt;AddChild(Cocuk));
+		if (S)
+		{
+			S-&gt;SetHorizontalAlignment(HAlign_Fill);
+			S-&gt;SetPadding(FMargin(0.f, Ust, 0.f, 0.f));
+		}
+		return S;
+	}
+}
+
+// ─── ODA KODU GİRİŞİ ────────────────────────────────────────────────────────
+
+TSharedRef&lt;SWidget&gt; UKodGirisWidget::RebuildWidget()
+{
+	if (WidgetTree &amp;&amp; !WidgetTree-&gt;RootWidget)
+	{
+		// Tam ekran karartma
+		UBorder* Karartma = WidgetTree-&gt;ConstructWidget&lt;UBorder&gt;();
+		Karartma-&gt;SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.88f));
+		WidgetTree-&gt;RootWidget = Karartma;
+
+		// Ortadaki kart
+		UBorder* Kart = WidgetTree-&gt;ConstructWidget&lt;UBorder&gt;();
+		Kart-&gt;SetBrushColor(FLinearColor(0.10f, 0.085f, 0.07f, 1.f));
+		Kart-&gt;SetPadding(FMargin(60.f, 44.f));
+		if (UBorderSlot* S = Cast&lt;UBorderSlot&gt;(Karartma-&gt;AddChild(Kart)))
+		{
+			S-&gt;SetHorizontalAlignment(HAlign_Center);
+			S-&gt;SetVerticalAlignment(VAlign_Center);
+		}
+
+		UVerticalBox* Dikey = WidgetTree-&gt;ConstructWidget&lt;UVerticalBox&gt;();
+		Kart-&gt;AddChild(Dikey);
+
+		Ekle(Dikey, YaziKur(WidgetTree, TEXT("ODA KODU"), 46, FLinearColor::White), 0.f);
+		Ekle(Dikey, YaziKur(WidgetTree, TEXT("Arkadaşının söylediği 5 haneli kodu yaz"), 20,
+			FLinearColor(0.75f, 0.72f, 0.66f, 1.f)), 8.f);
+
+		// Kod kutusu: açık zemin üstüne SİYAH yazı değil, KOYU zemin üstüne BEYAZ yazı.
+		USizeBox* Olcu = WidgetTree-&gt;ConstructWidget&lt;USizeBox&gt;();
+		Olcu-&gt;SetWidthOverride(560.f);
+		Olcu-&gt;SetHeightOverride(104.f);
+		UBorder* KutuZemin = WidgetTree-&gt;ConstructWidget&lt;UBorder&gt;();
+		KutuZemin-&gt;SetBrushColor(FLinearColor(0.02f, 0.02f, 0.02f, 1.f));
+		KutuZemin-&gt;SetPadding(FMargin(20.f, 8.f));
+		Olcu-&gt;AddChild(KutuZemin);
+
+		Kutu = WidgetTree-&gt;ConstructWidget&lt;UEditableText&gt;();
+		Kutu-&gt;SetHintText(FText::FromString(TEXT("_ _ _ _ _")));
+		Kutu-&gt;SetFont(Yazitipi(58));
+		Kutu-&gt;SetJustification(ETextJustify::Center);
+		Kutu-&gt;WidgetStyle.ColorAndOpacity = FSlateColor(FLinearColor::White);
+		Kutu-&gt;OnTextChanged.AddDynamic(this, &amp;UKodGirisWidget::MetinDegisti);
+		Kutu-&gt;OnTextCommitted.AddDynamic(this, &amp;UKodGirisWidget::MetinOnaylandi);
+		if (UBorderSlot* S = Cast&lt;UBorderSlot&gt;(KutuZemin-&gt;AddChild(Kutu)))
+		{
+			S-&gt;SetVerticalAlignment(VAlign_Center);
+			S-&gt;SetHorizontalAlignment(HAlign_Fill);
+		}
+		Ekle(Dikey, Olcu, 28.f);
+
+		Durum = YaziKur(WidgetTree, TEXT(""), 22, FLinearColor(1.f, 0.82f, 0.35f, 1.f));
+		Ekle(Dikey, Durum, 18.f);
+
+		BtnKatil = DugmeKur(WidgetTree, TEXT("KATIL"), FLinearColor(0.45f, 0.10f, 0.08f, 1.f));
+		BtnKatil-&gt;OnClicked.AddDynamic(this, &amp;UKodGirisWidget::KatilTikla);
+		Ekle(Dikey, BtnKatil, 26.f);
+
+		BtnGeri = DugmeKur(WidgetTree, TEXT("GERİ"), FLinearColor(0.20f, 0.18f, 0.16f, 1.f));
+		BtnGeri-&gt;OnClicked.AddDynamic(this, &amp;UKodGirisWidget::GeriTikla);
+		Ekle(Dikey, BtnGeri, 12.f);
+	}
+	return Super::RebuildWidget();
+}
+
+void UKodGirisWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	if (UMahzenOturum* Oturum = UMahzenOturum::Al(this))
+	{
+		Oturum-&gt;OnDurum.AddWeakLambda(this, [this](const FString&amp; Metin)
+		{
+			DurumYaz(Metin, FLinearColor(1.f, 0.82f, 0.35f, 1.f));
+		});
+	}
+	if (Kutu)
+	{
+		Kutu-&gt;SetKeyboardFocus();
+	}
+}
+
+FReply UKodGirisWidget::NativeOnKeyDown(const FGeometry&amp; Geometri, const FKeyEvent&amp; Olay)
+{
+	if (Olay.GetKey() == EKeys::Escape)
+	{
+		GeriTikla();
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(Geometri, Olay);
+}
+
+void UKodGirisWidget::DurumYaz(const FString&amp; Metin, const FLinearColor&amp; Renk)
+{
+	if (Durum)
+	{
+		Durum-&gt;SetText(FText::FromString(Metin));
+		Durum-&gt;SetColorAndOpacity(FSlateColor(Renk));
+	}
+}
+
+void UKodGirisWidget::MetinDegisti(const FText&amp; Metin)
+{
+	// Boşluk/işaretleri at, BÜYÜK harfe çevir, 5 karaktere kırp.
+	if (bDuzeltiyor || !Kutu)
+	{
+		return;
+	}
+	FString Temiz;
+	for (const TCHAR C : Metin.ToString())
+	{
+		if (FChar::IsAlnum(C) &amp;&amp; Temiz.Len() &lt; KodUzunlugu)
+		{
+			Temiz.AppendChar(FChar::ToUpper(C));
+		}
+	}
+	if (Temiz != Metin.ToString())
+	{
+		bDuzeltiyor = true;
+		Kutu-&gt;SetText(FText::FromString(Temiz));
+		bDuzeltiyor = false;
+	}
+}
+
+void UKodGirisWidget::MetinOnaylandi(const FText&amp; Metin, ETextCommit::Type Yontem)
+{
+	if (Yontem == ETextCommit::OnEnter)
+	{
+		KatilTikla();
+	}
+}
+
+void UKodGirisWidget::KatilTikla()
+{
+	const FString Kod = Kutu ? Kutu-&gt;GetText().ToString().TrimStartAndEnd().ToUpper() : FString();
+	const FLinearColor Uyari(1.f, 0.35f, 0.3f, 1.f);
+
+	if (Kod.Len() != KodUzunlugu)
+	{
+		DurumYaz(FString::Printf(TEXT("Kod %d haneli olmalı."), KodUzunlugu), Uyari);
+		return;
+	}
+	UMahzenOturum* Oturum = UMahzenOturum::Al(this);
+	if (!Oturum)
+	{
+		DurumYaz(TEXT("Oturum sistemi yok."), Uyari);
+		return;
+	}
+	if (!Oturum-&gt;SteamAktifMi())
+	{
+		DurumYaz(TEXT("Katılmak için Steam açık ve giriş yapılmış olmalı."), Uyari);
+		return;
+	}
+	DurumYaz(TEXT("Aranıyor..."), FLinearColor::White);
+	Oturum-&gt;OturumAraVeKatil(Kod);   // sonucu OnDurum ile bu yazıya gelir
+}
+
+void UKodGirisWidget::GeriTikla()
+{
+	RemoveFromParent();
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KizSesSistemi.h.html">Önceki: KizSesSistemi.h</a><a href="KodGiris.h.html">Sonraki: KodGiris.h</a></div></main></body></html>

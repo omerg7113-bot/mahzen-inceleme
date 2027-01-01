@@ -1,0 +1,48 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>MahzenFragman.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenFragman.cpp.html">Önceki: MahzenFragman.cpp</a><a href="MahzenGoruntu.cpp.html">Sonraki: MahzenGoruntu.cpp</a></div><h1>MahzenFragman.h <small>48 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "Blueprint/UserWidget.h"
+#include "Containers/Ticker.h"
+#include "MahzenFragman.generated.h"
+
+/** `mahzen.FragmanModu 1` açıkken true. Shipping'de HER ZAMAN false (komut bile yok). Diğer sistemler (ModAtmosferi) bunu okur. */
+MYPROJECT2_API bool MahzenFragmanAktif();
+
+/**
+ * Fragman / ekran görüntüsü modu (yalnız non-shipping; Shipping'de alt sistem hiç yaratılmaz).
+ *
+ * `mahzen.FragmanModu 1`:
+ *  - HUD gizli: pil göstergesi, "Q Aç: ..." ipucu (UZorlukHudGizleyici kalıbı), mod başlığı (ModAtmosferi bu bayrağı okur).
+ *  - Pozlama sabit (`mahzen.Pozlama 1`).
+ *  - Titreme/sarsıntı kapalı: `mahzen.JsSarsintiCarpani 0`, `mahzen.FenerPilTitreme 0`, `mahzen.FenerKizTitreme 0`,
+ *    ModAtmosferi kamera titremesi (bayrak). Jumpscare FLAŞLARI (`FlasAzalt`) bilerek AÇIK KALIR.
+ *  - Mikrofon algılama, jumpscare döngüsü, debug yazıları kapalı.
+ * `mahzen.FragmanModu 0`: tüm CVar'lar kaydedilen değerlere döner, HUD geri gelir.
+ *
+ * Yalnız yerel; replikasyon/RPC yok. Not: açarken/kapatırken CVar'lar konsol önceliğiyle yazılır; bu oturumda ayarlar menüsünden
+ * değişiklik gerekiyorsa oyunu yeniden başlat (test aracı).
+ */
+UCLASS()
+class MYPROJECT2_API UMahzenFragman : public UWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Initialize(FSubsystemCollectionBase&amp; Collection) override;
+	virtual void Deinitialize() override;
+
+private:
+	bool Guncelle(float DeltaTime);
+	void Ac();
+	void Kapat();
+	void HudTara();
+	void HudGeri();
+
+	FTSTicker::FDelegateHandle TickerTutamaci;
+	TMap&lt;FString, FString&gt; EskiDegerler;
+	TMap&lt;TWeakObjectPtr&lt;UUserWidget&gt;, ESlateVisibility&gt; Gizlenen;
+	double SonTaramaZamani = 0.0;
+	bool bAcik = false;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenFragman.cpp.html">Önceki: MahzenFragman.cpp</a><a href="MahzenGoruntu.cpp.html">Sonraki: MahzenGoruntu.cpp</a></div></main></body></html>

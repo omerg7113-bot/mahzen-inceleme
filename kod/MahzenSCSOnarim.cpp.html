@@ -1,0 +1,157 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>MahzenSCSOnarim.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenOturum.h.html">Önceki: MahzenOturum.h</a><a href="MahzenSCSOnarim.h.html">Sonraki: MahzenSCSOnarim.h</a></div><h1>MahzenSCSOnarim.cpp <small>157 satır</small></h1><pre>#include "MahzenSCSOnarim.h"
+#include "Engine/Blueprint.h"
+#include "Engine/SCS_Node.h"
+#include "Engine/SimpleConstructionScript.h"
+#include "Components/SceneComponent.h"
+#include "Engine/Engine.h"
+
+FString UMahzenSCSOnarim::SCSDokum(UBlueprint* BP)
+{
+	if (!BP || !BP-&gt;SimpleConstructionScript)
+	{
+		return TEXT("BP ya da SCS yok");
+	}
+	USimpleConstructionScript* SCS = BP-&gt;SimpleConstructionScript;
+	FString Cikti;
+	const TArray&lt;USCS_Node*&gt;&amp; Hepsi = SCS-&gt;GetAllNodes();
+	const TArray&lt;USCS_Node*&gt;&amp; Kokler = SCS-&gt;GetRootNodes();
+	Cikti += FString::Printf(TEXT("dugum=%d kok=%d\n"), Hepsi.Num(), Kokler.Num());
+	for (USCS_Node* N : Hepsi)
+	{
+		if (!N)
+		{
+			Cikti += TEXT("NULL DUGUM\n");
+			continue;
+		}
+		Cikti += FString::Printf(TEXT("%s | sinif=%s | sablon=%s | kok=%d | ebeveyn='%s' native=%d sahip='%s' soket='%s' | cocuk=%d\n"),
+			*N-&gt;GetVariableName().ToString(),
+			N-&gt;ComponentClass ? *N-&gt;ComponentClass-&gt;GetName() : TEXT("NULL"),
+			N-&gt;ComponentTemplate ? *N-&gt;ComponentTemplate-&gt;GetClass()-&gt;GetName() : TEXT("NULL"),
+			Kokler.Contains(N) ? 1 : 0,
+			*N-&gt;ParentComponentOrVariableName.ToString(),
+			N-&gt;bIsParentComponentNative ? 1 : 0,
+			*N-&gt;ParentComponentOwnerClassName.ToString(),
+			*N-&gt;AttachToName.ToString(),
+			N-&gt;GetChildNodes().Num());
+	}
+	return Cikti;
+}
+
+FString UMahzenSCSOnarim::SCSEbeveynYaz(UBlueprint* BP, FName Dugum, FName Ebeveyn, bool bEbeveynNative, FName SahipSinif, FName SoketAdi)
+{
+	if (!BP || !BP-&gt;SimpleConstructionScript)
+	{
+		return TEXT("BP ya da SCS yok");
+	}
+	for (USCS_Node* N : BP-&gt;SimpleConstructionScript-&gt;GetAllNodes())
+	{
+		if (N &amp;&amp; N-&gt;GetVariableName() == Dugum)
+		{
+			N-&gt;Modify();
+			N-&gt;ParentComponentOrVariableName = Ebeveyn;
+			N-&gt;bIsParentComponentNative = bEbeveynNative;
+			N-&gt;ParentComponentOwnerClassName = SahipSinif;
+			N-&gt;AttachToName = SoketAdi;
+			BP-&gt;MarkPackageDirty();
+			return TEXT("tamam");
+		}
+	}
+	return TEXT("dugum bulunamadi");
+}
+
+FString UMahzenSCSOnarim::SCSSablonYenile(UBlueprint* BP, FName Dugum)
+{
+	if (!BP || !BP-&gt;SimpleConstructionScript)
+	{
+		return TEXT("BP ya da SCS yok");
+	}
+	for (USCS_Node* N : BP-&gt;SimpleConstructionScript-&gt;GetAllNodes())
+	{
+		if (!N || N-&gt;GetVariableName() != Dugum || !N-&gt;ComponentTemplate)
+		{
+			continue;
+		}
+		UActorComponent* Eski = N-&gt;ComponentTemplate;
+		UObject* Dis = Eski-&gt;GetOuter();
+		const FName Ad = Eski-&gt;GetFName();
+		N-&gt;Modify();
+		Eski-&gt;Rename(*MakeUniqueObjectName(Dis, Eski-&gt;GetClass(), *(Ad.ToString() + TEXT("_ESKI"))).ToString(), nullptr, REN_DontCreateRedirectors | REN_NonTransactional | REN_ForceNoResetLoaders);
+		UActorComponent* Yeni = NewObject&lt;UActorComponent&gt;(Dis, Eski-&gt;GetClass(), Ad, RF_Transactional);
+		UEngine::FCopyPropertiesForUnrelatedObjectsParams P;
+		P.bDoDelta = false;
+		UEngine::CopyPropertiesForUnrelatedObjects(Eski, Yeni, P);
+		N-&gt;ComponentTemplate = Yeni;
+		BP-&gt;MarkPackageDirty();
+		return FString::Printf(TEXT("tamam: %s yenilendi (eski %s)"), *Ad.ToString(), *Eski-&gt;GetName());
+	}
+	return TEXT("dugum bulunamadi");
+}
+FString UMahzenSCSOnarim::SCSKokDokum(UBlueprint* BP)
+{
+	if (!BP || !BP-&gt;SimpleConstructionScript)
+	{
+		return TEXT("BP ya da SCS yok");
+	}
+	const TArray&lt;USCS_Node*&gt;&amp; Kokler = BP-&gt;SimpleConstructionScript-&gt;GetRootNodes();
+	const TArray&lt;USCS_Node*&gt; Hepsi = BP-&gt;SimpleConstructionScript-&gt;GetAllNodes();
+	FString Cikti;
+	for (int32 i = 0; i &lt; Kokler.Num(); ++i)
+	{
+		USCS_Node* N = Kokler[i];
+		const bool bYinelenen = N &amp;&amp; Kokler.Find(N) != i;
+		Cikti += FString::Printf(TEXT("[%d] %s null=%d yinelenen=%d agacta=%d\n"), i, N ? *N-&gt;GetVariableName().ToString() : TEXT("-"), N ? 0 : 1, bYinelenen ? 1 : 0, (N &amp;&amp; Hepsi.Contains(N)) ? 1 : 0);
+	}
+	return Cikti;
+}
+
+FString UMahzenSCSOnarim::SCSKokTemizle(UBlueprint* BP)
+{
+	if (!BP || !BP-&gt;SimpleConstructionScript)
+	{
+		return TEXT("BP ya da SCS yok");
+	}
+	USimpleConstructionScript* SCS = BP-&gt;SimpleConstructionScript;
+	const TArray&lt;USCS_Node*&gt; Kokler = SCS-&gt;GetRootNodes();
+	int32 Silinen = 0;
+	TSet&lt;USCS_Node*&gt; Gorulen;
+	const TArray&lt;USCS_Node*&gt; Agac = SCS-&gt;GetAllNodes();
+	SCS-&gt;Modify();
+	for (USCS_Node* N : Kokler)
+	{
+		if (!N)
+		{
+			continue;
+		}
+		if (Gorulen.Contains(N) || !Agac.Contains(N))
+		{
+			// Yetim/yinelenen kok kaydi: yalniz bu nesneyi kok listesinden cikar
+			SCS-&gt;RemoveNode(N, false);
+			++Silinen;
+			continue;
+		}
+		Gorulen.Add(N);
+	}
+	BP-&gt;MarkPackageDirty();
+	return FString::Printf(TEXT("silinen kayit=%d, kalan kok=%d"), Silinen, SCS-&gt;GetRootNodes().Num());
+}
+
+
+
+
+
+FString UMahzenSCSOnarim::SCSDugumCikar(UBlueprint* BP, FName Dugum)
+{
+	if (!BP || !BP-&gt;SimpleConstructionScript)
+	{
+		return TEXT("BP ya da SCS yok");
+	}
+	for (USCS_Node* N : BP-&gt;SimpleConstructionScript-&gt;GetAllNodes())
+	{
+		if (N &amp;&amp; N-&gt;GetVariableName() == Dugum)
+		{
+			BP-&gt;SimpleConstructionScript-&gt;RemoveNode(N, false);
+			return TEXT("cikarildi");
+		}
+	}
+	return TEXT("dugum bulunamadi");
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenOturum.h.html">Önceki: MahzenOturum.h</a><a href="MahzenSCSOnarim.h.html">Sonraki: MahzenSCSOnarim.h</a></div></main></body></html>

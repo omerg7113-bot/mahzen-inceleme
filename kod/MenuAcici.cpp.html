@@ -1,0 +1,571 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>MenuAcici.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenTest.cpp.html">Önceki: MahzenTest.cpp</a><a href="MenuAcici.h.html">Sonraki: MenuAcici.h</a></div><h1>MenuAcici.cpp <small>571 satır</small></h1><pre>#include "MenuAcici.h"
+#include "MahzenAyar.h"
+#include "MyCharacter.h"
+#include "OyunDurumu.h"
+#include "AIController.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/AudioComponent.h"
+#include "Components/LightComponent.h"
+#include "Engine/Light.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Engine/BlueprintGeneratedClass.h"
+#include "Misc/App.h"
+
+namespace
+{
+	/** UClass::ClassGeneratedBy yalnız editör derlemesinde var; paketli oyunda da çalışan eşdeğeri. */
+	bool BlueprintSinifiMi(const UClass* Sinif)
+	{
+		return Cast&lt;UBlueprintGeneratedClass&gt;(Sinif) != nullptr;
+	}
+}
+
+AMenuAcici::AMenuAcici()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	// Menüdeki ışık kırpışması / kamera salınımı oyun duraklatılsa da durmasın.
+	PrimaryActorTick.bTickEvenWhenPaused = true;
+}
+
+void AMenuAcici::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// Menü artık ayrı bir haritada değil, OYUN HARİTASININ İÇİNDE. Harita
+	// oynanış kipinde açıldıysa bu aktör hiçbir şey yapmaz: ne widget, ne
+	// kamera, ne ambiyans — ve oynanış aktörlerini susturmaz.
+	// Bir sunucuya bağlı istemci (NM_Client) asla menüde değildir: menü çevrimdışıdır.
+	if (UOyunDurumu::Mod() == EOyunModu::Oynanis || GetNetMode() == NM_Client)
+	{
+		SetActorTickEnabled(false);
+		return;
+	}
+
+	// Menü kipinde oyuncunun kamerası yerine menü kamerasından bakılır ve
+	// oyuncu girdisi kilitlenir.
+	//
+	// Neden SetGamePaused DEĞİL: oyunu duraklatmak zamanlayıcıları da
+	// durduruyor, "YENİ OYUN" karartma geçişi (GecisTimer) hiç tetiklenmiyor
+	// ve menü kilitli kalıyordu. Oynanış aktörlerinin tiki ayrıca
+	// susturulduğu için sahne yine donuk duruyor.
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		if (MenuKamera)
+		{
+			PC-&gt;SetViewTargetWithBlend(MenuKamera, 0.0f);
+		}
+		PC-&gt;SetIgnoreMoveInput(true);
+		PC-&gt;SetIgnoreLookInput(true);
+	}
+
+	// Kopya haritadaki oynanış aktörleri menüde kod çalıştırmasın.
+	if (bOynanisAktorleriniSustur)
+	{
+		OynanisAktorleriniSustur();
+	}
+
+	// Menü arka planında eşya/oyuncu/fener görünmesin. AnahtarDagitici anahtarları
+	// BeginPlay'den sonra da yerleştirebildiği için bir kez daha gecikmeli çalışır.
+	if (bMenuDekorunuTemizle)
+	{
+		MenuDekorunuTemizle();
+		FTimerHandle DekorTimer;
+		GetWorldTimerManager().SetTimer(DekorTimer, this, &amp;AMenuAcici::MenuDekorunuTemizle, 1.5f, false);
+	}
+
+	if (NabizSesi)
+	{
+		if (UAudioComponent* Nabiz = NabizSesi-&gt;FindComponentByClass&lt;UAudioComponent&gt;())
+		{
+			Nabiz-&gt;Play();
+		}
+	}
+
+	// Kızı SERT dondur. Yalnızca aktör tikini kapatmak yetmiyor: AIController
+	// yol takibini sürdürüyor, CharacterMovement ve C++ bileşenleri (KapiAcici)
+	// kendi tikleriyle çalışıyor — menü kamerasının önünden yürüyüp geçiyordu.
+	for (TActorIterator&lt;AMyCharacter&gt; It(GetWorld()); It; ++It)
+	{
+		AMyCharacter* Kiz = *It;
+		if (!Kiz)
+		{
+			continue;
+		}
+		if (AController* C = Kiz-&gt;GetController())
+		{
+			if (AAIController* AI = Cast&lt;AAIController&gt;(C))
+			{
+				AI-&gt;StopMovement();
+			}
+			C-&gt;SetActorTickEnabled(false);
+		}
+		if (UCharacterMovementComponent* Hareket = Kiz-&gt;GetCharacterMovement())
+		{
+			Hareket-&gt;StopMovementImmediately();
+			Hareket-&gt;DisableMovement();
+		}
+		for (UActorComponent* Bilesen : Kiz-&gt;GetComponents())
+		{
+			if (Bilesen)
+			{
+				Bilesen-&gt;SetComponentTickEnabled(false);
+			}
+		}
+		Kiz-&gt;SetActorTickEnabled(false);
+		Kiz-&gt;SetActorHiddenInGame(true);
+		Kiz-&gt;SetActorEnableCollision(false);
+		UE_LOG(LogTemp, Log, TEXT("Menu: kiz donduruldu (%s)"), *Kiz-&gt;GetName());
+	}
+
+	// Kayıttaki gamma/ses/çözünürlük ayarlarını uygula.
+	UMahzenAyar::TumAyarlariUygula(this);
+
+	// İlk açılışta uyarı/kulaklık/gamma katmanı, sonrasında doğrudan menü.
+	if (UMahzenAyar::IlkAcilisMi() &amp;&amp; KalibrasyonWidget)
+	{
+		WidgetiAc(KalibrasyonWidget, AcikKalibrasyon);
+	}
+	else
+	{
+		WidgetiAc(MenuWidget, AcikMenu);
+	}
+
+	// Kamera salınımı için başlangıç duruşunu sakla.
+	if (MenuKamera)
+	{
+		KameraTabanKonum = MenuKamera-&gt;GetActorLocation();
+		KameraTabanRot = MenuKamera-&gt;GetActorRotation();
+	}
+
+	// Kırpışacak ışıkların taban şiddetleri.
+	IsikTabanSiddet.Reset();
+	for (AActor* Isik : KirpisanIsiklar)
+	{
+		float Taban = 0.0f;
+		if (Isik)
+		{
+			if (ULightComponent* LC = Isik-&gt;FindComponentByClass&lt;ULightComponent&gt;())
+			{
+				Taban = LC-&gt;Intensity;
+			}
+		}
+		IsikTabanSiddet.Add(Taban);
+	}
+
+	if (AmbiyansSesi)
+	{
+		AmbiyansBileseni = UGameplayStatics::SpawnSound2D(this, AmbiyansSesi, AmbiyansSiddeti, 1.0f, 0.0f, nullptr, true, false);
+		// Karartma açılırken ses de sıfırdan gelsin; ilk saniyelerde yalnızca
+		// alt frekanslar duyulur, tiz hiçbir şey araya girmez.
+		if (AmbiyansBileseni &amp;&amp; SesYukselmeSuresi &gt; 0.0f)
+		{
+			AmbiyansBileseni-&gt;FadeIn(SesYukselmeSuresi, 1.0f);
+		}
+	}
+	if (BasSesi)
+	{
+		BasBileseni = UGameplayStatics::SpawnSound2D(this, BasSesi, BasSiddeti, 1.0f, 0.0f, nullptr, true, false);
+		if (BasBileseni &amp;&amp; SesYukselmeSuresi &gt; 0.0f)
+		{
+			BasBileseni-&gt;FadeIn(SesYukselmeSuresi, 1.0f);
+		}
+	}
+	if (DamlaSesi || DamlaSesleri.Num() &gt; 0)
+	{
+		// ilk damla biraz gecikmeli gelsin
+		GetWorldTimerManager().SetTimer(DamlaTimer, this, &amp;AMenuAcici::DamlaCal,
+			FMath::FRandRange(1.0f, 3.0f), false);
+	}
+
+	if (bOyunuDuraklat)
+	{
+		UGameplayStatics::SetGamePaused(this, true);
+	}
+}
+
+void AMenuAcici::OynanisAktorleriniSustur()
+{
+	UWorld* Dunya = GetWorld();
+	if (!Dunya)
+	{
+		return;
+	}
+
+	int32 Susturulan = 0;
+	for (TActorIterator&lt;AActor&gt; It(Dunya); It; ++It)
+	{
+		AActor* A = *It;
+		if (!A || A == this)
+		{
+			continue;
+		}
+		// Yalnızca Blueprint'ten türeyen aktörler; yerel aktörler (StaticMesh,
+		// ışık, fog) zaten Tick'te kod çalıştırmıyor.
+		if (!A-&gt;GetClass()-&gt;IsChildOf(AActor::StaticClass()) ||
+			!BlueprintSinifiMi(A-&gt;GetClass()))
+		{
+			continue;
+		}
+
+		A-&gt;SetActorTickEnabled(false);
+
+		// Bileşen tikleri de sussun (zamanlayıcı benzeri bileşenler için).
+		for (UActorComponent* Bilesen : A-&gt;GetComponents())
+		{
+			if (Bilesen &amp;&amp; BlueprintSinifiMi(Bilesen-&gt;GetClass()))
+			{
+				Bilesen-&gt;SetComponentTickEnabled(false);
+			}
+		}
+		++Susturulan;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("Menu: %d oynanis aktorunun tiki kapatildi"), Susturulan);
+}
+
+void AMenuAcici::MenuDekorunuTemizle()
+{
+	UWorld* Dunya = GetWorld();
+	if (!Dunya)
+	{
+		return;
+	}
+
+	int32 Gizlenen = 0;
+	for (TActorIterator&lt;AActor&gt; It(Dunya); It; ++It)
+	{
+		AActor* A = *It;
+		if (!A || A == this || !BlueprintSinifiMi(A-&gt;GetClass()))
+		{
+			continue;
+		}
+
+		const FString Ad = A-&gt;GetClass()-&gt;GetName();
+		const bool bEsya = Ad.StartsWith(TEXT("bm_key")) || Ad.StartsWith(TEXT("neckale"))
+			|| Ad.StartsWith(TEXT("BP_Not")) || Ad.StartsWith(TEXT("kasaanahtar"));
+		// Oyuncu karakteri (kız AMyCharacter'dır, o ayrıca donduruluyor/gizleniyor).
+		const bool bOyuncu = A-&gt;IsA&lt;APawn&gt;() &amp;&amp; !A-&gt;IsA&lt;AMyCharacter&gt;();
+		if (!bEsya &amp;&amp; !bOyuncu)
+		{
+			continue;
+		}
+
+		A-&gt;SetActorHiddenInGame(true);
+		A-&gt;SetActorEnableCollision(false);
+		// Fener ışığı sahibi gizlense de sönmüyor; ışık bileşenlerini ayrıca kapat.
+		TInlineComponentArray&lt;ULightComponent*&gt; Isiklar;
+		A-&gt;GetComponents(Isiklar);
+		for (ULightComponent* Isik : Isiklar)
+		{
+			Isik-&gt;SetVisibility(false);
+		}
+		++Gizlenen;
+	}
+
+	// Oyuncunun ekran göstergeleri (fener pili, etkileşim ipucu, mod duyurusu) menüde görünmesin.
+	TArray&lt;UUserWidget*&gt; Widgetlar;
+	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(this, Widgetlar, UUserWidget::StaticClass(), true);
+	int32 KaldirilanWidget = 0;
+	for (UUserWidget* W : Widgetlar)
+	{
+		if (!W || !W-&gt;IsInViewport())
+		{
+			continue;
+		}
+		const FString WAd = W-&gt;GetClass()-&gt;GetName();
+		if (WAd.StartsWith(TEXT("WBP_FenerPili")) || WAd.StartsWith(TEXT("WBP_EtkilesimIpucu"))
+			|| WAd.StartsWith(TEXT("W_ModDuyurusu")) || WAd.StartsWith(TEXT("WBP_MyInventory")))
+		{
+			W-&gt;RemoveFromParent();
+			++KaldirilanWidget;
+		}
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("Menu: %d esya/oyuncu nesnesi gizlendi, %d oyuncu widget'i kaldirildi"), Gizlenen, KaldirilanWidget);
+}
+
+void AMenuAcici::WidgetiAc(TSubclassOf&lt;UUserWidget&gt; Sinif, TObjectPtr&lt;UUserWidget&gt;&amp; Hedef)
+{
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC || !Sinif)
+	{
+		return;
+	}
+
+	Hedef = CreateWidget&lt;UUserWidget&gt;(PC, Sinif);
+	if (!Hedef)
+	{
+		return;
+	}
+	Hedef-&gt;AddToViewport(0);
+	GirdiyiArayuzeAl();
+
+	// Oyuncu kontrolcüsü varsayılan pawn'ı sahiplendiğinde girdi modunu
+	// kendi üstüne alabiliyor; kısa bir gecikmeyle bir kez daha uygula.
+	GetWorldTimerManager().SetTimer(GirdiTimer, this, &amp;AMenuAcici::GirdiyiArayuzeAl, 0.25f, false);
+}
+
+void AMenuAcici::GirdiyiArayuzeAl()
+{
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC)
+	{
+		return;
+	}
+
+	UUserWidget* Odak = AcikKalibrasyon ? AcikKalibrasyon.Get() : AcikMenu.Get();
+
+	PC-&gt;bShowMouseCursor = true;
+	PC-&gt;bEnableClickEvents = true;
+	PC-&gt;bEnableMouseOverEvents = true;
+
+	// UIOnly bazı kurulumlarda fare yakalamasıyla çakışıyor; GameAndUI hem
+	// imleci açık tutuyor hem de tıklamaları arayüze geçiriyor.
+	FInputModeGameAndUI Mod;
+	Mod.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mod.SetHideCursorDuringCapture(false);
+	if (Odak)
+	{
+		Mod.SetWidgetToFocus(Odak-&gt;TakeWidget());
+	}
+	PC-&gt;SetInputMode(Mod);
+
+	if (Odak)
+	{
+		Odak-&gt;SetKeyboardFocus();
+	}
+}
+
+void AMenuAcici::MenuyuGoster()
+{
+	if (AcikKalibrasyon)
+	{
+		AcikKalibrasyon-&gt;RemoveFromParent();
+		AcikKalibrasyon = nullptr;
+	}
+	UMahzenAyar::IlkAcilisiTamamla();
+	if (!AcikMenu)
+	{
+		WidgetiAc(MenuWidget, AcikMenu);
+	}
+}
+
+void AMenuAcici::MenuMenuyuGoster(UObject* DunyaBaglami)
+{
+	if (!DunyaBaglami)
+	{
+		return;
+	}
+	if (AActor* Bulunan = UGameplayStatics::GetActorOfClass(DunyaBaglami, AMenuAcici::StaticClass()))
+	{
+		if (AMenuAcici* Menu = Cast&lt;AMenuAcici&gt;(Bulunan))
+		{
+			Menu-&gt;MenuyuGoster();
+		}
+	}
+}
+
+void AMenuAcici::MenuAyarlariAc(UObject* DunyaBaglami)
+{
+	if (!DunyaBaglami)
+	{
+		return;
+	}
+	AActor* Bulunan = UGameplayStatics::GetActorOfClass(DunyaBaglami, AMenuAcici::StaticClass());
+	AMenuAcici* Menu = Cast&lt;AMenuAcici&gt;(Bulunan);
+	if (!Menu || !Menu-&gt;AyarWidget)
+	{
+		return;
+	}
+	APlayerController* PC = UGameplayStatics::GetPlayerController(Menu, 0);
+	if (!PC)
+	{
+		return;
+	}
+	if (UUserWidget* Ekran = CreateWidget&lt;UUserWidget&gt;(PC, Menu-&gt;AyarWidget))
+	{
+		// menünün üstünde dursun
+		Ekran-&gt;AddToViewport(5);
+		// Arkadaki menü düğmeleri ayarların altından görünmesin.
+		MenuWidgetGoster(Menu, false);
+	}
+}
+
+void AMenuAcici::MenuWidgetGoster(UObject* DunyaBaglami, bool bGoster)
+{
+	if (!DunyaBaglami)
+	{
+		return;
+	}
+
+	AMenuAcici* Menu = Cast&lt;AMenuAcici&gt;(
+		UGameplayStatics::GetActorOfClass(DunyaBaglami, AMenuAcici::StaticClass()));
+	if (!Menu || !Menu-&gt;MenuWidget)
+	{
+		return;   // oyun haritasındayız (duraklatma ekranı): menü widget'ı yok
+	}
+
+	TArray&lt;UUserWidget*&gt; Bulunanlar;
+	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(DunyaBaglami, Bulunanlar, Menu-&gt;MenuWidget, false);
+	for (UUserWidget* W : Bulunanlar)
+	{
+		if (W)
+		{
+			W-&gt;SetVisibility(bGoster ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		}
+	}
+}
+
+void AMenuAcici::DamlaCal()
+{
+	if (!bGecisBasladi)
+	{
+		// Liste doluysa her seferinde farklı bir gıcırtı/damla; değilse tek ses.
+		USoundBase* Ses = DamlaSesi;
+		if (DamlaSesleri.Num() &gt; 0)
+		{
+			USoundBase* Secilen = DamlaSesleri[FMath::RandRange(0, DamlaSesleri.Num() - 1)].Get();
+			if (Secilen)
+			{
+				Ses = Secilen;
+			}
+		}
+		if (Ses)
+		{
+			UGameplayStatics::PlaySound2D(this, Ses, DamlaSiddeti,
+				FMath::FRandRange(0.92f, 1.08f));
+		}
+	}
+	const float Sonraki = FMath::FRandRange(FMath::Max(0.5f, DamlaAraligiAz),
+		FMath::Max(1.0f, DamlaAraligiCok));
+	GetWorldTimerManager().SetTimer(DamlaTimer, this, &amp;AMenuAcici::DamlaCal, Sonraki, false);
+}
+
+void AMenuAcici::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	// Gerçek zaman: oyun zamanı yavaşlatılsa (time dilation) ya da duraklatılsa bile
+	// menüdeki kırpışma ve salınım her zaman akmaya devam eder.
+	Gecen += FMath::Clamp(static_cast&lt;float&gt;(FApp::GetDeltaTime()), 0.0f, 0.1f);
+
+	// --- kamera salınımı: üç farklı frekans, tekrar ettiği belli olmasın ---
+	if (MenuKamera &amp;&amp; !bGecisBasladi)
+	{
+		const float W = 2.0f * PI * SalinimHizi * Gecen;
+		const FVector Kay(
+			FMath::Sin(W * 1.00f) * SalinimGenligi,
+			FMath::Sin(W * 0.73f + 1.3f) * SalinimGenligi,
+			FMath::Sin(W * 0.41f + 2.1f) * SalinimGenligi * 0.5f);
+		MenuKamera-&gt;SetActorLocation(KameraTabanKonum + Kay);
+
+		const FRotator AciKay(
+			FMath::Sin(W * 0.57f + 0.4f) * SalinimAcisi,
+			FMath::Sin(W * 0.83f + 2.6f) * SalinimAcisi,
+			0.0f);
+		MenuKamera-&gt;SetActorRotation(KameraTabanRot + AciKay);
+	}
+
+	// --- ışık kırpışması: hızlı gürültü + ara ara tam sönme ---
+	for (int32 i = 0; i &lt; KirpisanIsiklar.Num(); ++i)
+	{
+		AActor* Isik = KirpisanIsiklar[i];
+		if (!Isik || !IsikTabanSiddet.IsValidIndex(i) || IsikTabanSiddet[i] &lt;= 0.0f)
+		{
+			continue;
+		}
+		ULightComponent* LC = Isik-&gt;FindComponentByClass&lt;ULightComponent&gt;();
+		if (!LC)
+		{
+			continue;
+		}
+
+		const float T = Gecen * KirpismaHizi + i * 7.3f;
+		// iki sinüs + yüksek frekanslı titreşim = düzensiz kırpışma
+		float Oran = 0.5f + 0.5f * (0.6f * FMath::Sin(T) + 0.4f * FMath::Sin(T * 2.7f + 1.1f));
+		Oran = FMath::Lerp(KirpismaAlt, 1.0f, Oran);
+
+		// ara ara tamamen sönsün
+		const float Sonme = FMath::Frac(FMath::Sin((Gecen * 1.7f + i * 3.1f)) * 43758.5453f);
+		if (Sonme &lt; SonmeSikligi)
+		{
+			Oran *= 0.08f;
+		}
+
+		LC-&gt;SetIntensity(IsikTabanSiddet[i] * Oran);
+	}
+}
+
+void AMenuAcici::OyunaBasla()
+{
+	if (bGecisBasladi)
+	{
+		return;
+	}
+	bGecisBasladi = true;
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+
+	// Menüyü kaldır, ekranı karart.
+	if (AcikMenu)
+	{
+		AcikMenu-&gt;RemoveFromParent();
+		AcikMenu = nullptr;
+	}
+	if (PC &amp;&amp; PC-&gt;PlayerCameraManager)
+	{
+		PC-&gt;PlayerCameraManager-&gt;StartCameraFade(0.0f, 1.0f, FMath::Max(0.1f, GecisSuresi),
+			FLinearColor::Black, false, true);
+	}
+
+	// Ambiyans sussun, yerine nefes/adım sesi gelsin.
+	if (AmbiyansBileseni)
+	{
+		AmbiyansBileseni-&gt;FadeOut(FMath::Max(0.1f, GecisSuresi * 0.6f), 0.0f);
+	}
+	if (BasBileseni)
+	{
+		BasBileseni-&gt;FadeOut(FMath::Max(0.1f, GecisSuresi * 0.6f), 0.0f);
+	}
+	GetWorldTimerManager().ClearTimer(DamlaTimer);
+
+	// Menüde "Devam Et" yazabilmek için oyunun başlatıldığını işaretle.
+	UMahzenAyar::OyunBaslatildiIsaretle();
+	if (GecisSesi)
+	{
+		UGameplayStatics::PlaySound2D(this, GecisSesi);
+	}
+
+	GetWorldTimerManager().SetTimer(GecisTimer, this, &amp;AMenuAcici::HaritayiAc,
+		FMath::Max(0.1f, GecisSuresi), false);
+}
+
+void AMenuAcici::MenuOyunaBasla(UObject* DunyaBaglami)
+{
+	if (!DunyaBaglami)
+	{
+		return;
+	}
+	if (AActor* Bulunan = UGameplayStatics::GetActorOfClass(DunyaBaglami, AMenuAcici::StaticClass()))
+	{
+		if (AMenuAcici* Menu = Cast&lt;AMenuAcici&gt;(Bulunan))
+		{
+			Menu-&gt;OyunaBasla();
+		}
+	}
+}
+
+void AMenuAcici::HaritayiAc()
+{
+	// Menü oyun haritasının içinde olduğu için bu AYNI haritayı yeniden açıyor;
+	// kip oynanışa çevrildiği için bu kez MenuAcici sessiz kalır, oyun başlar.
+	UOyunDurumu::ModAyarla(EOyunModu::Oynanis);
+	UGameplayStatics::SetGamePaused(this, false);
+	UOyunDurumu::HaritayiAc(this, OyunHaritasi);
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenTest.cpp.html">Önceki: MahzenTest.cpp</a><a href="MenuAcici.h.html">Sonraki: MenuAcici.h</a></div></main></body></html>

@@ -1,0 +1,60 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>MahzenDemo.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenDebug.cpp.html">Önceki: MahzenDebug.cpp</a><a href="MahzenDemo.h.html">Sonraki: MahzenDemo.h</a></div><h1>MahzenDemo.cpp <small>60 satır</small></h1><pre>#include "MahzenDemo.h"
+
+#include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GorevSistemi.h"
+#include "HAL/IConsoleManager.h"
+#include "TimerManager.h"
+
+static TAutoConsoleVariable&lt;int32&gt; CVarMahzenDemo(
+	TEXT("mahzen.Demo"), 0,
+	TEXT("1: demo sürümü (yalnız anahtar-kasa-mühür; görev sistemi, görev nesneleri, sürprizler ve asansör kapalı, elektrik açık). 0: tam sürüm (varsayılan)."));
+
+bool MahzenDemoAktif()
+{
+	return CVarMahzenDemo.GetValueOnAnyThread() &gt; 0;
+}
+
+bool UMahzenDemoAltSistemi::ShouldCreateSubsystem(UObject* Outer) const
+{
+	const UWorld* W = Cast&lt;UWorld&gt;(Outer);
+	return W &amp;&amp; W-&gt;IsGameWorld() &amp;&amp; MahzenDemoAktif();
+}
+
+void UMahzenDemoAltSistemi::OnWorldBeginPlay(UWorld&amp; InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	// Diğer sistemler (ışık bütçesi, korku ışığı) ilk karelerde ışıkları kaydeder; biraz sonra açıp onların yönetimine bırakırız.
+	InWorld.GetTimerManager().SetTimer(IsikTimer, FTimerDelegate::CreateUObject(this, &amp;UMahzenDemoAltSistemi::IsiklariAc), 1.0f, false);
+}
+
+void UMahzenDemoAltSistemi::IsiklariAc()
+{
+	UWorld* W = GetWorld();
+	if (!W)
+	{
+		return;
+	}
+	int32 Acilan = 0;
+	for (TActorIterator&lt;AActor&gt; It(W); It; ++It)
+	{
+		// "DemoIsikDisi" etiketli ışıklar (kırmızı alarm lambaları: mod atmosferi yönetir) açılmaz.
+		if (!GorevElektrikIsigiMi(*It) || It-&gt;ActorHasTag(TEXT("DemoIsikDisi")))
+		{
+			continue;
+		}
+		TArray&lt;UPointLightComponent*&gt; Isiklar;
+		It-&gt;GetComponents&lt;UPointLightComponent&gt;(Isiklar);
+		for (UPointLightComponent* C : Isiklar)
+		{
+			if (C &amp;&amp; C-&gt;Intensity &gt; 0.f &amp;&amp; !C-&gt;IsA&lt;USpotLightComponent&gt;() &amp;&amp; !C-&gt;IsVisible())
+			{
+				C-&gt;SetVisibility(true);
+				++Acilan;
+			}
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("MahzenDemo: elektrik acik basladi, %d isik acildi"), Acilan);
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenDebug.cpp.html">Önceki: MahzenDebug.cpp</a><a href="MahzenDemo.h.html">Sonraki: MahzenDemo.h</a></div></main></body></html>

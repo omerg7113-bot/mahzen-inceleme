@@ -1,0 +1,65 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>LanetBuhurdan.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="LanetBuhurdan.cpp.html">Önceki: LanetBuhurdan.cpp</a><a href="LanetSistemi.cpp.html">Sonraki: LanetSistemi.cpp</a></div><h1>LanetBuhurdan.h <small>65 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "LanetBuhurdan.generated.h"
+
+class ALocalFogVolume;
+class UNiagaraComponent;
+class UPointLightComponent;
+class UStaticMeshComponent;
+
+/**
+ * Lanet Buhurdanı (13.12 prototipi): zincirli tütsü kabı gibi duran, yakılınca
+ * KAYNAĞINDAN duman püskürten ve çevresinde büyüyen bir lanet sisi başlatan nesne.
+ * Sis oda geneline aynı anda dolmaz; buhurdandan başlayıp yarıçapı büyür.
+ *
+ * Test: `mahzen.Lanetle` (haritadaki buhurdanları yakar; yoksa bakılan yere bir tane koyar),
+ * `mahzen.Lanetle temizle` (söndürür). Ayarlar: mahzen.Sis.* CVar'ları.
+ */
+UCLASS()
+class MYPROJECT2_API ALanetBuhurdan : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ALanetBuhurdan();
+
+	/** Buhurdanı yakar, sis büyümeye başlar. */
+	UFUNCTION(BlueprintCallable, Category = "Lanet")
+	void Lanetle();
+
+	/** Söndürür, sis çekilir ve yok olur. */
+	UFUNCTION(BlueprintCallable, Category = "Lanet")
+	void Sondur();
+
+	UFUNCTION(BlueprintPure, Category = "Lanet")
+	bool Yaniyor() const { return bYaniyor; }
+
+protected:
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type Neden) override;
+
+private:
+	void SisiGuncelle(float Oran);
+
+	UPROPERTY(VisibleAnywhere, Category = "Lanet")
+	TObjectPtr&lt;UStaticMeshComponent&gt; Govde;
+
+	UPROPERTY(VisibleAnywhere, Category = "Lanet")
+	TObjectPtr&lt;UPointLightComponent&gt; Kor;
+
+	UPROPERTY(VisibleAnywhere, Category = "Lanet")
+	TObjectPtr&lt;UNiagaraComponent&gt; Duman;
+
+	UPROPERTY(Transient)
+	TObjectPtr&lt;ALocalFogVolume&gt; Sis;
+
+	UPROPERTY(Transient)
+	TObjectPtr&lt;AActor&gt; SisIsigi;
+
+	bool bYaniyor = false;
+	float Zaman = 0.f;      // yakıldığından beri
+	float Cekilme = 0.f;    // 0..1, söndürülünce sis çekilirken
+	bool bCekiliyor = false;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="LanetBuhurdan.cpp.html">Önceki: LanetBuhurdan.cpp</a><a href="LanetSistemi.cpp.html">Sonraki: LanetSistemi.cpp</a></div></main></body></html>

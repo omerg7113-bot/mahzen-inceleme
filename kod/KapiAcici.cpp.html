@@ -1,0 +1,355 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KapiAcici.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KameraHissi.h.html">Önceki: KameraHissi.h</a><a href="KapiAcici.h.html">Sonraki: KapiAcici.h</a></div><h1>KapiAcici.cpp <small>355 satır</small></h1><pre>#include "KapiAcici.h"
+
+#include "AIController.h"
+#include "EngineUtils.h"
+#include "GameFramework/Actor.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/Pawn.h"
+#include "Components/SceneComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "KizHedefSecici.h"
+#include "MyCharacter.h"
+#include "Kismet/GameplayStatics.h"
+#include "NavigationSystem.h"
+#include "UObject/UnrealType.h"
+
+namespace
+{
+	/**
+	 * Kat değiştirme dürtüsünün durumu. Üye değişken EKLEMİYORUZ: sınıf
+	 * yerleşimi değişirse Live Coding yamalayamıyor, editörü kapatıp tam
+	 * derleme gerekiyor. Bileşen başına durum bu dosya-statik haritada.
+	 */
+	struct FKatDurumu
+	{
+		double SonDurtu = 0.0;
+		double SonKatZamani = 0.0;
+		int32 SonKat = -1;
+		int32 Durtu = 0;
+	};
+	TMap&lt;TWeakObjectPtr&lt;const UActorComponent&gt;, FKatDurumu&gt; GKatDurumlari;
+
+	/** Kat numarasi (kat araligi 292 cm). Evde 1 ve 2; bodrumlu haritalarda bodrum 0. Hem kizin ortasi hem zemin noktasi icin dogru. */
+	FORCEINLINE int32 KatNo(double Z) { return FMath::FloorToInt((Z - 10.0) / 292.0); }
+	constexpr float GDurtuBekleme = 45.f;    // ayni katta bu kadar saniye kalirsa
+	constexpr float GDurtuAralik = 20.f;     // en sik bu kadar bir dene
+	constexpr float GUzakOyuncu = 1500.f;    // oyuncu bundan uzaksa (kovalamayi bozma)
+
+	/** bp_kapı Blueprint'indeki bool değişkenini yansıma ile okur. */
+	bool BoolOzellik(const AActor* A, const TCHAR* Ad, bool bVarsayilan = false)
+	{
+		if (!A)
+		{
+			return bVarsayilan;
+		}
+		if (const FBoolProperty* P = FindFProperty&lt;FBoolProperty&gt;(A-&gt;GetClass(), Ad))
+		{
+			return P-&gt;GetPropertyValue_InContainer(A);
+		}
+		return bVarsayilan;
+	}
+
+	bool KapiMi(const AActor* A)
+	{
+		// Sınıf adı "bp_kapı_C" — Türkçe harfi aramamak için önekle bak.
+		return A &amp;&amp; A-&gt;GetClass()-&gt;GetName().StartsWith(TEXT("bp_kap"));
+	}
+}
+
+UKapiAcici::UKapiAcici()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.TickGroup = TG_PostPhysics;
+}
+
+void UKapiAcici::BeginPlay()
+{
+	Super::BeginPlay();
+
+	KapilariTopla();
+
+	if (const AActor* Sahip = GetOwner())
+	{
+		OlcumKonumu = Sahip-&gt;GetActorLocation();
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("KapiAcici: %s icin %d kapi izleniyor"),
+		GetOwner() ? *GetOwner()-&gt;GetName() : TEXT("?"), Kapilar.Num());
+}
+
+void UKapiAcici::KapilariTopla()
+{
+	Kapilar.Reset();
+	UWorld* W = GetWorld();
+	if (!W)
+	{
+		return;
+	}
+	for (TActorIterator&lt;AActor&gt; It(W); It; ++It)
+	{
+		if (KapiMi(*It))
+		{
+			Kapilar.Add(*It);
+		}
+	}
+}
+
+bool UKapiAcici::KapiyiAc(AActor* Kapi)
+{
+	if (!Kapi)
+	{
+		return false;
+	}
+	// Kapı animasyonu, sesi ve navmesh güncellemesi Blueprint tarafında.
+	UFunction* Fonk = Kapi-&gt;FindFunction(TEXT("KizAc"));
+	if (!Fonk)
+	{
+		return false;
+	}
+	Kapi-&gt;ProcessEvent(Fonk, nullptr);
+
+	// Yön düzeltmesi (15.12): KizAc olayı AcilmaYonu'nu sabit bir değerle kuruyor; kapı bazen kıza doğru savrulup onu sıkıştırıyordu.
+	// Oyuncu için BP şunu yapıyor: yön = (oyuncu bakışı · kapının sağ vektörü &gt;= 0 ? +1 : -1) * AcilmaCarpani. Aynısını kızın bakış
+	// yönüyle uyguluyoruz, böylece kapı HER ZAMAN kızın baktığı tarafa (ondan uzağa) açılır. Zaman çizelgesi yönü her güncellemede
+	// okuduğu için olay dönüşünden sonra yazmak yeterli.
+	if (const AActor* Sahip = GetOwner())
+	{
+		const USceneComponent* Model = nullptr;
+		for (const UActorComponent* C : Kapi-&gt;GetComponents())
+		{
+			if (const USceneComponent* S = Cast&lt;USceneComponent&gt;(C))
+			{
+				if (S-&gt;GetName().EndsWith(TEXT("modeli"))) { Model = S; break; }   // "kapımodeli" (Türkçe harfi aramamak için sonekle)
+			}
+		}
+		const FNumericProperty* YonP = FindFProperty&lt;FNumericProperty&gt;(Kapi-&gt;GetClass(), TEXT("AcilmaYonu"));
+		const FNumericProperty* CarpP = FindFProperty&lt;FNumericProperty&gt;(Kapi-&gt;GetClass(), TEXT("AcilmaCarpani"));
+		if (Model &amp;&amp; YonP &amp;&amp; YonP-&gt;IsFloatingPoint())
+		{
+			// Bakış yönü: hareket ediyorsa gidiş yönü; durmuş/sıkışmışsa kapıya doğru (kapıya dayanmış kız kapıya bakar).
+			FVector Bakis = Sahip-&gt;GetVelocity();
+			Bakis.Z = 0.0;
+			if (Bakis.SizeSquared() &lt; 50.0 * 50.0)
+			{
+				Bakis = Kapi-&gt;GetActorLocation() - Sahip-&gt;GetActorLocation();
+				Bakis.Z = 0.0;
+			}
+			if (!Bakis.IsNearlyZero())
+			{
+				double Carpan = 1.0;
+				if (CarpP &amp;&amp; CarpP-&gt;IsFloatingPoint()) { Carpan = CarpP-&gt;GetFloatingPointPropertyValue(CarpP-&gt;ContainerPtrToValuePtr&lt;void&gt;(Kapi)); }
+				const double Isaret = FVector::DotProduct(Bakis.GetSafeNormal(), Model-&gt;GetRightVector()) &gt;= 0.0 ? 1.0 : -1.0;
+				YonP-&gt;SetFloatingPointPropertyValue(YonP-&gt;ContainerPtrToValuePtr&lt;void&gt;(Kapi), Isaret * Carpan);
+			}
+		}
+	}
+	++AcilanKapi;
+	SonKapi = Kapi-&gt;GetName();
+	UE_LOG(LogTemp, Log, TEXT("KapiAcici: kapi acildi (%s), toplam %d"), *SonKapi, AcilanKapi);
+	return true;
+}
+
+void UKapiAcici::TickComponent(float DeltaTime, ELevelTick TickType,
+	FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	AActor* Sahip = GetOwner();
+	if (!Sahip)
+	{
+		return;
+	}
+
+	Sayac += DeltaTime;
+	if (Sayac &lt; Aralik)
+	{
+		return;
+	}
+	const float Gecen = Sayac;
+	Sayac = 0.f;
+
+	const FVector Konum = Sahip-&gt;GetActorLocation();
+
+	// --- takılma takibi: bir süre boyunca ilerlemediyse yarıçapı genişlet ----
+	if (FVector::Dist2D(Konum, OlcumKonumu) &lt; TakilmaEsigi)
+	{
+		DurgunlukSuresi += Gecen;
+		if (!bTakildi &amp;&amp; DurgunlukSuresi &gt;= TakilmaSuresi)
+		{
+			bTakildi = true;
+			++TakilmaSayisi;
+		}
+	}
+	else
+	{
+		OlcumKonumu = Konum;
+		DurgunlukSuresi = 0.f;
+		bTakildi = false;
+	}
+
+	// --- kat değiştirme dürtüsü ---------------------------------------------
+	// Gezinti mantığı rastgele nokta örnekliyor; 2. kat noktaları nadiren
+	// denk geliyordu (üstüne çatının navmesh'i örneklemeleri kirletiyordu) ve
+	// kız saatlerce aynı katta kalıyordu. Oyuncu uzakta ve peşinde ses tetiği
+	// yokken, bir süredir kat değiştirmediyse DİĞER kattan ulaşılabilir bir
+	// noktaya hedef veriyoruz; merdiveni kendisi kullanıyor.
+	{
+		UWorld* W = GetWorld();
+		const double Simdi = W ? W-&gt;GetTimeSeconds() : 0.0;
+		FKatDurumu&amp; KD = GKatDurumlari.FindOrAdd(this);
+		const int32 Kat = KatNo(Konum.Z);
+		if (KD.SonKat != Kat)
+		{
+			KD.SonKat = Kat;
+			KD.SonKatZamani = Simdi;
+		}
+
+		const bool bTetikVar = BoolOzellik(Sahip, TEXT("TetikVar"));
+		// Çok oyunculu: kızın şu an hedeflediği oyuncu (yoksa oyuncu 0).
+		const UKizHedefSecici* Secici = Sahip ? Sahip-&gt;FindComponentByClass&lt;UKizHedefSecici&gt;() : nullptr;
+		const APawn* Oyuncu = Secici ? static_cast&lt;const APawn*&gt;(Secici-&gt;HedefOyuncu())
+			: (W ? UGameplayStatics::GetPlayerPawn(W, 0) : nullptr);
+		const float OyuncuMesafe = Oyuncu ? FVector::Dist(Oyuncu-&gt;GetActorLocation(), Konum) : 0.f;
+
+		if (!bTetikVar &amp;&amp; OyuncuMesafe &gt; GUzakOyuncu
+			&amp;&amp; (Simdi - KD.SonKatZamani) &gt; GDurtuBekleme
+			&amp;&amp; (Simdi - KD.SonDurtu) &gt; GDurtuAralik)
+		{
+			KD.SonDurtu = Simdi;
+			if (APawn* SahipPawn2 = Cast&lt;APawn&gt;(Sahip))
+			{
+				if (AAIController* AI2 = Cast&lt;AAIController&gt;(SahipPawn2-&gt;GetController()))
+				{
+					UNavigationSystemV1* Nav2 = UNavigationSystemV1::GetCurrent(W);
+					FNavLocation Hedef2;
+					for (int32 Deneme = 0; Deneme &lt; 24 &amp;&amp; Nav2; ++Deneme)
+					{
+						if (!Nav2-&gt;GetRandomReachablePointInRadius(Konum, 6000.f, Hedef2))
+						{
+							continue;
+						}
+						const int32 HedefKat = KatNo(Hedef2.Location.Z);
+						if (HedefKat != Kat)
+						{
+							AI2-&gt;StopMovement();
+							AI2-&gt;MoveToLocation(Hedef2.Location, 60.f, true, true, false, true, nullptr, true);
+							++KD.Durtu;
+							UE_LOG(LogTemp, Log,
+								TEXT("KapiAcici: kat durtusu #%d — kat %d -&gt; %d, hedef (%.0f, %.0f, %.0f)"),
+								KD.Durtu, Kat + 1, HedefKat + 1,
+								Hedef2.Location.X, Hedef2.Location.Y, Hedef2.Location.Z);
+							break;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	const float Menzil = bTakildi ? TakilmaYaricapi : Yaricap;
+
+	// --- en yakın uygun kapıyı aç -------------------------------------------
+	AActor* EnYakin = nullptr;
+	float EnYakinMesafe = TNumericLimits&lt;float&gt;::Max();
+
+	for (const TWeakObjectPtr&lt;AActor&gt;&amp; Zayif : Kapilar)
+	{
+		AActor* Kapi = Zayif.Get();
+		if (!Kapi)
+		{
+			continue;
+		}
+		const FVector KapiKonum = Kapi-&gt;GetActorLocation();
+		if (FMath::Abs(KapiKonum.Z - Konum.Z) &gt; KatToleransi)
+		{
+			continue;   // başka kat
+		}
+		const float Mesafe = FVector::Dist2D(KapiKonum, Konum);
+		if (Mesafe &gt; Menzil || Mesafe &gt;= EnYakinMesafe)
+		{
+			continue;
+		}
+		// Oyuncu kilidini açmış olmalı, mühürlü olmamalı, kapalı olmalı.
+		if (!BoolOzellik(Kapi, TEXT("bKilidiAcildi")) ||
+			BoolOzellik(Kapi, TEXT("bMuhurlenmis")) ||
+			BoolOzellik(Kapi, TEXT("bAcik")))
+		{
+			continue;
+		}
+		EnYakin = Kapi;
+		EnYakinMesafe = Mesafe;
+	}
+
+	if (EnYakin &amp;&amp; KapiyiAc(EnYakin))
+	{
+		// Kapı açıldı: takılma durumunu sıfırla, bir sonraki ölçüm temiz başlasın.
+		OlcumKonumu = Konum;
+		DurgunlukSuresi = 0.f;
+		bTakildi = false;
+		return;
+	}
+
+	// --- kurtarma: açılacak kapı yok ve hâlâ ilerlemiyorsa ------------------
+	if (bKurtarmaAcik &amp;&amp; DurgunlukSuresi &gt;= KurtarmaSuresi)
+	{
+		// 0) Güvenlik (25.12): kapsül çarpışması kapalı kaldıysa hiçbir yol emri işe yaramaz (PhysWalking hemen döner).
+		if (AMyCharacter* Kiz = Cast&lt;AMyCharacter&gt;(Sahip))
+		{
+			UCapsuleComponent* Kapsul = Kiz-&gt;GetCapsuleComponent();
+			if (Kiz-&gt;HasAuthority() &amp;&amp; Kapsul &amp;&amp; Kapsul-&gt;GetCollisionEnabled() == ECollisionEnabled::NoCollision
+				&amp;&amp; !Kiz-&gt;JumpscareAktifMi() &amp;&amp; !BoolOzellik(Kiz, TEXT("OyunBittiMi")))
+			{
+				Kiz-&gt;SetActorEnableCollision(true);
+				Kapsul-&gt;SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+				UE_LOG(LogTemp, Warning, TEXT("KapiAcici: kizin carpismasi kapali kalmisti, acildi"));
+			}
+		}
+
+		// 1) BP'nin gezinti çıpasını sıfırla (Hayalet/gezinti modunda işe yarar).
+		if (FIntProperty* GezintiOzellik = FindFProperty&lt;FIntProperty&gt;(Sahip-&gt;GetClass(), TEXT("GezintiSayaci")))
+		{
+			// BP kuralı: GezintiSayaci &gt;= 3 olunca yeni gezinti çıpası seçilir.
+			GezintiOzellik-&gt;SetPropertyValue_InContainer(Sahip, 99);
+		}
+
+		// 2) MODDAN BAĞIMSIZ gerçek kurtarma: AIController'a doğrudan yeni hedef
+		//    ver. Kovalama modlarında (Agresif/Takipçi) BP'nin gezinti mantığı hiç
+		//    çalışmadığı için yalnızca çıpa sıfırlamak etkisizdi — PIE'de 37
+		//    saniyelik duruşlar böyle oluşuyordu (merdiven sahanlığı).
+		FString Nereye = TEXT("hedef bulunamadi");
+		if (APawn* SahipPawn = Cast&lt;APawn&gt;(Sahip))
+		{
+			if (AAIController* AI = Cast&lt;AAIController&gt;(SahipPawn-&gt;GetController()))
+			{
+				UNavigationSystemV1* Nav = UNavigationSystemV1::GetCurrent(GetWorld());
+				FNavLocation Hedef;
+				bool bBulundu = false;
+				const float Yaricaplar[3] = { 700.f, 1600.f, 3200.f };
+				for (float R : Yaricaplar)
+				{
+					if (Nav &amp;&amp; Nav-&gt;GetRandomReachablePointInRadius(Konum, R, Hedef)
+						&amp;&amp; FVector::Dist2D(Hedef.Location, Konum) &gt; 250.f)
+					{
+						bBulundu = true;
+						break;
+					}
+				}
+				AI-&gt;StopMovement();
+				if (bBulundu)
+				{
+					AI-&gt;MoveToLocation(Hedef.Location, 50.f, true, true, false, true, nullptr, true);
+					Nereye = FString::Printf(TEXT("(%.0f, %.0f) %.0f birim"),
+						Hedef.Location.X, Hedef.Location.Y, FVector::Dist2D(Hedef.Location, Konum));
+				}
+			}
+		}
+
+		++KurtarmaSayisi;
+		UE_LOG(LogTemp, Log, TEXT("KapiAcici: kurtarma #%d — %.0f s durgun (%.0f, %.0f, %.0f) -&gt; %s"),
+			KurtarmaSayisi, DurgunlukSuresi, Konum.X, Konum.Y, Konum.Z, *Nereye);
+
+		OlcumKonumu = Konum;
+		DurgunlukSuresi = 0.f;
+		bTakildi = false;
+	}
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KameraHissi.h.html">Önceki: KameraHissi.h</a><a href="KapiAcici.h.html">Sonraki: KapiAcici.h</a></div></main></body></html>

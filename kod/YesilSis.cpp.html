@@ -1,0 +1,417 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>YesilSis.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="YesilIsikYonetici.h.html">Önceki: YesilIsikYonetici.h</a><a href="YesilSis.h.html">Sonraki: YesilSis.h</a></div><h1>YesilSis.cpp <small>417 satır</small></h1><pre>#include "YesilSis.h"
+
+#include "Camera/PlayerCameraManager.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Scalability.h"
+
+namespace
+{
+	TAutoConsoleVariable&lt;float&gt; CVarSisYakin(TEXT("mahzen.Sis.YakinMesafe"), 200.f,
+		TEXT("Kameraya bu mesafeden (cm) yakin sis puflari yumusakca kaybolur; onu bos kalir. 0 = kapali."));
+	TAutoConsoleVariable&lt;float&gt; CVarSisGorus(TEXT("mahzen.Sis.GorusMesafe"), 3200.f,
+		TEXT("Kamera sis merkezinden bu mesafeden (cm) uzaktaysa sis cizilmez ve benzetimi durur (zaman cizelgesi akmaya devam eder). 0 = kapali."));
+	TAutoConsoleVariable&lt;float&gt; CVarSisSimMesafe(TEXT("mahzen.Sis.SimMesafe"), 1600.f,
+		TEXT("Bu mesafeden uzakta VE ekranda gorunmuyorsa benzetim durur; yaklasinca/gorununce kaldigi yerden devam eder."));
+
+	// Renkler (sRGB): parlak cekirdek #8CFF1A, orta ton #3FBF0F, golge #0E4A08 — sari-yesil limon (nane degil).
+	const FColor KolorKoyu(0x0E, 0x4A, 0x08);
+	const FColor KolorOrta(0x3F, 0xBF, 0x0F);
+	const FColor KolorAcik(0x8C, 0xFF, 0x1A);
+
+	float SisYumusakAdim(float A, float B, float X)
+	{
+		const float T = FMath::Clamp((X - A) / FMath::Max(1e-4f, B - A), 0.f, 1.f);
+		return T * T * (3.f - 2.f * T);
+	}
+
+	/** Anahtar noktalar arasında yumuşak geçişli parçalı eğri. Tn = 16 sn'lik normalize zaman. */
+	float YogunlukEgrisi(float Tn)
+	{
+		static const float Zm[] = { 0.f, 2.f, 4.f, 6.f, 8.f, 12.f, 16.f };
+		static const float Yg[] = { 0.02f, 0.02f, 0.85f, 1.00f, 0.95f, 0.55f, 0.15f };
+		if (Tn &lt;= Zm[0]) { return Yg[0]; }
+		for (int32 i = 1; i &lt; UE_ARRAY_COUNT(Zm); ++i)
+		{
+			if (Tn &lt; Zm[i]) { return FMath::Lerp(Yg[i - 1], Yg[i], SisYumusakAdim(Zm[i - 1], Zm[i], Tn)); }
+		}
+		return Yg[UE_ARRAY_COUNT(Yg) - 1];
+	}
+
+	/** Sis kütlesinin üst sınırı (cm, boyut 1): tavandan sarkar, sonra bel hizasına çöker. */
+	float UstSinir(float Tn)
+	{
+		if (Tn &lt;= 6.f) { return 270.f; }
+		if (Tn &lt;= 12.f) { return FMath::Lerp(270.f, 130.f, SisYumusakAdim(6.f, 12.f, Tn)); }
+		if (Tn &lt;= 16.f) { return FMath::Lerp(130.f, 105.f, SisYumusakAdim(12.f, 16.f, Tn)); }
+		return 105.f;
+	}
+
+	/** Hedef dikey hız (cm/sn): sarkma, çökme, durulma. */
+	float DikeyHiz(float Tn)
+	{
+		if (Tn &lt; 2.f) { return 0.f; }
+		if (Tn &lt; 8.f) { return -20.f * SisYumusakAdim(2.f, 4.f, Tn); }
+		if (Tn &lt; 12.f) { return FMath::Lerp(-20.f, -45.f, SisYumusakAdim(8.f, 12.f, Tn)); }
+		if (Tn &lt; 16.f) { return FMath::Lerp(-45.f, 0.f, SisYumusakAdim(12.f, 16.f, Tn)); }
+		return 0.f;
+	}
+
+	// ---- Konsol komutları ----
+	void SisBaslatKomutu(const TArray&lt;FString&gt;&amp; Args, UWorld* Dunya)
+	{
+		if (!Dunya) { return; }
+		APawn* Oyuncu = UGameplayStatics::GetPlayerPawn(Dunya, 0);
+		APlayerController* PC = UGameplayStatics::GetPlayerController(Dunya, 0);
+		if (!Oyuncu || !PC)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("mahzen.SisBaslat: oyuncu yok (oyun baslamis olmali)"));
+			return;
+		}
+		FRotator Bakis = PC-&gt;GetControlRotation();
+		Bakis.Pitch = 0.f; Bakis.Roll = 0.f;
+		FVector Yer = Oyuncu-&gt;GetActorLocation() + Bakis.Vector() * 200.f;
+		FHitResult Vur;
+		FCollisionQueryParams Prm(SCENE_QUERY_STAT(YesilSisZemin), false, Oyuncu);
+		if (Dunya-&gt;LineTraceSingleByChannel(Vur, Yer, Yer - FVector(0.f, 0.f, 400.f), ECC_Visibility, Prm)) { Yer = Vur.ImpactPoint; }
+		else { Yer.Z -= 90.f; }
+
+		AYesilSis* Sis = nullptr;
+		for (TActorIterator&lt;AYesilSis&gt; It(Dunya); It; ++It) { Sis = *It; break; }
+		if (!Sis)
+		{
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			Sis = Dunya-&gt;SpawnActorDeferred&lt;AYesilSis&gt;(AYesilSis::StaticClass(), FTransform(Yer), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			if (!Sis) { return; }
+			Sis-&gt;bBaslangictaAcik = false;   // komutla başlatılan giriş animasyonuyla açılır
+			Sis-&gt;bKomutlaUretildi = true;
+			Sis-&gt;FinishSpawning(FTransform(Yer));
+		}
+		else
+		{
+			Sis-&gt;SetActorLocation(Yer);
+		}
+		Sis-&gt;SisiBaslat(true);
+		UE_LOG(LogTemp, Log, TEXT("mahzen.SisBaslat: yesil sis (%s) %s konumunda giris animasyonuyla basladi"), *Sis-&gt;GetName(), *Yer.ToString());
+	}
+
+	void SisTemizleKomutu(const TArray&lt;FString&gt;&amp; Args, UWorld* Dunya)
+	{
+		if (!Dunya) { return; }
+		float Sure = 4.f;
+		if (Args.Num() &gt; 0) { Sure = FMath::Clamp(FCString::Atof(*Args[0]), 0.5f, 30.f); }
+		int32 N = 0;
+		for (TActorIterator&lt;AYesilSis&gt; It(Dunya); It; ++It) { It-&gt;SisiTemizle(Sure); ++N; }
+		UE_LOG(LogTemp, Log, TEXT("mahzen.SisTemizle: %d yesil sis %.1f sn'de kapaniyor"), N, Sure);
+	}
+
+	void SisDurumKomutu(const TArray&lt;FString&gt;&amp; Args, UWorld* Dunya)
+	{
+		if (!Dunya) { return; }
+		int32 N = 0;
+		for (TActorIterator&lt;AYesilSis&gt; It(Dunya); It; ++It)
+		{
+			++N;
+			const FString Satir = FString::Printf(TEXT("YesilSis %s: acik=%d kalici=%d t=%.1f sn yog=%.2f aktif=%d/%d"),
+				*It-&gt;GetName(), It-&gt;SisAcikMi() ? 1 : 0, It-&gt;KalicidaMi() ? 1 : 0, It-&gt;GecenSaniye(), It-&gt;SuAnkiYogunluk(), It-&gt;AktifSayisi(), It-&gt;HavuzBoyutu());
+			UE_LOG(LogTemp, Log, TEXT("%s"), *Satir);
+			if (GEngine) { GEngine-&gt;AddOnScreenDebugMessage(-1, 6.f, FColor::Green, Satir); }
+		}
+		if (N == 0) { UE_LOG(LogTemp, Log, TEXT("mahzen.SisDurum: sahnede yesil sis yok")); }
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs CmdSisBaslat(TEXT("mahzen.SisBaslat"),
+		TEXT("Oyuncunun 2 metre onunde yesil sisi giris animasyonuyla baslatir."), FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&amp;SisBaslatKomutu));
+	FAutoConsoleCommandWithWorldAndArgs CmdSisTemizle(TEXT("mahzen.SisTemizle"),
+		TEXT("Yesil sisi yavasca (varsayilan 4 sn) seffaflastirip kapatir. Kalici hali kaldirmanin TEK yolu."), FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&amp;SisTemizleKomutu));
+	FAutoConsoleCommandWithWorldAndArgs CmdSisDurum(TEXT("mahzen.SisDurum"),
+		TEXT("Yesil sis durumunu (zaman, yogunluk, parcacik sayisi) yazar."), FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&amp;SisDurumKomutu));
+}
+
+AYesilSis::AYesilSis()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	SetReplicates(false);   // yalnız görüntü: ağa dokunmaz
+	SetCanBeDamaged(false);
+
+	Sprite = CreateDefaultSubobject&lt;UInstancedStaticMeshComponent&gt;(TEXT("Sprite"));
+	SetRootComponent(Sprite);
+	Sprite-&gt;SetMobility(EComponentMobility::Movable);
+	Sprite-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Sprite-&gt;SetGenerateOverlapEvents(false);
+	Sprite-&gt;SetCastShadow(false);
+	Sprite-&gt;bAffectDynamicIndirectLighting = false;
+	Sprite-&gt;bAffectDistanceFieldLighting = false;
+	Sprite-&gt;SetCanEverAffectNavigation(false);
+	Sprite-&gt;NumCustomDataFloats = 0;
+}
+
+void AYesilSis::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		SetActorTickEnabled(false);
+		return;
+	}
+
+	const bool bDusukKalite = Scalability::GetQualityLevels().EffectsQuality &lt;= 1;
+	NZirve = bDusukKalite ? 225 : 450;
+	NKalici = bDusukKalite ? 65 : 130;
+
+	if (UStaticMesh* Duzlem = LoadObject&lt;UStaticMesh&gt;(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))
+	{
+		Sprite-&gt;SetStaticMesh(Duzlem);
+	}
+	if (UMaterialInterface* Mat = LoadObject&lt;UMaterialInterface&gt;(nullptr, TEXT("/Game/Lanet/M_YesilDuman.M_YesilDuman")))
+	{
+		Sprite-&gt;SetMaterial(0, Mat);
+		if (UMaterialInstanceDynamic* MID = Sprite-&gt;CreateDynamicMaterialInstance(0, Mat))
+		{
+			MID-&gt;SetVectorParameterValue(TEXT("RenkKoyu"), FLinearColor::FromSRGBColor(KolorKoyu));
+			MID-&gt;SetVectorParameterValue(TEXT("RenkOrta"), FLinearColor::FromSRGBColor(KolorOrta));
+			MID-&gt;SetVectorParameterValue(TEXT("RenkAcik"), FLinearColor::FromSRGBColor(KolorAcik));
+			MID-&gt;SetScalarParameterValue(TEXT("Parlama"), Parlama);
+			MID-&gt;SetScalarParameterValue(TEXT("Yogunluk"), 0.f);
+		}
+	}
+
+	// Sabit havuz: hiçbir zaman büyümez (bellek şişmez); ölü örnekler görünmez küçük boyutta durur.
+	Puflar.SetNum(NZirve);
+	const FVector Gizli = GetActorLocation();
+	for (int32 i = 0; i &lt; NZirve; ++i)
+	{
+		Sprite-&gt;AddInstance(FTransform(FRotator::ZeroRotator, Gizli, FVector(0.001f)), true);
+	}
+
+	if (bBaslangictaAcik) { SisiBaslat(false); }
+	else { bAktif = false; SetActorTickEnabled(false); }
+}
+
+int32 AYesilSis::AktifSayisi() const
+{
+	int32 N = 0;
+	for (const FPuf&amp; P : Puflar) { if (P.Omur &gt; 0.f) { ++N; } }
+	return N;
+}
+
+void AYesilSis::SisiBaslat(bool bGiris)
+{
+	bAktif = true;
+	bSonlaniyor = false;
+	SonlanmaT = 0.f;
+	SetActorTickEnabled(true);
+	SetActorHiddenInGame(false);
+	if (Puflar.Num() == 0) { return; }
+	DogumBirikimi = 0.f;
+	if (bGiris)
+	{
+		GecenSure = 0.f;
+		for (FPuf&amp; P : Puflar) { P.Omur = 0.f; }
+		Yog = YogunlukEgrisi(0.f);
+	}
+	else
+	{
+		GecenSure = FMath::Max(GelisSuresi, 1.f);   // doğrudan kalıcı hâl: giriş animasyonu oynamaz
+		Yog = YogunlukEgrisi(16.f);
+		PuflariTohumla();
+	}
+}
+
+void AYesilSis::SisiTemizle(float Sure)
+{
+	if (!bAktif) { return; }
+	bSonlaniyor = true;
+	SonlanmaT = 0.f;
+	SonlanmaSure = FMath::Clamp(Sure, 0.5f, 30.f);
+}
+
+void AYesilSis::PuflariTohumla()
+{
+	for (int32 i = 0; i &lt; Puflar.Num(); ++i)
+	{
+		if (i &lt; NKalici) { YeniPuf(Puflar[i], 16.f, true); }
+		else { Puflar[i].Omur = 0.f; }
+	}
+}
+
+void AYesilSis::HepsiniGizle()
+{
+	const FVector Gizli = GetActorLocation();
+	const int32 Son = Puflar.Num() - 1;
+	for (int32 i = 0; i &lt; Puflar.Num(); ++i)
+	{
+		Puflar[i].Omur = 0.f;
+		Sprite-&gt;UpdateInstanceTransform(i, FTransform(FRotator::ZeroRotator, Gizli, FVector(0.001f)), true, i == Son, true);
+	}
+}
+
+void AYesilSis::Kapat()
+{
+	HepsiniGizle();
+	bAktif = false;
+	bSonlaniyor = false;
+	SetActorHiddenInGame(true);
+	SetActorTickEnabled(false);
+	if (bKomutlaUretildi) { Destroy(); }
+}
+
+void AYesilSis::YeniPuf(FPuf&amp; P, float Tn, bool bRastgeleYas)
+{
+	const float Yaricap = 320.f * Boyut;
+	const float Aci = FMath::FRand() * 6.2832f;
+	const float Mesafe = Yaricap * FMath::Sqrt(FMath::FRand());
+	const FVector Merkez = GetActorLocation();
+	const float Ust = UstSinir(Tn) * Boyut;
+	// Erken evrede kütle tavanda toplanır (sarkar), sonra aşağı doğru dağılır.
+	const float Z = (Tn &lt; 8.f) ? Ust * FMath::FRandRange(0.55f, 1.f) : Ust * FMath::Pow(FMath::FRand(), 1.4f);
+	P.Konum = Merkez + FVector(FMath::Cos(Aci) * Mesafe, FMath::Sin(Aci) * Mesafe, FMath::Max(Z, 4.f));
+	P.Hiz = FVector(FMath::FRandRange(-10.f, 10.f), FMath::FRandRange(-10.f, 10.f), DikeyHiz(Tn));
+	P.Omur = (Tn &lt; 12.f) ? FMath::FRandRange(5.f, 8.f) : FMath::FRandRange(8.f, 13.f);
+	P.Yas = bRastgeleYas ? FMath::FRand() * P.Omur : 0.f;
+	P.R0 = FMath::FRandRange(70.f, 110.f) * Boyut;
+	P.Roll = FMath::FRandRange(0.f, 360.f);
+	P.Donme = FMath::FRandRange(-6.f, 6.f);
+	P.Tohum = FMath::FRand() * 100.f;
+}
+
+void AYesilSis::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	UWorld* Dunya = GetWorld();
+	if (!Dunya || Puflar.Num() == 0 || !bAktif) { return; }
+	Dt = FMath::Min(Dt, 0.1f);
+	Zaman += Dt;
+	GecenSure += Dt;   // kalıcı hâlde de akar ama eğri 16. saniyeden sonra sabit; sınırsız büyüyen hiçbir şey yok (float 24 bit: günlerce güvenli)
+	if (GecenSure &gt; 1.0e6f) { GecenSure = FMath::Max(GelisSuresi, 16.f) + 1.f; }
+
+	const float Tn = FMath::Min(GecenSure * 16.f / FMath::Max(GelisSuresi, 1.f), 16.f);
+
+	float Sonl = 1.f;
+	if (bSonlaniyor)
+	{
+		SonlanmaT += Dt;
+		Sonl = 1.f - SisYumusakAdim(0.f, SonlanmaSure, SonlanmaT);
+		if (SonlanmaT &gt;= SonlanmaSure) { Kapat(); return; }
+	}
+	Yog = YogunlukEgrisi(Tn) * Sonl;
+
+	FVector KameraKonum = GetActorLocation() + FVector(0.f, 0.f, 160.f);
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(Dunya, 0))
+	{
+		if (PC-&gt;PlayerCameraManager) { KameraKonum = PC-&gt;PlayerCameraManager-&gt;GetCameraLocation(); }
+	}
+
+	// Performans: uzaktaysa çizme + benzetimi durdur; zaman çizelgesi akar, yaklaşınca kaldığı yerden devam eder.
+	{
+		const float Gorus = CVarSisGorus.GetValueOnGameThread();
+		const float SimM = CVarSisSimMesafe.GetValueOnGameThread();
+		const float Uzak = FVector::Dist(KameraKonum, GetActorLocation()) - 320.f * Boyut;
+		if (Gorus &gt; 0.f)
+		{
+			const bool bCokUzak = Uzak &gt; Gorus;
+			if (Sprite-&gt;IsVisible() == bCokUzak) { Sprite-&gt;SetVisibility(!bCokUzak); }
+			if (bCokUzak) { return; }
+		}
+		else if (!Sprite-&gt;IsVisible()) { Sprite-&gt;SetVisibility(true); }
+		if (SimM &gt; 0.f &amp;&amp; Uzak &gt; SimM &amp;&amp; !Sprite-&gt;WasRecentlyRendered(0.5f)) { return; }
+	}
+
+	if (UMaterialInstanceDynamic* MID = Cast&lt;UMaterialInstanceDynamic&gt;(Sprite-&gt;GetMaterial(0)))
+	{
+		const float Doluluk = FMath::Clamp(Yog * 1.4f, 0.f, 1.f);   // kalıcıda (0.15) ~0.21: ince ve sönük
+		MID-&gt;SetScalarParameterValue(TEXT("Yogunluk"), Yogunluk * Doluluk);
+		MID-&gt;SetScalarParameterValue(TEXT("Parlama"), Parlama * (0.5f + 0.5f * FMath::Clamp(Yog, 0.f, 1.f)));
+		MID-&gt;SetScalarParameterValue(TEXT("Nefes"), 0.5f + 0.5f * FMath::Sin(Zaman * 0.9f));
+	}
+
+	// Hedef parçacık sayısı: kalıcıda NKalici, zirvede NZirve; çok seyrekken orantılı az.
+	const float YogRel = FMath::Clamp((Yog - 0.15f) / 0.85f, 0.f, 1.f);
+	const float Hedef = (Yog &lt; 0.15f) ? NKalici * (Yog / 0.15f) : FMath::Lerp((float)NKalici, (float)NZirve, YogRel);
+	const int32 Aktif0 = AktifSayisi();
+	int32 Hak = FMath::Clamp(FMath::CeilToInt(Hedef) - Aktif0, 0, 14);
+	for (int32 i = 0; i &lt; Puflar.Num() &amp;&amp; Hak &gt; 0; ++i)
+	{
+		if (Puflar[i].Omur &gt; 0.f) { continue; }
+		YeniPuf(Puflar[i], Tn, false);
+		--Hak;
+	}
+	// Hedefin üstündeyse (seyrelme evresi) parçacıklar daha hızlı yaşlanıp söner: sayı havuzu aşmaz, görüntü bozulmaz.
+	const float Fazla = Hedef &gt; 1.f ? FMath::Clamp((Aktif0 - Hedef) / Hedef, 0.f, 1.5f) : 1.5f;
+	const float YasHizi = 1.f + Fazla * 1.5f;
+
+	const float Yaricap = 320.f * Boyut;
+	const float Ust = UstSinir(Tn) * Boyut;
+	const float SabitKat = SisYumusakAdim(8.f, 16.f, Tn);
+	const float Yakin = CVarSisYakin.GetValueOnGameThread();
+	const FVector Merkez = GetActorLocation();
+	const int32 Son = Puflar.Num() - 1;
+
+	for (int32 i = 0; i &lt; Puflar.Num(); ++i)
+	{
+		FPuf&amp; P = Puflar[i];
+		const bool bSon = (i == Son);
+		if (P.Omur &lt;= 0.f)
+		{
+			Sprite-&gt;UpdateInstanceTransform(i, FTransform(FRotator::ZeroRotator, Merkez, FVector(0.001f)), true, bSon, true);
+			continue;
+		}
+		P.Yas += Dt * YasHizi;
+		if (P.Yas &gt;= P.Omur)
+		{
+			P.Omur = 0.f;
+			Sprite-&gt;UpdateInstanceTransform(i, FTransform(FRotator::ZeroRotator, Merkez, FVector(0.001f)), true, bSon, true);
+			continue;
+		}
+
+		// Yatay: yavaş, tutarlı kıvrılan akıntı (kalıcıda daha sakin) + hafif türbülans
+		const FVector Q = P.Konum * 0.012f + FVector(P.Tohum, Zaman * 0.2f, Zaman * 0.15f);
+		FVector Ivme(FMath::PerlinNoise3D(Q) * 14.f, FMath::PerlinNoise3D(Q + FVector(31.7f, 12.3f, 7.1f)) * 14.f, 0.f);
+		const float Aci2 = FMath::PerlinNoise3D(P.Konum * 0.004f + FVector(0.f, 0.f, Zaman * 0.06f)) * 6.2832f * 1.6f;
+		const float Kv = FMath::Lerp(50.f, 16.f, SabitKat);
+		Ivme.X += FMath::Cos(Aci2) * Kv;
+		Ivme.Y += FMath::Sin(Aci2) * Kv;
+		FVector2D Yat(P.Konum.X - Merkez.X, P.Konum.Y - Merkez.Y);
+		const float Dis = Yat.Size();
+		if (Dis &gt; Yaricap) { const FVector2D Yon = Yat / Dis; Ivme.X -= Yon.X * (Dis - Yaricap) * 0.8f; Ivme.Y -= Yon.Y * (Dis - Yaricap) * 0.8f; }
+		P.Hiz.X += Ivme.X * Dt;
+		P.Hiz.Y += Ivme.Y * Dt;
+		P.Hiz.X *= FMath::Exp(-0.8f * Dt);
+		P.Hiz.Y *= FMath::Exp(-0.8f * Dt);
+
+		// Dikey: sarkma/çökme hedef hızına yaklaşır; kalıcıda hafif yükselip alçalır ve [zemin, bel hizası] aralığında kalır.
+		float Vh = DikeyHiz(Tn) + SabitKat * 5.f * FMath::Sin(Zaman * 0.25f + P.Tohum);
+		const float Zr = P.Konum.Z - Merkez.Z;
+		if (Zr &gt; Ust) { Vh -= (Zr - Ust) * 0.6f; }
+		if (Zr &lt; 6.f) { Vh += (6.f - Zr) * 0.8f + 4.f; }
+		P.Hiz.Z += (Vh - P.Hiz.Z) * FMath::Min(1.f, 1.5f * Dt);
+		P.Konum += P.Hiz * Dt;
+		P.Roll += P.Donme * Dt;
+
+		const float U = P.Yas / P.Omur;
+		const float R = P.R0 * FMath::Lerp(1.f, 1.6f, SisYumusakAdim(0.f, 1.f, U));
+		const float Gir = FMath::Clamp(P.Yas / 1.2f, 0.f, 1.f);
+		const float Cik = FMath::Clamp((P.Omur - P.Yas) / (0.4f * P.Omur), 0.f, 1.f);
+		const float Alfa = Gir * SisYumusakAdim(0.f, 1.f, Cik) * Sonl;
+
+		const FVector KameraYon = (KameraKonum - P.Konum).GetSafeNormal();
+		const FQuat Don = FRotationMatrix::MakeFromZ(KameraYon).ToQuat() * FQuat(FVector(0.f, 0.f, 1.f), FMath::DegreesToRadians(P.Roll));
+		// Kameranın hemen önündeki puflar kaybolur: oyuncunun önü ve HUD'u kapanmaz (0.4*Yakın'da sıfır, Yakın'da tam)
+		const float YakinKat = Yakin &gt; 1.f ? SisYumusakAdim(Yakin * 0.4f, Yakin, FVector::Dist(KameraKonum, P.Konum)) : 1.f;
+		const float Olcek = R * 2.8f * FMath::Pow(Alfa * YakinKat, 0.5f) / 100.f;
+		Sprite-&gt;UpdateInstanceTransform(i, FTransform(Don, P.Konum, FVector(Olcek, Olcek, 1.f)), true, bSon, true);
+	}
+	Sprite-&gt;UpdateBounds();
+	Sprite-&gt;MarkRenderTransformDirty();
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="YesilIsikYonetici.h.html">Önceki: YesilIsikYonetici.h</a><a href="YesilSis.h.html">Sonraki: YesilSis.h</a></div></main></body></html>

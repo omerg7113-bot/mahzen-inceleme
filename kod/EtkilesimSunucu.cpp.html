@@ -1,0 +1,1924 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>EtkilesimSunucu.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="EtkilesimIpucuHUD.h.html">Önceki: EtkilesimIpucuHUD.h</a><a href="EtkilesimSunucu.h.html">Sonraki: EtkilesimSunucu.h</a></div><h1>EtkilesimSunucu.cpp <small>1924 satır</small></h1><pre>#include "EtkilesimSunucu.h"
+#include "EtkilesimIpucuHUD.h"
+#include "CanSistemi.h"
+#include "DisMekanYonetici.h"
+
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Actor.h"
+#include "GameFramework/Pawn.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/OutputDeviceNull.h"
+#include "HAL/IConsoleManager.h"
+#include "Blueprint/UserWidget.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Camera/CameraComponent.h"
+#include "Containers/Ticker.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "TimerManager.h"
+#include "UObject/UnrealType.h"
+#include "MyCharacter.h"
+#include "AnahtarDagitici.h"
+#include "MobilyaYoneticisi.h"
+#include "Asansor.h"
+#include "KarakolDava.h"
+#include "GorevSistemi.h"
+#include "Components/PrimitiveComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "AudioFunctionLibrary.h"
+#include "FenerPili.h"
+#include "ElBileseni.h"
+#include "EnvanterEkrani.h"
+#include "LanetSistemi.h"
+#include "OyunDestek.h"
+#include "EsyaEsitleyici.h"
+#include "Engine/GameInstance.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Text/STextBlock.h"
+
+namespace
+{
+	/** Çakmak şartı: 1 iken buhurdanı yakıp odayı mühürlemek için çantada çakmak gerekir (mühürleme olunca tüketilir).
+	 *  Çakmak eşyası haritaya konana kadar 0 kalmalı, yoksa hiçbir oda mühürlenemez. */
+	TAutoConsoleVariable&lt;int32&gt; CVarLanetCakmakSart(TEXT("mahzen.Lanet.CakmakSart"), 1,
+		TEXT("1: odayi muhurlemek icin cantada cakmak gerekir (yanan buhurdan), 0: gerekmez."), ECVF_Default);
+
+	bool CakmakAdiMi(const FString&amp; Ad)
+	{
+		// "Çakmak Gazı" çakmak sayılmaz (yakıt eşyası).
+	if (Ad.Contains(TEXT("gaz"), ESearchCase::IgnoreCase))
+	{
+		return false;
+	}
+	return Ad.Contains(TEXT("akmak"), ESearchCase::IgnoreCase);
+	}
+
+	constexpr int32 CAKMAK_YAKIT = 4;   // bir çakmak dolu iken kaç buhurdan yakar
+
+	/** Çakmağın yakıtı adın içinde: "Çakmak" = dolu (4), "Çakmak (3)" = 3, "Çakmak (0)" = boş. */
+	int32 CakmakYakiti(const FString&amp; Ad)
+	{
+		int32 A = INDEX_NONE;
+		if (!Ad.FindChar(TEXT('('), A)) { return CAKMAK_YAKIT; }
+		return FMath::Clamp(FCString::Atoi(*Ad.Mid(A + 1)), 0, CAKMAK_YAKIT);
+	}
+
+	FString CakmakAdiYap(int32 Yakit)
+	{
+		return Yakit &gt;= CAKMAK_YAKIT ? FString(TEXT("Çakmak")) : FString::Printf(TEXT("Çakmak (%d)"), FMath::Max(0, Yakit));
+	}
+
+	/** Yakıtı olan bir çakmak var mı (boş çakmak yakmaya yetmez). */
+	bool CantadaCakmakVar(const APawn* Pawn)
+	{
+		for (const FString&amp; Ad : UEtkilesimSunucu::CantaOku(Pawn))
+		{
+			if (CakmakAdiMi(Ad) &amp;&amp; CakmakYakiti(Ad) &gt; 0) { return true; }
+		}
+		return false;
+	}
+
+	/** Yakıtı olan ilk çakmaktan 1 yakıt düşer (yalnız sunucuda; çakmak çantada kalır, boşalınca "Çakmak (0)"). */
+	void CakmakTuket(APawn* Pawn)
+	{
+		FArrayProperty* Dizi = UEtkilesimSunucu::CantaOzelligi(Pawn);
+		if (!Pawn || !Dizi) { return; }
+		const FStrProperty* Ic = CastField&lt;FStrProperty&gt;(Dizi-&gt;Inner);
+		FScriptArrayHelper Y(Dizi, Dizi-&gt;ContainerPtrToValuePtr&lt;void&gt;(Pawn));
+		for (int32 i = 0; i &lt; Y.Num(); ++i)
+		{
+			const FString Ad = Ic-&gt;GetPropertyValue(Y.GetRawPtr(i));
+			if (CakmakAdiMi(Ad) &amp;&amp; CakmakYakiti(Ad) &gt; 0)
+			{
+				const int32 Yeni = CakmakYakiti(Ad) - 1;
+				Ic-&gt;SetPropertyValue(Y.GetRawPtr(i), CakmakAdiYap(Yeni));
+				UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: cakmak yakildi (%s) kalan yakit %d"), *Pawn-&gt;GetName(), Yeni);
+				return;
+			}
+		}
+	}
+
+	/** Çantadaki ilk "Ad" (tam eşleşme) girdisini siler; bulunduysa true. */
+	bool CantaIlkiniSil(APawn* Pawn, const FString&amp; Ad)
+	{
+		FArrayProperty* Dizi = UEtkilesimSunucu::CantaOzelligi(Pawn);
+		if (!Pawn || !Dizi) { return false; }
+		const FStrProperty* Ic = CastField&lt;FStrProperty&gt;(Dizi-&gt;Inner);
+		FScriptArrayHelper Y(Dizi, Dizi-&gt;ContainerPtrToValuePtr&lt;void&gt;(Pawn));
+		for (int32 i = 0; i &lt; Y.Num(); ++i)
+		{
+			if (Ic-&gt;GetPropertyValue(Y.GetRawPtr(i)) == Ad)
+			{
+				Y.RemoveValues(i);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Çantadaki en az dolu çakmağın (yakıtı &lt; 4) dizi indeksi ve yakıtı; yoksa INDEX_NONE. */
+	int32 EnBosCakmak(APawn* Pawn, int32&amp; YakitSon)
+	{
+		FArrayProperty* Dizi = UEtkilesimSunucu::CantaOzelligi(Pawn);
+		YakitSon = CAKMAK_YAKIT;
+		if (!Pawn || !Dizi) { return INDEX_NONE; }
+		const FStrProperty* Ic = CastField&lt;FStrProperty&gt;(Dizi-&gt;Inner);
+		FScriptArrayHelper Y(Dizi, Dizi-&gt;ContainerPtrToValuePtr&lt;void&gt;(Pawn));
+		int32 En = INDEX_NONE;
+		for (int32 i = 0; i &lt; Y.Num(); ++i)
+		{
+			const FString Ad = Ic-&gt;GetPropertyValue(Y.GetRawPtr(i));
+			if (CakmakAdiMi(Ad) &amp;&amp; CakmakYakiti(Ad) &lt; YakitSon) { En = i; YakitSon = CakmakYakiti(Ad); }
+		}
+		return En;
+	}
+
+	void CantaSatiriYaz(APawn* Pawn, int32 Indeks, const FString&amp; Yeni)
+	{
+		FArrayProperty* Dizi = UEtkilesimSunucu::CantaOzelligi(Pawn);
+		if (!Pawn || !Dizi) { return; }
+		const FStrProperty* Ic = CastField&lt;FStrProperty&gt;(Dizi-&gt;Inner);
+		FScriptArrayHelper Y(Dizi, Dizi-&gt;ContainerPtrToValuePtr&lt;void&gt;(Pawn));
+		if (Y.IsValidIndex(Indeks)) { Ic-&gt;SetPropertyValue(Y.GetRawPtr(Indeks), Yeni); }
+	}
+
+	/** Ekranda kalmış "İZLEYİCİ" etiketi (oyun yeniden başlayınca temizlenir). */
+	TWeakPtr&lt;SWidget&gt; GIzleyiciEtiketi;
+
+	/** "CAN 1 / 2" göstergesi (ilk can gidince belirir, oyun yeniden başlayınca temizlenir). */
+	TWeakPtr&lt;SWidget&gt; GCanEtiketi;
+
+	void EtiketiKaldir(TWeakPtr&lt;SWidget&gt;&amp; Etiket)
+	{
+		if (TSharedPtr&lt;SWidget&gt; Eski = Etiket.Pin())
+		{
+			if (GEngine &amp;&amp; GEngine-&gt;GameViewport)
+			{
+				GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(Eski.ToSharedRef());
+			}
+		}
+		Etiket.Reset();
+	}
+
+	/** Oyuncunun taşıyıp bırakabildiği eşya aktörü: anahtar (bm_key) ya da mühür (neckale). */
+	bool EsyaAktoruMu(const AActor* A)
+	{
+		if (!A)
+		{
+			return false;
+		}
+		const FString Ad = A-&gt;GetClass()-&gt;GetName();
+		return Ad.StartsWith(TEXT("bm_key")) || Ad.StartsWith(TEXT("neckale"));
+	}
+
+	/** Blueprint'teki `real` (double ya da float) değişkenini okur. */
+	double RealOku(const UObject* Nesne, const TCHAR* Ad, double Varsayilan)
+	{
+		const FNumericProperty* P = CastField&lt;FNumericProperty&gt;(Nesne-&gt;GetClass()-&gt;FindPropertyByName(FName(Ad)));
+		if (P &amp;&amp; P-&gt;IsFloatingPoint())
+		{
+			return P-&gt;GetFloatingPointPropertyValue(P-&gt;ContainerPtrToValuePtr&lt;void&gt;(Nesne));
+		}
+		return Varsayilan;
+	}
+
+	void RealYaz(UObject* Nesne, const TCHAR* Ad, double Deger)
+	{
+		const FNumericProperty* P = CastField&lt;FNumericProperty&gt;(Nesne-&gt;GetClass()-&gt;FindPropertyByName(FName(Ad)));
+		if (P &amp;&amp; P-&gt;IsFloatingPoint())
+		{
+			P-&gt;SetFloatingPointPropertyValue(P-&gt;ContainerPtrToValuePtr&lt;void&gt;(Nesne), Deger);
+		}
+	}
+}
+
+bool LanetOyuncuOdada(UWorld* W, const FString&amp; MuhurAdi);            // LanetSistemi.cpp
+void LanetAskilikSunucu(APawn* Pawn, AActor* Kapi, uint8 Islem);      // LanetSistemi.cpp
+void LanetMesajGoster(const FString&amp; Mesaj, const FColor&amp; Renk);      // LanetSistemi.cpp
+void LanetGorselKaldir(UWorld* W, const FString&amp; MuhurAdi);           // LanetSistemi.cpp
+
+namespace
+{
+	// ---- kapı (bp_kapı) değişkenleri: yansımayla okunur/yazılır ----
+	bool KapiMi(const AActor* A) { return A &amp;&amp; A-&gt;GetClass()-&gt;GetName().StartsWith(TEXT("bp_kap")); }
+
+	bool KapiBayrak(const AActor* A, const TCHAR* Ad)
+	{
+		const FBoolProperty* P = A ? FindFProperty&lt;FBoolProperty&gt;(A-&gt;GetClass(), Ad) : nullptr;
+		return P &amp;&amp; P-&gt;GetPropertyValue_InContainer(A);
+	}
+
+	void KapiBayrakYaz(AActor* A, const TCHAR* Ad, bool b)
+	{
+		if (const FBoolProperty* P = A ? FindFProperty&lt;FBoolProperty&gt;(A-&gt;GetClass(), Ad) : nullptr) { P-&gt;SetPropertyValue_InContainer(A, b); }
+	}
+
+	FString KapiMetin(const AActor* A, const TCHAR* Ad)
+	{
+		const FStrProperty* P = A ? FindFProperty&lt;FStrProperty&gt;(A-&gt;GetClass(), Ad) : nullptr;
+		return P ? P-&gt;GetPropertyValue_InContainer(A) : FString();
+	}
+
+	AActor* EslesenKapi(const AActor* A)
+	{
+		const FObjectProperty* P = A ? FindFProperty&lt;FObjectProperty&gt;(A-&gt;GetClass(), TEXT("EslesenKapi")) : nullptr;
+		return P ? Cast&lt;AActor&gt;(P-&gt;GetObjectPropertyValue_InContainer(A)) : nullptr;
+	}
+
+	/** Kapının mühür adı; kendi adı boşsa onu eş sayan kapınınki. */
+	FString KapiMuhurAdi(const AActor* Kapi)
+	{
+		FString Ad = KapiMetin(Kapi, TEXT("GerekliMuhurAdi"));
+		if (Ad.IsEmpty() &amp;&amp; Kapi &amp;&amp; Kapi-&gt;GetWorld())
+		{
+			for (TActorIterator&lt;AActor&gt; It(Kapi-&gt;GetWorld()); It; ++It)
+			{
+				if (KapiMi(*It) &amp;&amp; EslesenKapi(*It) == Kapi) { Ad = KapiMetin(*It, TEXT("GerekliMuhurAdi")); break; }
+			}
+		}
+		return Ad;
+	}
+
+	bool CantadaVar(const APawn* P, const FString&amp; Ad)
+	{
+		return UEtkilesimSunucu::CantaOku(P).ContainsByPredicate([&amp;Ad](const FString&amp; X) { return X.Equals(Ad, ESearchCase::IgnoreCase); });
+	}
+
+	void CantayaEkle(APawn* P, const FString&amp; Ad)
+	{
+		FArrayProperty* Dizi = UEtkilesimSunucu::CantaOzelligi(P);
+		if (!Dizi) { return; }
+		FScriptArrayHelper Y(Dizi, Dizi-&gt;ContainerPtrToValuePtr&lt;void&gt;(P));
+		const int32 I = Y.AddValue();
+		CastField&lt;FStrProperty&gt;(Dizi-&gt;Inner)-&gt;SetPropertyValue(Y.GetRawPtr(I), Ad);
+	}
+
+	void CantadanCikar(APawn* P, const FString&amp; Ad)
+	{
+		FArrayProperty* Dizi = UEtkilesimSunucu::CantaOzelligi(P);
+		if (!Dizi) { return; }
+		const FStrProperty* Ic = CastField&lt;FStrProperty&gt;(Dizi-&gt;Inner);
+		FScriptArrayHelper Y(Dizi, Dizi-&gt;ContainerPtrToValuePtr&lt;void&gt;(P));
+		for (int32 i = Y.Num() - 1; i &gt;= 0; --i)
+		{
+			if (Ic-&gt;GetPropertyValue(Y.GetRawPtr(i)).Equals(Ad, ESearchCase::IgnoreCase)) { Y.RemoveValues(i); }
+		}
+	}
+
+	// ---- çıkıp geri giren oyuncunun durumu (yalnız bu dünya boyunca) ----
+	TWeakObjectPtr&lt;UWorld&gt; GKimlikDunyasi;
+	TSet&lt;FString&gt; GOlenKimlikler;
+	TMap&lt;FString, int32&gt; GKimlikCan;
+
+	void KimlikDunyasiSec(UWorld* W)
+	{
+		if (GKimlikDunyasi.Get() != W)
+		{
+			GKimlikDunyasi = W;
+			GOlenKimlikler.Reset();
+			GKimlikCan.Reset();
+		}
+	}
+}
+
+bool UEtkilesimSunucu::MuhurAdiMi(const FString&amp; Ad)
+{
+	return Ad.Contains(TEXT("mühr"));
+}
+
+FArrayProperty* UEtkilesimSunucu::CantaOzelligi(const UObject* Pawn)
+{
+	if (!Pawn)
+	{
+		return nullptr;
+	}
+	for (TFieldIterator&lt;FArrayProperty&gt; It(Pawn-&gt;GetClass()); It; ++It)
+	{
+		if (CastField&lt;FStrProperty&gt;(It-&gt;Inner) &amp;&amp; It-&gt;GetName().StartsWith(TEXT("anahtarcant")))
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+TArray&lt;FString&gt; UEtkilesimSunucu::CantaOku(const APawn* Pawn)
+{
+	TArray&lt;FString&gt; Sonuc;
+	FArrayProperty* AP = CantaOzelligi(Pawn);
+	if (!AP)
+	{
+		return Sonuc;
+	}
+	const FStrProperty* Ic = CastField&lt;FStrProperty&gt;(AP-&gt;Inner);
+	FScriptArrayHelper Dizi(AP, AP-&gt;ContainerPtrToValuePtr&lt;void&gt;(Pawn));
+	for (int32 i = 0; i &lt; Dizi.Num(); ++i)
+	{
+		Sonuc.Add(Ic-&gt;GetPropertyValue(Dizi.GetRawPtr(i)));
+	}
+	return Sonuc;
+}
+
+void UEtkilesimSunucu::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (const AActor* Sahip = GetOwner())
+	{
+		IlkDogusKonum = Sahip-&gt;GetActorLocation();
+		IlkDogusYon = Sahip-&gt;GetActorRotation();
+		bIlkDogusKayitli = true;
+	}
+
+	if (TSharedPtr&lt;SWidget&gt; Eski = GIzleyiciEtiketi.Pin())
+	{
+		if (GEngine &amp;&amp; GEngine-&gt;GameViewport)
+		{
+			GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(Eski.ToSharedRef());
+		}
+	}
+	GIzleyiciEtiketi.Reset();
+	EtiketiKaldir(GCanEtiketi);
+
+	// Etkileşim ipucu pencerelerini yalnız yerel oyuncuya bırak (gerçek zamanlı, 1 sn'de bir).
+	if (GetWorld() &amp;&amp; GetWorld()-&gt;GetNetMode() != NM_DedicatedServer)
+	{
+		VurguTutacagi = FTSTicker::GetCoreTicker().AddTicker(
+			FTickerDelegate::CreateUObject(this, &amp;UEtkilesimSunucu::VurguTikla), 1.0f);
+	}
+
+	// Oyuna sonradan giren (ya da çıkıp geri giren) oyuncu: kontrolcü/PlayerState oturduktan sonra bak.
+	const AActor* Sahip = GetOwner();
+	if (Sahip &amp;&amp; Sahip-&gt;HasAuthority() &amp;&amp; GetWorld() &amp;&amp; GetWorld()-&gt;GetNetMode() != NM_Client)
+	{
+		GetWorld()-&gt;GetTimerManager().SetTimer(GelenKontrolZamanlayici, this,
+			&amp;UEtkilesimSunucu::GelenOyuncuKontrolu, 1.5f, false);
+	}
+}
+
+bool UEtkilesimSunucu::VurguTikla(float DeltaTime)
+{
+	if (!IsValid(this) || !GetOwner())
+	{
+		return false;
+	}
+	VurguYonet();
+	return true;
+}
+
+void UEtkilesimSunucu::VurguYonet()
+{
+	const APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	if (!Pawn)
+	{
+		return;
+	}
+	const bool bYerel = Pawn-&gt;IsLocallyControlled();
+
+	UActorComponent* Vurgu = nullptr;
+	for (UActorComponent* C : Pawn-&gt;GetComponents())
+	{
+		if (C &amp;&amp; C-&gt;GetClass()-&gt;GetName().StartsWith(TEXT("BPC_EtkilesimVurgu")))
+		{
+			Vurgu = C;
+			break;
+		}
+	}
+	if (!Vurgu)
+	{
+		return;
+	}
+
+	// Bileşenin tuttuğu ipucu pencereleri (Blueprint değişkenleri, yansımayla bulunur).
+	TArray&lt;UUserWidget*&gt; Pencereler;
+	for (TFieldIterator&lt;FObjectProperty&gt; It(Vurgu-&gt;GetClass()); It; ++It)
+	{
+		if (It-&gt;PropertyClass &amp;&amp; It-&gt;PropertyClass-&gt;IsChildOf(UUserWidget::StaticClass()))
+		{
+			if (UUserWidget* W = Cast&lt;UUserWidget&gt;(It-&gt;GetObjectPropertyValue_InContainer(Vurgu)))
+			{
+				Pencereler.AddUnique(W);
+			}
+		}
+	}
+
+	if (bYerel)
+	{
+		Vurgu-&gt;SetComponentTickEnabled(true);
+		if (bVurguKaldirildi)
+		{
+			// Sahiplik biz kontrol etmeden önce yanlışlıkla kaldırılmıştı: geri ekle.
+			for (UUserWidget* W : Pencereler)
+			{
+				if (!W-&gt;IsInViewport())
+				{
+					W-&gt;AddToViewport();
+				}
+			}
+			bVurguKaldirildi = false;
+		}
+	}
+	else
+	{
+		Vurgu-&gt;SetComponentTickEnabled(false);
+		for (UUserWidget* W : Pencereler)
+		{
+			if (W-&gt;IsInViewport())
+			{
+				W-&gt;RemoveFromParent();
+				bVurguKaldirildi = true;
+			}
+		}
+	}
+}
+
+void UEtkilesimSunucu::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	FTSTicker::GetCoreTicker().RemoveTicker(VurguTutacagi);
+	// Yalnız gerçek ayrılış: pawn yok edildi ve dünya kapanmıyor (harita değişiminde tetiklenmez).
+	UWorld* Dunya = GetWorld();
+	const APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	if (EndPlayReason == EEndPlayReason::Destroyed &amp;&amp; Pawn &amp;&amp; Dunya &amp;&amp; !Dunya-&gt;bIsTearingDown
+		&amp;&amp; Pawn-&gt;HasAuthority() &amp;&amp; Dunya-&gt;GetNetMode() != NM_Client)
+	{
+		AyrilanOyuncuTemizligi();
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+FString UEtkilesimSunucu::KimlikOku() const
+{
+	const APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	const APlayerState* PS = Pawn ? Pawn-&gt;GetPlayerState() : nullptr;
+	if (PS &amp;&amp; PS-&gt;GetUniqueId().IsValid())
+	{
+		return PS-&gt;GetUniqueId().ToString();
+	}
+	return FString();
+}
+
+void UEtkilesimSunucu::GelenOyuncuKontrolu()
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	UWorld* Dunya = GetWorld();
+	if (!Pawn || !Dunya || !Pawn-&gt;GetController())
+	{
+		return;
+	}
+
+	KimlikMetni = KimlikOku();
+	if (KimlikMetni.IsEmpty())
+	{
+		return;   // kimliksiz (yerel/IP) oyuncu: izlenemez
+	}
+
+	KimlikDunyasiSec(Dunya);
+	if (GOlenKimlikler.Contains(KimlikMetni))
+	{
+		UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: %s oyunda olup cikmisti, izleyici olarak basliyor"), *Pawn-&gt;GetName());
+		KalanCan = 1;   // son canı sayılsın: yeniden doğmasın, izleyici olsun
+		ServerOlumTamamlandi_Implementation();
+	}
+	else if (const int32* Can = GKimlikCan.Find(KimlikMetni))
+	{
+		KalanCan = *Can;
+	}
+}
+
+void UEtkilesimSunucu::EnvanteriDagit()
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	UWorld* Dunya = GetWorld();
+	if (!Pawn || !Dunya || !Pawn-&gt;HasAuthority())
+	{
+		return;
+	}
+
+	const int32 Adet = CantaOku(Pawn).Num();
+
+	// 11.12 (kullanıcı kararı): ölenin eşyaları NE VARSA tam öldüğü yere düşer
+	// (eskiden rastgele açık noktalara dağıtılıyordu). Zemin, pawn'ın altına ışınla bulunur;
+	// eşyalar ayağın dibinde küçük bir sarmal halinde dizilir, üst üste binmez.
+	FVector OlumZemini = Pawn-&gt;GetActorLocation();
+	{
+		FHitResult Zemin;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(OlumZemini), false, Pawn);
+		if (Dunya-&gt;LineTraceSingleByChannel(Zemin, OlumZemini, OlumZemini - FVector(0.f, 0.f, 400.f), ECC_Visibility, Q))
+		{
+			OlumZemini = Zemin.ImpactPoint;
+		}
+		else
+		{
+			OlumZemini.Z -= 90.f;
+		}
+	}
+	int32 Sira = 0;
+
+	bDagitiyor = true;   // mühür fırlatma itkisiz doğsun, konumu aşağıda taşınıyor
+	int32 Dagitilan = 0;
+	for (int32 i = 0; i &lt; FMath::Min(Adet, 64); ++i)
+	{
+		// Mevcut "anahtar bırak" olayı anahtarı (adıyla) pawn'ın yanında doğurur ve envanterden çıkarır;
+		// doğan anahtarı kilitli/mühürlü olmayan rastgele bir noktaya taşıyoruz.
+		TSet&lt;const AActor*&gt; Onceki;
+		for (TActorIterator&lt;AActor&gt; It(Dunya); It; ++It)
+		{
+			if (EsyaAktoruMu(*It)) { Onceki.Add(*It); }
+		}
+
+		SunucudaYurut(Pawn, FName(TEXT("AnahtarBirakSunucu")), EKizOlay::Yok);
+
+		// Başka anahtarın durduğu noktalar dışlanır (üst üste binmesin); yeni doğan anahtar pawn'ın
+		// yanında olduğundan Onceki listesindekiler yeterli, yine de hepsinin konumu alınır.
+		TArray&lt;FVector&gt; Dolu;
+		for (TActorIterator&lt;AActor&gt; It(Dunya); It; ++It)
+		{
+			if (EsyaAktoruMu(*It)) { Dolu.Add(It-&gt;GetActorLocation()); }
+		}
+		// Ölüm yerinde altın açılı sarmal: ilk eşya ~22 cm, sonrakiler biraz daha dışarıda.
+		const float Aci = FMath::DegreesToRadians(137.5f * Sira);
+		const float Yaricap = 22.f + 7.f * FMath::Sqrt((float)Sira);
+		++Sira;
+		// Noktanın 9 cm üstü verilir; aşağıdaki kod zemine (Nokta - 9) oturtuyor.
+		const FVector Nokta = OlumZemini + FVector(FMath::Cos(Aci) * Yaricap, FMath::Sin(Aci) * Yaricap, 9.f);
+		const bool bNokta = true;
+		for (TActorIterator&lt;AActor&gt; It(Dunya); It; ++It)
+		{
+			if (!EsyaAktoruMu(*It) || Onceki.Contains(*It))
+			{
+				continue;
+			}
+			// KESİN KURAL: dağıtılan anahtar kıza ses olayı üretmez. bm_key'in tüm ses/kız tetikleyicileri
+			// (OlayBildir, SesBekliyor/SesKonumu posta kutusu, yere düşme sesi) "Olay Hit" altında;
+			// çarpma bildirimlerini kapatınca Hit hiç ateşlenmez. (Bu anahtar alınıp tekrar bırakılırsa
+			// yeni aktör doğar, normal davranır.)
+			TArray&lt;UPrimitiveComponent*&gt; Parcalar;
+			It-&gt;GetComponents&lt;UPrimitiveComponent&gt;(Parcalar);
+			for (UPrimitiveComponent* Parca : Parcalar)
+			{
+				Parca-&gt;SetNotifyRigidBodyCollision(false);
+			}
+
+			if (bNokta)
+			{
+				It-&gt;SetActorLocation(Nokta + FVector(0.f, 0.f, 20.f), false, nullptr, ETeleportType::TeleportPhysics);
+				if (UPrimitiveComponent* Kok = Cast&lt;UPrimitiveComponent&gt;(It-&gt;GetRootComponent()))
+				{
+					Kok-&gt;SetPhysicsLinearVelocity(FVector::ZeroVector);
+					Kok-&gt;SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+				}
+			}
+			++Dagitilan;
+			UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: dagitilan anahtar %s -&gt; %s (nokta %s)"),
+				*It-&gt;GetName(), *It-&gt;GetActorLocation().ToCompactString(), bNokta ? *Nokta.ToCompactString() : TEXT("YOK"));
+
+			// "Anahtar bırak" olayı anahtara fırlatma itkisi de veriyor; itki fizik adımında uygulandığı için
+			// konumu ayarlamak yetmiyor, anahtar noktadan metrelerce kayıp kilitli odalara/dünya dışına gidiyordu.
+			// Geri açınca da itki gecikmeli uygulandığı için kayma sürüyordu (3-4 m): fizik KAPALI kalıyor,
+			// anahtar tam seçilen noktada durur (alma etkileşimi çarpışmayla çalıştığı için etkilenmez).
+			for (UPrimitiveComponent* Parca : Parcalar)
+			{
+				if (Parca-&gt;IsSimulatingPhysics())
+				{
+					Parca-&gt;SetSimulatePhysics(false);
+				}
+			}
+			if (bNokta)
+			{
+				// Noktalar zeminin ~9 cm üstünde; fizik kapalı olduğundan zemine oturan yükseklikte dur.
+				It-&gt;SetActorLocation(Nokta - FVector(0.f, 0.f, 9.f), false, nullptr, ETeleportType::TeleportPhysics);
+			}
+		}
+	}
+	bDagitiyor = false;
+	UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: %s envanteri olum yerine birakildi (%d/%d esya, %s)"), *Pawn-&gt;GetName(), Dagitilan, Adet, *OlumZemini.ToCompactString());
+}
+
+void UEtkilesimSunucu::AyrilanOyuncuTemizligi()
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	UWorld* Dunya = GetWorld();
+	if (!Pawn || !Dunya)
+	{
+		return;
+	}
+
+	const FString Id = KimlikOku();
+	if (!Id.IsEmpty())
+	{
+		KimlikMetni = Id;
+	}
+
+	KimlikDunyasiSec(Dunya);
+	if (bOldu)
+	{
+		// Geri girerse ölü başlasın.
+		if (!KimlikMetni.IsEmpty())
+		{
+			GOlenKimlikler.Add(KimlikMetni);
+		}
+	}
+	else
+	{
+		if (!KimlikMetni.IsEmpty() &amp;&amp; KalanCan &gt; 0)
+		{
+			GKimlikCan.Add(KimlikMetni, KalanCan);   // çıkıp girmek can tazelemesin
+		}
+		// Canlı çıkan oyuncunun anahtarları onunla yok olmasın (kilit açılamaz hale gelmesin).
+		EnvanteriDagit();
+	}
+
+	// Onun gözünden izleyen ölüler yaşayan birine geçsin.
+	APawn* Yeni = nullptr;
+	for (APawn* Aday : YasayanOyuncular(Dunya))
+	{
+		if (Aday != Pawn)
+		{
+			Yeni = Aday;
+			break;
+		}
+	}
+	if (Yeni)
+	{
+		for (FConstPlayerControllerIterator It = Dunya-&gt;GetPlayerControllerIterator(); It; ++It)
+		{
+			APlayerController* Izleyen = It-&gt;Get();
+			if (Izleyen &amp;&amp; Izleyen-&gt;GetPawn() != Pawn &amp;&amp; Izleyen-&gt;GetViewTarget() == Pawn)
+			{
+				Izleyen-&gt;SetViewTargetWithBlend(Yeni, 0.6f);
+			}
+		}
+	}
+}
+
+UEtkilesimSunucu::UEtkilesimSunucu()
+{
+	PrimaryComponentTick.bCanEverTick = false;
+	SetIsReplicatedByDefault(true);
+
+	IzinliOlaylar = {FName(TEXT("KapiyiKullan")), FName(TEXT("OdayiMuhurle")),
+		FName(TEXT("EtkilesimeGec")), FName(TEXT("AnahtarBirakSunucu")), FName(TEXT("KasayiAc"))};
+	YalnizSunucuOlaylari = {FName(TEXT("EtkilesimeGec")), FName(TEXT("AnahtarBirakSunucu"))};
+}
+
+void UEtkilesimSunucu::KapiyiKullan(AActor* Kapi)
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	if (UElBileseni::KullanmaSuruyor(Pawn)) { return; }
+
+	// Kilitli kapıyı anahtarla İLK açış: anahtar kilide girer, döner; kapı o an açılır. Kilidi açılmış kapı eskisi gibi anında çalışır.
+	const FString Anahtar = KapiMetin(Kapi, TEXT("gerekenanahtar"));
+	const APlayerController* PC = Pawn ? Cast&lt;APlayerController&gt;(Pawn-&gt;GetController()) : nullptr;
+	if (PC &amp;&amp; Pawn-&gt;IsLocallyControlled() &amp;&amp; KapiMi(Kapi) &amp;&amp; !Anahtar.IsEmpty() &amp;&amp; CantadaVar(Pawn, Anahtar)
+		&amp;&amp; !KapiBayrak(Kapi, TEXT("bKilidiAcildi")) &amp;&amp; !KapiBayrak(Kapi, TEXT("bAcik")) &amp;&amp; !KapiBayrak(Kapi, TEXT("bMuhurlenmis")) &amp;&amp; !KapiBayrak(Kapi, TEXT("TestModu_KilitsizAc")))
+	{
+		FVector Goz;
+		FRotator Yon;
+		PC-&gt;GetPlayerViewPoint(Goz, Yon);
+		FHitResult Iz;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(AnahtarKilit), false, Pawn);
+		if (GetWorld()-&gt;LineTraceSingleByChannel(Iz, Goz, Goz + Yon.Vector() * 250.f, ECC_Visibility, Q) &amp;&amp; Iz.GetActor() == Kapi &amp;&amp; Kapi-&gt;GetRootComponent())
+		{
+			// Kapı modelinde kol (193..217, 274) yüksekliğinde (ölçüldü 24.12); anahtar deliği hemen altında, bakılan yüzde.
+			FVector Kilit = Iz.GetComponent()-&gt;GetComponentTransform().InverseTransformPosition(Iz.ImpactPoint);
+			const UStaticMeshComponent* Model = Cast&lt;UStaticMeshComponent&gt;(Iz.GetComponent());
+			if (Model &amp;&amp; Model-&gt;GetStaticMesh() &amp;&amp; Model-&gt;GetStaticMesh()-&gt;GetName() == TEXT("Door"))
+			{
+				Kilit = FVector(212.0, Kilit.Y &lt; 5.0 ? -1.0 : 11.2, 246.0);
+			}
+			TWeakObjectPtr&lt;UEtkilesimSunucu&gt; Ben(this);
+			TWeakObjectPtr&lt;AActor&gt; K(Kapi);
+			if (UElBileseni::KullanmaBaslat(Pawn, EKullanma::Kilit,
+				[Ben, K]() { if (Ben.IsValid() &amp;&amp; K.IsValid()) { Ben-&gt;OlayCagir(K.Get(), FName(TEXT("KapiyiKullan")), EKizOlay::Kapi); } },
+				Iz.GetComponent(), Kilit))
+			{
+				return;
+			}
+		}
+	}
+	OlayCagir(Kapi, FName(TEXT("KapiyiKullan")), EKizOlay::Kapi);
+}
+
+/** Buhurdanı yakma şartı sağlanıyor mu (çakmak şartı kapalıysa hep evet). */
+bool LanetYakmaSartiVar(const APawn* Pawn)
+{
+	return CVarLanetCakmakSart.GetValueOnGameThread() &lt;= 0 || CantadaCakmakVar(Pawn);
+}
+
+void UEtkilesimSunucu::OdayiMuhurle(AActor* Kapi)
+{
+	// Oyuncu odanın içindeyken mühürlenmez: kapı kilitlenip oyuncu içeride kalırdı (soft lock).
+	if (Kapi &amp;&amp; Kapi-&gt;GetWorld())
+	{
+		const FStrProperty* Sp = FindFProperty&lt;FStrProperty&gt;(Kapi-&gt;GetClass(), TEXT("GerekliMuhurAdi"));
+		const FString Ad = Sp ? Sp-&gt;GetPropertyValue_InContainer(Kapi) : FString();
+		if (!Ad.IsEmpty() &amp;&amp; LanetOyuncuOdada(Kapi-&gt;GetWorld(), Ad))
+		{
+			UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: '%s' odasinda oyuncu var, OdayiMuhurle reddedildi (once odadan cik)."), *Ad);
+			UCanBileseni::Bildirim(TEXT("Önce odadan çık, sonra lanetle."), FLinearColor(1.f, 0.47f, 0.35f), 3.f);
+			return;
+		}
+	}
+	if (AKarakolDava::Bul(GetWorld())) { return; }   // Karakolda lanet ve mühür yok
+	if (CVarLanetCakmakSart.GetValueOnGameThread() &gt; 0 &amp;&amp; !CantadaCakmakVar(Cast&lt;APawn&gt;(GetOwner())))
+	{
+		UCanBileseni::Bildirim(TEXT("Laneti yakmak için gazlı bir çakmak lazım (gazı envanterden çakmağa doldur)."), FLinearColor(1.f, 0.78f, 0.47f), 3.f);
+		return;
+	}
+	OlayCagir(Kapi, FName(TEXT("OdayiMuhurle")), EKizOlay::Muhur);
+}
+
+void UEtkilesimSunucu::EsyayiAl(AActor* Esya)
+{
+	OlayCagir(Esya, FName(TEXT("EtkilesimeGec")), EKizOlay::Yok);
+}
+
+void UEtkilesimSunucu::KasayiAc(AActor* Kasa)
+{
+	OlayCagir(Kasa, FName(TEXT("KasayiAc")), EKizOlay::Yok);
+}
+
+void UEtkilesimSunucu::MulticastEsyaSesi_Implementation(FVector Konum)
+{
+	UAudioFunctionLibrary::PlayGenericPickupSound(this, Konum);
+}
+
+void UEtkilesimSunucu::AnahtarBirakSunucuda()
+{
+	OlayCagir(GetOwner(), FName(TEXT("AnahtarBirakSunucu")), EKizOlay::Yok);
+}
+
+void UEtkilesimSunucu::EsyaBirak(const FString&amp; Ad, float GucOrani)
+{
+	const AActor* Sahip = GetOwner();
+	if (!Sahip || Ad.IsEmpty())
+	{
+		return;
+	}
+	if (Sahip-&gt;HasAuthority())
+	{
+		EsyaBirakSunucuda(Ad, GucOrani);
+	}
+	else
+	{
+		ServerEsyaBirak(Ad, GucOrani);
+	}
+}
+
+void UEtkilesimSunucu::EsyaKullan(const FString&amp; Ad)
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	if (!Pawn || Ad.IsEmpty() || UElBileseni::KullanmaSuruyor(Pawn))
+	{
+		return;
+	}
+	auto Gonder = [this, Ad]()
+	{
+		if (GetOwner()-&gt;HasAuthority()) { ServerEsyaKullan_Implementation(Ad); }
+		else { ServerEsyaKullan(Ad); }
+	};
+
+	// Kullanılamayacak eşyada (can dolu, pil dolu, çakmak yok) el oynamaz; sunucunun açıklaması hemen gelir.
+	EKullanma Anim = EKullanma::Yok;
+	switch (UEnvanterEkrani::SarfTuru(Ad))
+	{
+	case 2:
+	{
+		int32 Yakit = 0;
+		if (EnBosCakmak(Pawn, Yakit) != INDEX_NONE) { Anim = EKullanma::Gaz; }
+		break;
+	}
+	case 3:
+	{
+		const UFenerPili* Pil = Pawn-&gt;FindComponentByClass&lt;UFenerPili&gt;();
+		if (Pil &amp;&amp; Pil-&gt;KalanYuzde() &lt;= 0.97f) { Anim = EKullanma::Pil; }
+		break;
+	}
+	case 4:
+	{
+		const UCanBileseni* C = Pawn-&gt;FindComponentByClass&lt;UCanBileseni&gt;();
+		const ULanetSistemi* L = GetWorld() ? GetWorld()-&gt;GetSubsystem&lt;ULanetSistemi&gt;() : nullptr;
+		if (C &amp;&amp; (C-&gt;Can &lt; UCanBileseni::MaksCan - 0.5f || (L &amp;&amp; L-&gt;TasmaSiddeti(Pawn-&gt;GetActorLocation()) &gt; 0.02f))) { Anim = EKullanma::Panzehir; }
+		break;
+	}
+	default: break;
+	}
+	TWeakObjectPtr&lt;UEtkilesimSunucu&gt; Ben(this);
+	if (Anim != EKullanma::Yok &amp;&amp; UElBileseni::KullanmaBaslat(Pawn, Anim, [Ben, Gonder]() { if (Ben.IsValid()) { Gonder(); } })) { return; }
+	Gonder();
+}
+
+void UEtkilesimSunucu::AskilikAnimli(AActor* Kapi, uint8 Islem, USceneComponent* Hedef, const FVector&amp; HedefYerel)
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	if (!Pawn || !Kapi || UElBileseni::KullanmaSuruyor(Pawn)) { return; }
+	const FString Anahtar = KapiMetin(Kapi, TEXT("gerekenanahtar"));
+	const bool bRet = Islem == 3 &amp;&amp; !Anahtar.IsEmpty() &amp;&amp; !CantadaVar(Pawn, Anahtar);
+	const EKullanma Anim = Islem == 1 ? EKullanma::As : Islem == 2 ? EKullanma::Yak : EKullanma::Al;
+	TWeakObjectPtr&lt;UEtkilesimSunucu&gt; Ben(this);
+	TWeakObjectPtr&lt;AActor&gt; K(Kapi);
+	if (!bRet &amp;&amp; UElBileseni::KullanmaBaslat(Pawn, Anim, [Ben, K, Islem]() { if (Ben.IsValid() &amp;&amp; K.IsValid()) { Ben-&gt;AskilikKullan(K.Get(), Islem); } }, Hedef, HedefYerel)) { return; }
+	AskilikKullan(Kapi, Islem);
+}
+
+void UEtkilesimSunucu::ServerEsyaKullan_Implementation(const FString&amp; Ad)
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	if (!Pawn) { return; }
+	const int32 Tur = UEnvanterEkrani::SarfTuru(Ad);   // 1 çakmak (kullanılmaz), 2 gaz, 3 pil, 4 panzehir
+	if (Tur &lt; 2 || !UEtkilesimSunucu::CantaOku(Pawn).Contains(Ad)) { return; }
+
+	bool bBasarili = false;
+	FString Mesaj;
+	switch (Tur)
+	{
+	case 2:   // çakmak gazı: en boş çakmağı doldurur
+	{
+		int32 Yakit = CAKMAK_YAKIT;
+		const int32 Idx = EnBosCakmak(Pawn, Yakit);
+		if (Idx == INDEX_NONE)
+		{
+			Mesaj = CantaOku(Pawn).ContainsByPredicate([](const FString&amp; A) { return CakmakAdiMi(A); }) ? TEXT("Çakmaklar zaten dolu.") : TEXT("Çantanda çakmak yok.");
+			break;
+		}
+		CantaSatiriYaz(Pawn, Idx, CakmakAdiYap(CAKMAK_YAKIT));
+		bBasarili = CantaIlkiniSil(Pawn, Ad);
+		Mesaj = FString::Printf(TEXT("Çakmak dolduruldu (%d/%d)."), CAKMAK_YAKIT, CAKMAK_YAKIT);
+		break;
+	}
+	case 3:   // fener pili: pili tamamen doldurur
+	{
+		UFenerPili* Pil = Pawn-&gt;FindComponentByClass&lt;UFenerPili&gt;();
+		if (!Pil) { Mesaj = TEXT("Fener yok."); break; }
+		if (Pil-&gt;KalanYuzde() &gt; 0.97f) { Mesaj = TEXT("Fenerin pili zaten dolu."); break; }
+		Pil-&gt;Doldur(1.f);
+		bBasarili = CantaIlkiniSil(Pawn, Ad);
+		Mesaj = TEXT("Fenerin pili değiştirildi.");
+		break;
+	}
+	case 4:   // panzehir: can + kısa bağışıklık
+	{
+		UCanBileseni* C = UCanBileseni::Sagla(Pawn);
+		const ULanetSistemi* L = GetWorld() ? GetWorld()-&gt;GetSubsystem&lt;ULanetSistemi&gt;() : nullptr;
+		const bool bTasmada = L &amp;&amp; L-&gt;TasmaSiddeti(Pawn-&gt;GetActorLocation()) &gt; 0.02f;
+		if (!C) { break; }
+		if (C-&gt;Can &gt;= UCanBileseni::MaksCan - 0.5f &amp;&amp; !bTasmada) { Mesaj = TEXT("Canın zaten dolu."); break; }
+		C-&gt;Panzehir();
+		bBasarili = CantaIlkiniSil(Pawn, Ad);
+		Mesaj = TEXT("Panzehiri kullandın. Lanet bir süre işlemez.");
+		break;
+	}
+	default: break;
+	}
+	ClientKullanSonucu(Tur, bBasarili, Mesaj);
+}
+
+void UEtkilesimSunucu::ClientKullanSonucu_Implementation(int32 Tur, bool bBasarili, const FString&amp; Mesaj)
+{
+	if (!Mesaj.IsEmpty())
+	{
+		UCanBileseni::Bildirim(Mesaj, bBasarili ? FLinearColor(0.78f, 1.f, 0.82f, 1.f) : FLinearColor(1.f, 0.72f, 0.45f, 1.f), 3.f);
+	}
+	if (bBasarili)
+	{
+		// Yer tutucu animasyon: kısa renkli ekran parlaması (asıl kullanma animasyonu sonra eklenecek)
+		const FLinearColor Renk = Tur == 4 ? FLinearColor(0.2f, 1.f, 0.4f, 0.18f) : Tur == 3 ? FLinearColor(0.85f, 0.92f, 1.f, 0.07f) : FLinearColor(1.f, 0.72f, 0.25f, 0.07f);
+		UCanBileseni::KullanEfekti(Renk, 0.8f);
+	}
+}
+
+void UEtkilesimSunucu::MobilyaDegistir(int32 Indeks)
+{
+	const AActor* Sahip = GetOwner();
+	if (!Sahip)
+	{
+		return;
+	}
+	if (Sahip-&gt;HasAuthority())
+	{
+		ServerMobilyaDegistir_Implementation(Indeks);
+	}
+	else
+	{
+		ServerMobilyaDegistir(Indeks);
+	}
+}
+
+void UEtkilesimSunucu::DavaKullan(AKarakolDava* Dava, int32 No)
+{
+	const AActor* Sahip = GetOwner();
+	if (!Sahip || !Dava) { return; }
+	if (Sahip-&gt;HasAuthority()) { ServerDavaKullan_Implementation(Dava, No); }
+	else { ServerDavaKullan(Dava, No); }
+}
+
+void UEtkilesimSunucu::ServerDavaKullan_Implementation(AKarakolDava* Dava, int32 No)
+{
+	if (Dava &amp;&amp; !bOldu) { Dava-&gt;SunucuKullan(Cast&lt;APawn&gt;(GetOwner()), No); }
+}
+
+void UEtkilesimSunucu::AsansorKullan(AAsansor* Asansor, int32 KolNo)
+{
+	const AActor* Sahip = GetOwner();
+	if (!Sahip || !Asansor)
+	{
+		return;
+	}
+	if (Sahip-&gt;HasAuthority())
+	{
+		ServerAsansorKullan_Implementation(Asansor, KolNo);
+	}
+	else
+	{
+		ServerAsansorKullan(Asansor, KolNo);
+	}
+}
+
+void UEtkilesimSunucu::ServerAsansorKullan_Implementation(AAsansor* Asansor, int32 KolNo)
+{
+	const AActor* Sahip = GetOwner();
+	if (!Asansor || !Sahip || FVector::DistSquared(Sahip-&gt;GetActorLocation(), Asansor-&gt;GetActorLocation()) &gt; FMath::Square(700.0))
+	{
+		return;   // menzil dışı: istemci keyfi uzaktan çalıştıramaz
+	}
+	Asansor-&gt;SunucuKullan(KolNo);
+}
+
+void UEtkilesimSunucu::GorevKullan(AGorevNesnesi* Nesne)
+{
+	const AActor* Sahip = GetOwner();
+	if (!Sahip || !Nesne)
+	{
+		return;
+	}
+	if (Sahip-&gt;HasAuthority())
+	{
+		ServerGorevKullan_Implementation(Nesne);
+	}
+	else
+	{
+		ServerGorevKullan(Nesne);
+	}
+}
+
+void UEtkilesimSunucu::GorevKodGir(AGorevNesnesi* Nesne, const FString&amp; Kod)
+{
+	const AActor* Sahip = GetOwner();
+	if (!Sahip || !Nesne)
+	{
+		return;
+	}
+	if (Sahip-&gt;HasAuthority())
+	{
+		ServerGorevKodGir_Implementation(Nesne, Kod);
+	}
+	else
+	{
+		ServerGorevKodGir(Nesne, Kod);
+	}
+}
+
+void UEtkilesimSunucu::ServerGorevKodGir_Implementation(AGorevNesnesi* Nesne, const FString&amp; Kod)
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	if (!Pawn || !IsValid(Nesne) || Kod.Len() &gt; 12)
+	{
+		return;
+	}
+	if (MaksMenzilCm &gt; 0.f &amp;&amp; FVector::Dist(Pawn-&gt;GetActorLocation(), Nesne-&gt;GetActorLocation()) &gt; MaksMenzilCm)
+	{
+		return;
+	}
+	Nesne-&gt;SunucuKodGir(Pawn, Kod);
+}
+
+void UEtkilesimSunucu::ServerGorevKullan_Implementation(AGorevNesnesi* Nesne)
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	if (!Pawn || !IsValid(Nesne))
+	{
+		return;
+	}
+	// İstemci uzaktan kullanamasın.
+	if (MaksMenzilCm &gt; 0.f &amp;&amp; FVector::Dist(Pawn-&gt;GetActorLocation(), Nesne-&gt;GetActorLocation()) &gt; MaksMenzilCm)
+	{
+		return;
+	}
+	Nesne-&gt;SunucuKullan(Pawn);
+}
+
+void UEtkilesimSunucu::ServerMobilyaDegistir_Implementation(int32 Indeks)
+{
+	AMobilyaYoneticisi* M = AMobilyaYoneticisi::Bul(this);
+	if (M &amp;&amp; GetOwner())
+	{
+		if (!M-&gt;ParcaMenzilde(Indeks, GetOwner()-&gt;GetActorLocation()))
+		{
+			UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: mobilya %d cok uzak, reddedildi (%s)"), Indeks, *GetOwner()-&gt;GetName());
+			return;
+		}
+		M-&gt;Degistir(Indeks);
+	}
+}
+
+void UEtkilesimSunucu::ServerEsyaBirak_Implementation(const FString&amp; Ad, float GucOrani)
+{
+	EsyaBirakSunucuda(Ad, GucOrani);
+}
+
+void UEtkilesimSunucu::EsyaBirakSunucuda(const FString&amp; Ad, float GucOrani)
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	FArrayProperty* Dizi = CantaOzelligi(Pawn);
+	if (!Pawn || !Dizi)
+	{
+		return;
+	}
+
+	const FStrProperty* Ic = CastField&lt;FStrProperty&gt;(Dizi-&gt;Inner);
+	FScriptArrayHelper Yardimci(Dizi, Dizi-&gt;ContainerPtrToValuePtr&lt;void&gt;(Pawn));
+	int32 Sira = INDEX_NONE;
+	for (int32 i = 0; i &lt; Yardimci.Num(); ++i)
+	{
+		if (Ic-&gt;GetPropertyValue(Yardimci.GetRawPtr(i)) == Ad)
+		{
+			Sira = i;
+			break;
+		}
+	}
+	if (Sira == INDEX_NONE)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("EtkilesimSunucu: birakilmak istenen esya envanterde yok: %s"), *Ad);
+		return;
+	}
+
+	// Blueprint bırakma olayı hep dizinin BAŞINDAKİ eşyayı atar: istenen eşyayı başa al (diğerlerinin sırası korunur).
+	if (Sira != 0)
+	{
+		Yardimci.RemoveValues(Sira);
+		Yardimci.InsertValues(0);
+		Ic-&gt;SetPropertyValue(Yardimci.GetRawPtr(0), Ad);
+	}
+
+	// Atış gücü, basılı tutma süresinden hesaplanır (Blueprint de, mühür yolu da aynı değişkeni okur).
+	const double MaksSure = RealOku(Pawn, TEXT("GAtmaMaxSure"), 1.2);
+	RealYaz(Pawn, TEXT("GBasmaZamani"), GetWorld()-&gt;GetTimeSeconds() - FMath::Clamp(GucOrani, 0.f, 1.f) * MaksSure);
+
+	SunucudaYurut(Pawn, FName(TEXT("AnahtarBirakSunucu")), EKizOlay::Yok);
+}
+
+void UEtkilesimSunucu::MuhurFirlat(APawn* Pawn)
+{
+	UWorld* Dunya = GetWorld();
+	FArrayProperty* Dizi = CantaOzelligi(Pawn);
+	if (!Pawn || !Dunya || !Dizi)
+	{
+		return;
+	}
+
+	const FStrProperty* Ic = CastField&lt;FStrProperty&gt;(Dizi-&gt;Inner);
+	FScriptArrayHelper Yardimci(Dizi, Dizi-&gt;ContainerPtrToValuePtr&lt;void&gt;(Pawn));
+	if (Yardimci.Num() == 0)
+	{
+		return;
+	}
+	const FString Ad = Ic-&gt;GetPropertyValue(Yardimci.GetRawPtr(0));
+
+	UClass* Sinif = LoadClass&lt;AActor&gt;(nullptr, TEXT("/Game/blueprint/neckale.neckale_C"));
+	if (!Sinif)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("EtkilesimSunucu: neckale sinifi yuklenemedi, muhur birakilamadi (%s)"), *Ad);
+		return;
+	}
+
+	const UCameraComponent* Kamera = Pawn-&gt;FindComponentByClass&lt;UCameraComponent&gt;();
+	const FVector Kok = Kamera ? Kamera-&gt;GetComponentLocation() : Pawn-&gt;GetActorLocation();
+	const FVector Ileri = Kamera ? Kamera-&gt;GetForwardVector() : Pawn-&gt;GetActorForwardVector();
+	const FVector Sag = Kamera ? Kamera-&gt;GetRightVector() : Pawn-&gt;GetActorRightVector();
+	const FTransform Donusum(FRotator::ZeroRotator, Kok + Ileri * 130.f + Sag * 20.f - FVector(0.f, 0.f, 15.f), FVector::OneVector);
+
+	AActor* Muhur = Dunya-&gt;SpawnActorDeferred&lt;AActor&gt;(Sinif, Donusum, Pawn, Pawn,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Muhur)
+	{
+		return;
+	}
+	// Mührün adı BeginPlay'den ÖNCE yazılır (üstündeki yazı ve toplanınca envantere giren ad buradan gelir).
+	FStrProperty* AdOzelligi = FindFProperty&lt;FStrProperty&gt;(Sinif, TEXT("anahtarısmı"));
+	if (!AdOzelligi)
+	{
+		for (TFieldIterator&lt;FStrProperty&gt; It(Sinif); It; ++It)
+		{
+			if (It-&gt;GetName().StartsWith(TEXT("anahtar")))
+			{
+				AdOzelligi = *It;
+				break;
+			}
+		}
+	}
+	if (AdOzelligi)
+	{
+		AdOzelligi-&gt;SetPropertyValue_InContainer(Muhur, Ad);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("EtkilesimSunucu: neckale'de ad degiskeni bulunamadi"));
+	}
+	Muhur-&gt;SetReplicates(true);
+	Muhur-&gt;SetReplicateMovement(true);
+	UGameplayStatics::FinishSpawningActor(Muhur, Donusum);
+
+	// Envanterden çıkar.
+	Yardimci.RemoveValues(0);
+
+	if (UStaticMeshComponent* Mesh = Cast&lt;UStaticMeshComponent&gt;(Muhur-&gt;GetRootComponent()))
+	{
+		Mesh-&gt;SetSimulatePhysics(true);
+		Mesh-&gt;SetEnableGravity(true);
+		Mesh-&gt;SetUseCCD(true);
+		Mesh-&gt;SetMassOverrideInKg(NAME_None, 100.f, true);
+		if (!bDagitiyor)
+		{
+			const double Gecen = Dunya-&gt;GetWorld()-&gt;GetTimeSeconds() - RealOku(Pawn, TEXT("GBasmaZamani"), 0.0);
+			const double Guc = FMath::GetMappedRangeValueClamped(
+				FVector2D(0.0, RealOku(Pawn, TEXT("GAtmaMaxSure"), 1.2)),
+				FVector2D(RealOku(Pawn, TEXT("GAtmaMinGuc"), 250.0), RealOku(Pawn, TEXT("GAtmaMaxGuc"), 1500.0)),
+				Gecen);
+			Mesh-&gt;AddImpulse(Ileri * static_cast&lt;float&gt;(Guc), NAME_None, true);
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: muhur muhur seklinde birakildi: %s (%s)"), *Ad, *Pawn-&gt;GetName());
+}
+
+void UEtkilesimSunucu::OlayCagir(AActor* Hedef, FName OlayAdi, EKizOlay KizOlayi)
+{
+	AActor* Sahip = GetOwner();
+	if (!Sahip || !Hedef)
+	{
+		return;
+	}
+
+	// Görüş önceliği: oyuncu kameranın baktığı koninin dışındaki hiçbir kapıyı/anahtarı/mührü/kasayı
+	// kullanamaz. Yalnız yerel oyuncunun kendi basışında denetlenir (kamera makinesinde bilinir).
+	if (const APawn* P = Cast&lt;APawn&gt;(Sahip))
+	{
+		if (P-&gt;IsLocallyControlled() &amp;&amp; OlayAdi != FName(TEXT("AnahtarBirakSunucu")))
+		{
+			if (const APlayerController* PC = Cast&lt;APlayerController&gt;(P-&gt;GetController()))
+			{
+				FVector GozKonum;
+				FRotator GozRot;
+				PC-&gt;GetPlayerViewPoint(GozKonum, GozRot);
+
+				FVector Orta, Yari;
+				Hedef-&gt;GetActorBounds(false, Orta, Yari);
+				// Kapı gibi büyük nesnelerde merkez yerine gözün baktığı yöne en yakın nokta sayılır.
+				const FVector Yon = GozRot.Vector();
+				const FVector Ucu = GozKonum + Yon * FVector::Dist(GozKonum, Orta);
+				const FVector Nokta = FBox(Orta - Yari, Orta + Yari).GetClosestPointTo(Ucu);
+				const FVector Hedefe = (Nokta - GozKonum).GetSafeNormal();
+				if (FVector::DotProduct(Yon, Hedefe) &lt; FMath::Cos(FMath::DegreesToRadians(GorusKonisiDerece)))
+				{
+					UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: %s gorus konisi disinda, %s yapilmadi"),
+						*Hedef-&gt;GetName(), *OlayAdi.ToString());
+					return;
+				}
+			}
+		}
+	}
+
+	if (Sahip-&gt;HasAuthority())
+	{
+		SunucudaYurut(Hedef, OlayAdi, KizOlayi);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: istemci -&gt; sunucu RPC %s (%s)"), *OlayAdi.ToString(), *Hedef-&gt;GetName());
+		ServerOlayCagir(Hedef, OlayAdi, KizOlayi);
+	}
+}
+
+bool UEtkilesimSunucu::ServerOlayCagir_Validate(AActor* Hedef, FName OlayAdi, EKizOlay KizOlayi)
+{
+	// Burada ASLA false dönme: Validate başarısızsa motor istemcinin bağlantısını KESER ("oyundan atıldı").
+	// Hedef, sunucuda zaten yok olmuş (iki oyuncu aynı anahtarı aldı) ya da çözülememiş olabilir; bu normal bir yarış.
+	// Geçersiz hedef / izinsiz olay SunucudaYurut içinde loglanıp sessizce reddediliyor.
+	return true;
+}
+
+void UEtkilesimSunucu::ServerOlayCagir_Implementation(AActor* Hedef, FName OlayAdi, EKizOlay KizOlayi)
+{
+	SunucudaYurut(Hedef, OlayAdi, KizOlayi);
+}
+
+void UEtkilesimSunucu::SunucudaYurut(AActor* Hedef, FName OlayAdi, EKizOlay KizOlayi)
+{
+	AActor* Sahip = GetOwner();
+	UWorld* Dunya = GetWorld();
+	if (!Sahip || !Hedef || !Dunya || !IzinliOlaylar.Contains(OlayAdi))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("EtkilesimSunucu: %s reddedildi (gecersiz hedef ya da izinli degil)"), *OlayAdi.ToString());
+		return;
+	}
+
+	if (MaksMenzilCm &gt; 0.f
+		&amp;&amp; FVector::Dist(Sahip-&gt;GetActorLocation(), Hedef-&gt;GetActorLocation()) &gt; MaksMenzilCm)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("EtkilesimSunucu: %s cok uzak, %s reddedildi."),
+			*Hedef-&gt;GetName(), *OlayAdi.ToString());
+		return;
+	}
+
+	const FVector OlayKonumu = Hedef-&gt;GetActorLocation();   // olay Hedef'i yok edebilir
+
+	APawn* EdenPawn = Cast&lt;APawn&gt;(Sahip);
+	const bool bKapiOlayi = KapiMi(Hedef) &amp;&amp; OlayAdi == FName(TEXT("KapiyiKullan"));
+	const bool bMuhurleme = KapiMi(Hedef) &amp;&amp; OlayAdi == FName(TEXT("OdayiMuhurle"));
+	const FString MuhurAdi = (bMuhurleme || (bKapiOlayi &amp;&amp; KapiBayrak(Hedef, TEXT("bMuhurlenmis")))) ? KapiMuhurAdi(Hedef) : FString();
+
+	// Sunucu herkesin yerini bilir: odada HERHANGİ bir oyuncu varken oda lanetlenmez (arkadaşını içeri kilitleme).
+	if (bMuhurleme &amp;&amp; !MuhurAdi.IsEmpty() &amp;&amp; LanetOyuncuOdada(Dunya, MuhurAdi))
+	{
+		UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: '%s' odasinda oyuncu var, OdayiMuhurle reddedildi (sunucu)."), *MuhurAdi);
+		ClientLanetMesaji(TEXT("Odada hâlâ biri var. Herkes çıkınca yak."), FColor(255, 120, 90));
+		return;
+	}
+
+	// Lanetli kapı: anahtarı olan laneti alır. Odanın BÜTÜN kapıları çözülür, lanet alanın çantasına girer.
+	if (bKapiOlayi &amp;&amp; !MuhurAdi.IsEmpty())
+	{
+		const FString Anahtar = KapiMetin(Hedef, TEXT("gerekenanahtar"));
+		if (!Anahtar.IsEmpty() &amp;&amp; !CantadaVar(EdenPawn, Anahtar) &amp;&amp; !KapiBayrak(Hedef, TEXT("TestModu_KilitsizAc")))
+		{
+			UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: %s laneti alamadi, '%s' yok."), *Sahip-&gt;GetName(), *Anahtar);
+			ClientLanetMesaji(FString::Printf(TEXT("Laneti almak için %s lazım."), *Anahtar), FColor(255, 200, 120));
+			return;
+		}
+		MulticastMuhurCoz(MuhurAdi);
+		if (!CantadaVar(EdenPawn, MuhurAdi)) { CantayaEkle(EdenPawn, MuhurAdi); }
+		UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: %s laneti aldi (%s)."), *Sahip-&gt;GetName(), *MuhurAdi);
+		ClientLanetMesaji(TEXT("Lanet askıdan alındı. Duman çekiliyor, kapı açılıyor."), FColor(200, 255, 190));
+	}
+	const bool bOnceAcik = bKapiOlayi &amp;&amp; KapiBayrak(Hedef, TEXT("bAcik"));
+
+	// Anahtar bırakma: bırakılan anahtarın yere çarpması (Hit) bırakma çağrısı bittikten SONRA olur; o an "aktif etkileşen"
+	// kalmadığı için kızın duyduğu olayın kaynağı oyuncu 0'a düşüyordu. Bu çağrıda doğan anahtarların sahibini
+	// bırakan oyuncu yapıyoruz (bkz. AktifEtkilesen: çağıran aktörün sahibine bakar).
+	const bool bBirakma = (OlayAdi == FName(TEXT("AnahtarBirakSunucu")));
+	TSet&lt;const AActor*&gt; OncekiAnahtarlar;
+	if (bBirakma)
+	{
+		for (TActorIterator&lt;AActor&gt; It(Dunya); It; ++It)
+		{
+			if (It-&gt;GetClass()-&gt;GetName().StartsWith(TEXT("bm_key")))
+			{
+				OncekiAnahtarlar.Add(*It);
+			}
+		}
+	}
+
+	// Bırakılacak ilk eşya mühürse Blueprint olayı anahtar (bm_key) doğurur; onun yerine mühür şeklinde (neckale) bırak.
+	if (bBirakma)
+	{
+		APawn* BirakanPawn = Cast&lt;APawn&gt;(Sahip);
+		const TArray&lt;FString&gt; Canta = CantaOku(BirakanPawn);
+		if (Canta.Num() &gt; 0 &amp;&amp; MuhurAdiMi(Canta[0]))
+		{
+			MuhurFirlat(BirakanPawn);
+			return;
+		}
+	}
+
+	// Çakmak şartı (sunucu yetkili denetimi): çakmak yoksa mühür olayı hiç çalışmaz; mühür gerçekten olunca çakmak tüketilir.
+	const bool bMuhurOlayi = (OlayAdi == FName(TEXT("OdayiMuhurle"))) &amp;&amp; CVarLanetCakmakSart.GetValueOnGameThread() &gt; 0;
+	const auto KapiMuhurluMu = [Hedef]()
+	{
+		const FBoolProperty* P = FindFProperty&lt;FBoolProperty&gt;(Hedef-&gt;GetClass(), TEXT("bMuhurlenmis"));
+		return P &amp;&amp; P-&gt;GetPropertyValue_InContainer(Hedef);
+	};
+	const bool bOnceMuhurluydu = bMuhurOlayi &amp;&amp; KapiMuhurluMu();
+	if (bMuhurOlayi &amp;&amp; !CantadaCakmakVar(Cast&lt;APawn&gt;(Sahip)))
+	{
+		UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: OdayiMuhurle reddedildi, cantada cakmak yok (%s)"), *Sahip-&gt;GetName());
+		return;
+	}
+
+	if (!YerelCagir(Hedef, OlayAdi))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("EtkilesimSunucu: %s uzerinde %s olayi bulunamadi."),
+			*Hedef-&gt;GetName(), *OlayAdi.ToString());
+		return;
+	}
+
+	if (bMuhurOlayi &amp;&amp; !bOnceMuhurluydu &amp;&amp; KapiMuhurluMu())
+	{
+		CakmakTuket(Cast&lt;APawn&gt;(Sahip));
+	}
+	if (bMuhurleme)
+	{
+		if (!KapiMuhurluMu())
+		{
+			return;   // mühürlenemedi: istemcilerde de oynatma, kıza haber verme
+		}
+		CantadanCikar(EdenPawn, MuhurAdi);   // lanet artık kapıda; geri alan kişinin çantasına girer
+	}
+
+	// Kapının aç/kapa sırası (FlipFlop) sert kapanmadan sonra bir adım geride kalabiliyor: ilk basış boşa gidiyordu.
+	int32 HedefAcik = -1;
+	if (bKapiOlayi &amp;&amp; KapiBayrak(Hedef, TEXT("bKilidiAcildi")) &amp;&amp; !KapiBayrak(Hedef, TEXT("bMuhurlenmis")))
+	{
+		if (KapiBayrak(Hedef, TEXT("bAcik")) == bOnceAcik) { YerelCagir(Hedef, OlayAdi); }
+		HedefAcik = KapiBayrak(Hedef, TEXT("bAcik")) ? 1 : 0;
+	}
+
+	if (bBirakma)
+	{
+		int32 Isaretlenen = 0;
+		for (TActorIterator&lt;AActor&gt; It(Dunya); It; ++It)
+		{
+			if (It-&gt;GetClass()-&gt;GetName().StartsWith(TEXT("bm_key")) &amp;&amp; !OncekiAnahtarlar.Contains(*It))
+			{
+				It-&gt;SetOwner(Sahip);
+				++Isaretlenen;
+			}
+		}
+		UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: birakilan anahtarin sahibi %s olarak isaretlendi (%d)"), *Sahip-&gt;GetName(), Isaretlenen);
+	}
+
+	// Eşya alma yalnız sunucuda çalışır; sesi herkes kendi makinesinde (3B, konumda) duysun.
+	if (OlayAdi == FName(TEXT("EtkilesimeGec")))
+	{
+		MulticastEsyaSesi(OlayKonumu);
+	}
+	UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: sunucuda calisti %s (%s) pawn=%s"),
+		*OlayAdi.ToString(), *Hedef-&gt;GetName(), *Sahip-&gt;GetName());
+
+	if (!YalnizSunucuOlaylari.Contains(OlayAdi))
+	{
+		MulticastOlayCagir(Hedef, OlayAdi, HedefAcik);
+	}
+
+	if (KizOlayi != EKizOlay::Yok)
+	{
+		for (TActorIterator&lt;AActor&gt; It(Dunya); It; ++It)
+		{
+			if (UKizHedefSecici* Secici = It-&gt;FindComponentByClass&lt;UKizHedefSecici&gt;())
+			{
+				Secici-&gt;OlayBildir(KizOlayi, Hedef-&gt;GetActorLocation(), Sahip);
+			}
+		}
+	}
+}
+
+void UEtkilesimSunucu::MulticastOlayCagir_Implementation(AActor* Hedef, FName OlayAdi, int32 HedefAcik)
+{
+	// Sunucu olayı zaten çalıştırdı; yalnız istemciler yerelde çalıştırır (ses, animasyon).
+	const AActor* Sahip = GetOwner();
+	if (!Hedef || (Sahip &amp;&amp; Sahip-&gt;HasAuthority()) || !IzinliOlaylar.Contains(OlayAdi))
+	{
+		return;
+	}
+
+	// Sunucu mühürledi: bu makinede de kapanma/ses oynasın. Blueprint mührü çantada ararken çanta ağdan çoktan boşalmış olabilir.
+	if (KapiMi(Hedef) &amp;&amp; OlayAdi == FName(TEXT("OdayiMuhurle")))
+	{
+		APawn* P = Cast&lt;APawn&gt;(GetOwner());
+		const FString Ad = KapiMuhurAdi(Hedef);
+		const bool bEkle = P &amp;&amp; !Ad.IsEmpty() &amp;&amp; !CantadaVar(P, Ad);
+		if (bEkle) { CantayaEkle(P, Ad); }
+		KapiBayrakYaz(Hedef, TEXT("bMuhurlenmis"), false);
+		YerelCagir(Hedef, OlayAdi);
+		KapiBayrakYaz(Hedef, TEXT("bMuhurlenmis"), true);
+		if (bEkle) { CantadanCikar(P, Ad); }
+		return;
+	}
+
+	// Sunucu kapıyı açtı/kapattı: anahtar denetimi burada yinelenmez, kapı sunucudaki hâle getirilir.
+	if (HedefAcik &gt;= 0 &amp;&amp; KapiMi(Hedef))
+	{
+		const bool bEskiTest = KapiBayrak(Hedef, TEXT("TestModu_KilitsizAc"));
+		KapiBayrakYaz(Hedef, TEXT("TestModu_KilitsizAc"), true);
+		YerelCagir(Hedef, OlayAdi);
+		if (KapiBayrak(Hedef, TEXT("bAcik")) != (HedefAcik == 1)) { YerelCagir(Hedef, OlayAdi); }
+		KapiBayrakYaz(Hedef, TEXT("TestModu_KilitsizAc"), bEskiTest);
+		return;
+	}
+	YerelCagir(Hedef, OlayAdi);
+}
+
+void UEtkilesimSunucu::MulticastMuhurCoz_Implementation(const FString&amp; MuhurAdi)
+{
+	UWorld* W = GetWorld();
+	if (!W || MuhurAdi.IsEmpty()) { return; }
+
+	TSet&lt;AActor*&gt; Cozulecek;
+	for (TActorIterator&lt;AActor&gt; It(W); It; ++It)
+	{
+		if (!KapiMi(*It) || KapiMetin(*It, TEXT("GerekliMuhurAdi")) != MuhurAdi) { continue; }
+		Cozulecek.Add(*It);
+		if (AActor* Es = EslesenKapi(*It)) { Cozulecek.Add(Es); }
+	}
+	for (AActor* K : Cozulecek)
+	{
+		KapiBayrakYaz(K, TEXT("bMuhurlenmis"), false);
+		if (UFunction* Fn = K-&gt;FindFunction(TEXT("NavDurumGuncelle"))) { K-&gt;ProcessEvent(Fn, nullptr); }
+	}
+	if (UGameInstance* GI = W-&gt;GetGameInstance())
+	{
+		if (const FIntProperty* P = FindFProperty&lt;FIntProperty&gt;(GI-&gt;GetClass(), TEXT("MuhurlenmisOdaSayisi")))
+		{
+			P-&gt;SetPropertyValue_InContainer(GI, FMath::Max(0, P-&gt;GetPropertyValue_InContainer(GI) - 1));
+		}
+	}
+	if (AEsyaEsitleyici* E = AEsyaEsitleyici::Bul(W))
+	{
+		if (E-&gt;HasAuthority()) { for (AActor* K : Cozulecek) { E-&gt;AskiYaz(K, false); } }
+	}
+	LanetGorselKaldir(W, MuhurAdi);
+	UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: %s cozuldu (%d kapi)."), *MuhurAdi, Cozulecek.Num());
+}
+
+void UEtkilesimSunucu::AskilikKullan(AActor* Kapi, uint8 Islem)
+{
+	const AActor* Sahip = GetOwner();
+	if (!Sahip || !Kapi) { return; }
+	if (Sahip-&gt;HasAuthority()) { ServerAskilik_Implementation(Kapi, Islem); }
+	else { ServerAskilik(Kapi, Islem); }
+}
+
+void UEtkilesimSunucu::ServerAskilik_Implementation(AActor* Kapi, uint8 Islem)
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	if (!Pawn || bOldu || !KapiMi(Kapi) || FVector::Dist(Pawn-&gt;GetActorLocation(), Kapi-&gt;GetActorLocation()) &gt; 500.f)
+	{
+		return;
+	}
+	LanetAskilikSunucu(Pawn, Kapi, Islem);
+}
+
+void UEtkilesimSunucu::ClientLanetMesaji_Implementation(const FString&amp; Mesaj, FColor Renk)
+{
+	LanetMesajGoster(Mesaj, Renk);
+}
+
+void UEtkilesimSunucu::ServerSaklan_Implementation(bool bGir, FVector Konum)
+{
+	UMahzenDestek::SunucuSaklan(Cast&lt;APawn&gt;(GetOwner()), bGir, Konum);
+}
+
+bool UEtkilesimSunucu::YerelCagir(AActor* Hedef, FName OlayAdi) const
+{
+	if (!Hedef || !Hedef-&gt;FindFunction(OlayAdi))
+	{
+		return false;
+	}
+
+	const TWeakObjectPtr&lt;APawn&gt; Onceki = AktifPawn;
+	AktifPawn = Cast&lt;APawn&gt;(GetOwner());
+
+	// Kilidi bir kez açılmış kapı herkese açıktır: Blueprint her kullanımda yeniden anahtar arıyordu.
+	const bool bSerbest = OlayAdi == FName(TEXT("KapiyiKullan")) &amp;&amp; KapiMi(Hedef)
+		&amp;&amp; KapiBayrak(Hedef, TEXT("bKilidiAcildi")) &amp;&amp; !KapiBayrak(Hedef, TEXT("bMuhurlenmis"));
+	const bool bEskiTest = bSerbest &amp;&amp; KapiBayrak(Hedef, TEXT("TestModu_KilitsizAc"));
+	if (bSerbest) { KapiBayrakYaz(Hedef, TEXT("TestModu_KilitsizAc"), true); }
+
+	FOutputDeviceNull Cikti;
+	const bool bTamam = Hedef-&gt;CallFunctionByNameWithArguments(*OlayAdi.ToString(), Cikti, nullptr, true);
+
+	if (bSerbest) { KapiBayrakYaz(Hedef, TEXT("TestModu_KilitsizAc"), bEskiTest); }
+	AktifPawn = Onceki;
+	return bTamam;
+}
+
+TWeakObjectPtr&lt;APawn&gt; UEtkilesimSunucu::AktifPawn;
+
+APawn* UEtkilesimSunucu::AktifEtkilesen(const UObject* DunyaBaglami)
+{
+	if (APawn* Pawn = AktifPawn.Get())
+	{
+		return Pawn;
+	}
+	// Etkileşim bitmiş (ör. bırakılan anahtarın yere çarpması): çağıran aktörün sahibi bir oyuncuysa o.
+	if (const AActor* Cagiran = Cast&lt;AActor&gt;(DunyaBaglami))
+	{
+		if (APawn* SahipPawn = Cast&lt;APawn&gt;(Cagiran-&gt;GetOwner()))
+		{
+			return SahipPawn;
+		}
+	}
+	return UGameplayStatics::GetPlayerPawn(DunyaBaglami, 0);
+}
+
+// ===================== ÖLÜM / İZLEYİCİ / OYUN SONU =====================
+
+TArray&lt;APawn*&gt; UEtkilesimSunucu::YasayanOyuncular(const UObject* DunyaBaglami)
+{
+	TArray&lt;APawn*&gt; Sonuc;
+	UWorld* Dunya = DunyaBaglami ? DunyaBaglami-&gt;GetWorld() : nullptr;
+	if (!Dunya)
+	{
+		return Sonuc;
+	}
+
+	const UKizHedefSecici* Secici = nullptr;
+	for (TActorIterator&lt;AActor&gt; It(Dunya); It &amp;&amp; !Secici; ++It)
+	{
+		Secici = It-&gt;FindComponentByClass&lt;UKizHedefSecici&gt;();
+	}
+
+	for (FConstPlayerControllerIterator It = Dunya-&gt;GetPlayerControllerIterator(); It; ++It)
+	{
+		const APlayerController* PC = It-&gt;Get();
+		APawn* Pawn = PC ? PC-&gt;GetPawn() : nullptr;
+		const UEtkilesimSunucu* Es = Pawn ? Pawn-&gt;FindComponentByClass&lt;UEtkilesimSunucu&gt;() : nullptr;
+		if (Pawn &amp;&amp; !(Es &amp;&amp; Es-&gt;bOldu) &amp;&amp; !(Secici &amp;&amp; Secici-&gt;OyuncuOlduMu(Pawn)))
+		{
+			Sonuc.Add(Pawn);
+		}
+	}
+	return Sonuc;
+}
+
+void UEtkilesimSunucu::HerkeseOyunSonu(const UObject* DunyaBaglami, EOyunSonuTuru Tur, const FString&amp; Sebep)
+{
+	UWorld* Dunya = DunyaBaglami ? DunyaBaglami-&gt;GetWorld() : nullptr;
+	if (!Dunya)
+	{
+		return;
+	}
+
+	bool bGonderildi = false;
+	for (FConstPlayerControllerIterator It = Dunya-&gt;GetPlayerControllerIterator(); It; ++It)
+	{
+		const APlayerController* PC = It-&gt;Get();
+		const APawn* Pawn = PC ? PC-&gt;GetPawn() : nullptr;
+		if (UEtkilesimSunucu* Bilesen = Pawn ? Pawn-&gt;FindComponentByClass&lt;UEtkilesimSunucu&gt;() : nullptr)
+		{
+			Bilesen-&gt;ClientOyunSonu(Tur, Sebep);
+			bGonderildi = true;
+		}
+	}
+
+	if (!bGonderildi)
+	{
+		UOyunSonu::Goster(Dunya, Tur, Sebep);
+	}
+}
+
+void UEtkilesimSunucu::OlumTamamlandi()
+{
+	const AActor* Sahip = GetOwner();
+	if (Sahip &amp;&amp; Sahip-&gt;HasAuthority())
+	{
+		ServerOlumTamamlandi_Implementation();
+	}
+	else
+	{
+		ServerOlumTamamlandi();
+	}
+}
+
+void UEtkilesimSunucu::ServerOlumTamamlandi_Implementation()
+{
+	APawn* Olen = Cast&lt;APawn&gt;(GetOwner());
+	UWorld* Dunya = GetWorld();
+	if (!Olen || !Dunya)
+	{
+		return;
+	}
+
+	// Can: ilk ölüşte aynı yerden yeniden doğ, son canda tam öl.
+	if (KalanCan &lt; 0)
+	{
+		KalanCan = FMath::Max(1, BaslangicCan);
+	}
+	if (bOldu)
+	{
+		return;   // zaten izleyici
+	}
+	--KalanCan;
+	if (KalanCan &gt; 0)
+	{
+		YenidenDog(KalanCan);
+		return;
+	}
+	bOldu = true;
+
+	UKizHedefSecici* Secici = nullptr;
+	for (TActorIterator&lt;AActor&gt; It(Dunya); It &amp;&amp; !Secici; ++It)
+	{
+		Secici = It-&gt;FindComponentByClass&lt;UKizHedefSecici&gt;();
+	}
+	if (Secici)
+	{
+		Secici-&gt;OyuncuOlduIsaretle(Olen, true);
+	}
+
+	// Ölenin eşyaları onunla kalmasın: kilitli/mühürlü olmayan yerlere rastgele dağıtılır.
+	EnvanteriDagit();
+
+	const TArray&lt;APawn*&gt; Yasayanlar = YasayanOyuncular(Dunya);
+	if (Yasayanlar.Num() == 0)
+	{
+		if (Secici)
+		{
+			Secici-&gt;bOyunSonuGonderildi = true;
+		}
+		HerkeseOyunSonu(Dunya, EOyunSonuTuru::Jumpscare, FString());
+		return;
+	}
+
+	// Başkaları hayatta: bu oyuncu izleyici olur, ekranı yaşayan bir oyuncunun gözünden izler.
+	if (UFenerPili* Pil = Olen-&gt;FindComponentByClass&lt;UFenerPili&gt;())
+	{
+		Pil-&gt;OlduKapat();   // ölünün feneri herkes için söner, kızı artık çekmez
+	}
+	Olen-&gt;SetActorHiddenInGame(true);
+	Olen-&gt;SetActorEnableCollision(false);
+	if (const ACharacter* Karakter = Cast&lt;ACharacter&gt;(Olen))
+	{
+		if (UCharacterMovementComponent* Hareket = Karakter-&gt;GetCharacterMovement())
+		{
+			Hareket-&gt;StopMovementImmediately();
+			Hareket-&gt;DisableMovement();
+		}
+	}
+	// Bu oyuncunun gözünden izleyen ölü oyuncular varsa onlar da hayattakine geçsin
+	// (3-4 oyunculu oturumda izlenen kişi ölünce görüş ölünün cesedinde kalıyordu).
+	for (FConstPlayerControllerIterator It = Dunya-&gt;GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* Izleyen = It-&gt;Get();
+		if (Izleyen &amp;&amp; Izleyen != Olen-&gt;GetController() &amp;&amp; Izleyen-&gt;GetViewTarget() == Olen
+			&amp;&amp; Izleyen-&gt;GetPawn() &amp;&amp; !Yasayanlar.Contains(Izleyen-&gt;GetPawn()))
+		{
+			Izleyen-&gt;SetViewTargetWithBlend(Yasayanlar[0], 0.6f);
+		}
+	}
+	if (APlayerController* PC = Cast&lt;APlayerController&gt;(Olen-&gt;GetController()))
+	{
+		PC-&gt;SetViewTargetWithBlend(Yasayanlar[0], 0.6f);
+	}
+	ClientIzleyiciOl();
+
+	// Kız bu oyuncuyu aldı, geri kalanlar için avına devam eder.
+	for (TActorIterator&lt;AMyCharacter&gt; It(Dunya); It; ++It)
+	{
+		It-&gt;KizDevamEt();
+	}
+}
+
+void UEtkilesimSunucu::ClientIzleyiciOl_Implementation()
+{
+	const APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	UWorld* Dunya = GetWorld();
+	if (!Pawn || !Dunya)
+	{
+		return;
+	}
+
+	if (APlayerController* PC = Cast&lt;APlayerController&gt;(Pawn-&gt;GetController()))
+	{
+		if (PC-&gt;PlayerCameraManager)
+		{
+			PC-&gt;PlayerCameraManager-&gt;StartCameraFade(1.0f, 0.0f, 1.0f, FLinearColor::Black, false, false);
+		}
+		PC-&gt;SetIgnoreMoveInput(true);
+		PC-&gt;SetIgnoreLookInput(true);
+
+		// İzlenen pawn'ın kamerası kendi makinesinde kontrolcü rotasyonuyla sürülür (bUsePawnControlRotation);
+		// bizde o pawn'ın kontrolcüsü yok, bu yüzden kamera bileşeni ham (ofsetli, pitch'siz) dönüşte
+		// kalıyordu. Her karede kamerayı mutlak dönüşe alıp ağdan gelen bakış yönüne kilitliyoruz.
+		TWeakObjectPtr&lt;APlayerController&gt; IzleyenPC(PC);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([IzleyenPC](float) -&gt; bool
+		{
+			const APlayerController* P = IzleyenPC.Get();
+			if (!P || !P-&gt;GetWorld())
+			{
+				return false;   // oturum bitti
+			}
+			APawn* Hedef = Cast&lt;APawn&gt;(P-&gt;GetViewTarget());
+			if (!Hedef || Hedef == P-&gt;GetPawn() || Hedef-&gt;IsLocallyControlled())
+			{
+				return true;
+			}
+			if (UCameraComponent* Kamera = Hedef-&gt;FindComponentByClass&lt;UCameraComponent&gt;())
+			{
+				if (!Kamera-&gt;IsUsingAbsoluteRotation())
+				{
+					Kamera-&gt;SetUsingAbsoluteRotation(true);
+				}
+				Kamera-&gt;SetWorldRotation(Hedef-&gt;GetBaseAimRotation());
+			}
+			return true;
+		}), 0.0f);
+	}
+
+	// Küçük "İZLEYİCİ" etiketi (ekran altında).
+	if (GEngine &amp;&amp; GEngine-&gt;GameViewport &amp;&amp; !GIzleyiciEtiketi.IsValid())
+	{
+		TSharedRef&lt;SWidget&gt; Etiket =
+			SNew(SBox)
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Bottom)
+			.Padding(FMargin(0.f, 0.f, 0.f, 60.f))
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(TEXT("İZLEYİCİ — hayatta kalan bir oyuncunun gözünden izliyorsun")))
+				.ColorAndOpacity(FLinearColor(0.85f, 0.85f, 0.85f, 0.9f))
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 22))
+				.ShadowOffset(FVector2D(1.f, 1.f))
+			];
+		GIzleyiciEtiketi = Etiket;
+		GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(Etiket, 900);
+	}
+
+	// Jumpscare'in bu ekranda bıraktığı kan lekeleri, ışıklar ve görüntü ayarları temizlenir.
+	for (TActorIterator&lt;AMyCharacter&gt; It(Dunya); It; ++It)
+	{
+		It-&gt;JumpscareYerelTemizle();
+	}
+}
+
+void UEtkilesimSunucu::YenidenDog(int32 Kalan)
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	UWorld* Dunya = GetWorld();
+	if (!Pawn || !Dunya)
+	{
+		return;
+	}
+	UE_LOG(LogTemp, Log, TEXT("EtkilesimSunucu: %s ilk canini yitirdi, ilk dogdugu yerde yeniden dogacak (kalan can %d)"),
+		*Pawn-&gt;GetName(), Kalan);
+	if (UCanBileseni* CanB = Pawn-&gt;FindComponentByClass&lt;UCanBileseni&gt;()) { CanB-&gt;Yenile(); }   // can çubuğu dolar + kısa bağışıklık
+
+	UMahzenDestek::SunucuSaklanUnut(Pawn);
+
+	// Kızın yakalama zinciri oyuncuyu kilitlemişti (hareket, girdi, çarpışma): hepsini geri aç.
+	Pawn-&gt;SetActorEnableCollision(true);
+	if (const ACharacter* Karakter = Cast&lt;ACharacter&gt;(Pawn))
+	{
+		if (UCharacterMovementComponent* Hareket = Karakter-&gt;GetCharacterMovement())
+		{
+			Hareket-&gt;SetMovementMode(MOVE_Walking);
+		}
+	}
+	if (APlayerController* PC = Cast&lt;APlayerController&gt;(Pawn-&gt;GetController()))
+	{
+		Pawn-&gt;EnableInput(PC);
+	}
+
+	// Oyuncu oyundaki ilk doğduğu yere döner; kız bulunduğu yerden avına devam eder.
+	if (bIlkDogusKayitli)
+	{
+		if (!Pawn-&gt;TeleportTo(IlkDogusKonum, IlkDogusYon))
+		{
+			Pawn-&gt;SetActorLocationAndRotation(IlkDogusKonum, IlkDogusYon, false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		if (const ACharacter* Karakter = Cast&lt;ACharacter&gt;(Pawn))
+		{
+			Karakter-&gt;GetCharacterMovement()-&gt;StopMovementImmediately();
+		}
+		if (AController* Kontrolcu = Pawn-&gt;GetController())
+		{
+			Kontrolcu-&gt;SetControlRotation(IlkDogusYon);
+		}
+	}
+	for (TActorIterator&lt;AMyCharacter&gt; It(Dunya); It; ++It)
+	{
+		It-&gt;KizDevamEt();
+	}
+
+	ClientYenidenDog(Kalan, Pawn-&gt;GetActorLocation(), bIlkDogusKayitli ? IlkDogusYon : Pawn-&gt;GetActorRotation());
+}
+
+void UEtkilesimSunucu::ClientYenidenDog_Implementation(int32 Kalan, FVector Konum, FRotator Yon)
+{
+	APawn* Pawn = Cast&lt;APawn&gt;(GetOwner());
+	UWorld* Dunya = GetWorld();
+	if (!Pawn || !Dunya)
+	{
+		return;
+	}
+	if (UMahzenDestek* Destek = Dunya-&gt;GetSubsystem&lt;UMahzenDestek&gt;()) { Destek-&gt;SaklanmayiIptalEt(); }
+
+	// Karakterin konumunda istemci yetkili: yalnız sunucuda ışınlamak yetmez, istemci eski yerini geri yazıyordu.
+	if (!Pawn-&gt;HasAuthority())
+	{
+		Pawn-&gt;SetActorEnableCollision(true);
+		Pawn-&gt;SetActorLocationAndRotation(Konum, Yon, false, nullptr, ETeleportType::TeleportPhysics);
+		if (const ACharacter* Karakter = Cast&lt;ACharacter&gt;(Pawn))
+		{
+			if (UCharacterMovementComponent* Hareket = Karakter-&gt;GetCharacterMovement())
+			{
+				Hareket-&gt;StopMovementImmediately();
+				Hareket-&gt;SetMovementMode(MOVE_Walking);
+			}
+		}
+		if (AController* Kontrolcu = Pawn-&gt;GetController()) { Kontrolcu-&gt;SetControlRotation(Yon); }
+	}
+
+	for (TActorIterator&lt;AMyCharacter&gt; It(Dunya); It; ++It)
+	{
+		It-&gt;YerelYenidenDog();
+	}
+
+	// "CAN 1 / 2" göstergesi + kısa uyarı.
+	if (GEngine &amp;&amp; GEngine-&gt;GameViewport)
+	{
+		EtiketiKaldir(GCanEtiketi);
+		const int32 Toplam = FMath::Max(1, BaslangicCan);
+		const FString Metin = FString::Printf(TEXT("CAN  %d / %d"), Kalan, Toplam);
+
+		TSharedRef&lt;SWidget&gt; Etiket =
+			SNew(SBox)
+			.HAlign(HAlign_Left)
+			.VAlign(VAlign_Bottom)
+			.Padding(FMargin(36.f, 0.f, 0.f, 36.f))
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(Metin))
+				.ColorAndOpacity(FLinearColor(0.9f, 0.15f, 0.12f, 0.95f))
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 26))
+				.ShadowOffset(FVector2D(1.f, 1.f))
+			];
+		GCanEtiketi = Etiket;
+		GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(Etiket, 900);
+
+		TSharedRef&lt;SWidget&gt; Uyari =
+			SNew(SBox)
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(Kalan == 1 ? TEXT("SON CANIN KALDI") : TEXT("BİR CANINI YİTİRDİN")))
+				.ColorAndOpacity(FLinearColor(0.9f, 0.1f, 0.08f, 1.f))
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 44))
+				.ShadowOffset(FVector2D(2.f, 2.f))
+			];
+		GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(Uyari, 901);
+
+		TWeakPtr&lt;SWidget&gt; UyariZayif = Uyari;
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([UyariZayif](float) -&gt; bool
+		{
+			if (TSharedPtr&lt;SWidget&gt; W = UyariZayif.Pin())
+			{
+				if (GEngine &amp;&amp; GEngine-&gt;GameViewport)
+				{
+					GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(W.ToSharedRef());
+				}
+			}
+			return false;   // tek seferlik
+		}), 3.5f);
+	}
+}
+
+void UEtkilesimSunucu::ClientOyunSonu_Implementation(EOyunSonuTuru Tur, const FString&amp; Sebep)
+{
+	UOyunSonu::Goster(this, Tur, Sebep);
+}
+
+bool UEtkilesimSunucu::EtkilesimGorusKonisindeMi(const UObject* DunyaBaglami, AActor* Hedef, float Derece)
+{
+	if (!Hedef || !DunyaBaglami)
+	{
+		return false;
+	}
+	const APlayerController* PC = UGameplayStatics::GetPlayerController(DunyaBaglami, 0);   // yerel oyuncu
+	if (!PC)
+	{
+		return false;
+	}
+	FVector GozKonum;
+	FRotator GozRot;
+	PC-&gt;GetPlayerViewPoint(GozKonum, GozRot);
+
+	FVector Orta, Yari;
+	Hedef-&gt;GetActorBounds(false, Orta, Yari);
+	// OlayCagir ile aynı: büyük nesnelerde (kapı) merkez yerine gözün baktığı yöne en yakın sınır-kutusu noktası.
+	const FVector Yon = GozRot.Vector();
+	const FVector Ucu = GozKonum + Yon * FVector::Dist(GozKonum, Orta);
+	const FVector Nokta = FBox(Orta - Yari, Orta + Yari).GetClosestPointTo(Ucu);
+	const FVector Hedefe = (Nokta - GozKonum).GetSafeNormal();
+	return FVector::DotProduct(Yon, Hedefe) &gt;= FMath::Cos(FMath::DegreesToRadians(FMath::Clamp(Derece, 1.f, 180.f)));
+}
+
+void UEtkilesimSunucu::MulticastKilitliSes_Implementation(FVector Konum)
+{
+	UAudioFunctionLibrary::PlayDoorLockedSound(this, Konum);
+}
+
+void UEtkilesimSunucu::ServerSalincak_Implementation(uint8 Komut)
+{
+	if (ADisMekanYonetici* Y = ADisMekanYonetici::Bul(GetWorld()))
+	{
+		Y-&gt;SalincakKomut(Cast&lt;APawn&gt;(GetOwner()), Komut);
+	}
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="EtkilesimIpucuHUD.h.html">Önceki: EtkilesimIpucuHUD.h</a><a href="EtkilesimSunucu.h.html">Sonraki: EtkilesimSunucu.h</a></div></main></body></html>

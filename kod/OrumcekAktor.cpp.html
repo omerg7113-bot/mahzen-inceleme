@@ -1,0 +1,188 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>OrumcekAktor.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MyProject2.h.html">Önceki: MyProject2.h</a><a href="OrumcekAktor.h.html">Sonraki: OrumcekAktor.h</a></div><h1>OrumcekAktor.cpp <small>188 satır</small></h1><pre>#include "OrumcekAktor.h"
+
+#include "Animation/AnimationAsset.h"
+#include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInterface.h"
+
+namespace
+{
+	/** Zemine bu kadar (cm) yakın dururuz; modelin ayakları zeminde. */
+	constexpr float GZeminPayi = 0.f;
+	/** Önündeki engel/boşluk bu kadar ileride (cm) yoklanır. */
+	constexpr float GIleriYoklama = 18.f;
+	/** Zemin yüksekliği bir adımda en çok bu kadar değişebilir (cm); fazlası boşluk/duvar sayılır. */
+	constexpr float GEnFazlaBasamak = 8.f;
+}
+
+AOrumcekAktor::AOrumcekAktor()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	bReplicates = false;
+	SetReplicateMovement(false);
+	SetCanBeDamaged(false);
+
+	USceneComponent* Kok = CreateDefaultSubobject&lt;USceneComponent&gt;(TEXT("Kok"));
+	SetRootComponent(Kok);
+
+	Govde = CreateDefaultSubobject&lt;USkeletalMeshComponent&gt;(TEXT("Govde"));
+	Govde-&gt;SetupAttachment(Kok);
+	Govde-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Govde-&gt;SetGenerateOverlapEvents(false);
+	Govde-&gt;SetCanEverAffectNavigation(false);
+	Govde-&gt;bReceivesDecals = false;
+	Govde-&gt;CastShadow = true;
+	Govde-&gt;VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+
+	OrumcekMesh = TSoftObjectPtr&lt;USkeletalMesh&gt;(FSoftObjectPath(TEXT("/Game/Orumcek/Eski/Spider_Old.Spider_Old")));
+	YurumeAnim = TSoftObjectPtr&lt;UAnimationAsset&gt;(FSoftObjectPath(TEXT("/Game/Orumcek/Eski/Spider_Old_Anim_Armature_Walking.Spider_Old_Anim_Armature_Walking")));
+	BekleAnim = TSoftObjectPtr&lt;UAnimationAsset&gt;(FSoftObjectPath(TEXT("/Game/Orumcek/Eski/Spider_Old_Anim_Armature_Idle.Spider_Old_Anim_Armature_Idle")));
+	Materyal = TSoftObjectPtr&lt;UMaterialInterface&gt;(FSoftObjectPath(TEXT("/Game/Orumcek/M_OrumcekKoyu.M_OrumcekKoyu")));
+}
+
+void AOrumcekAktor::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (USkeletalMesh* Mesh = OrumcekMesh.LoadSynchronous())
+	{
+		Govde-&gt;SetSkeletalMeshAsset(Mesh);
+	}
+	YurumeYuklu = YurumeAnim.LoadSynchronous();
+	BekleYuklu = BekleAnim.LoadSynchronous();
+	if (UMaterialInterface* Mat = Materyal.LoadSynchronous())
+	{
+		Govde-&gt;SetMaterial(0, Mat);
+	}
+	Govde-&gt;SetRelativeScale3D(FVector(Olcek));
+	Govde-&gt;SetRelativeRotation(FRotator(0.f, ModelYawFarki, 0.f));
+
+	HedefYaw = GetActorRotation().Yaw;
+	bYuruyor = true;
+	DurumBitis = GetWorld()-&gt;GetTimeSeconds() + FMath::FRandRange(3.f, 7.f);
+	AnimasyonuSec(true);
+}
+
+void AOrumcekAktor::AnimasyonuSec(bool bYuruyorYeni)
+{
+	UAnimationAsset* Anim = bYuruyorYeni ? YurumeYuklu.Get() : BekleYuklu.Get();
+	if (!Anim)
+	{
+		return;
+	}
+	Govde-&gt;SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	Govde-&gt;PlayAnimation(Anim, true);
+	Govde-&gt;SetPlayRate(bYuruyorYeni ? FMath::Max(0.1f, YurumeOynatmaHizi * HizCm / 24.f) : 1.f);
+	// Animasyonlar birbirine hizalanmasın: rastgele kareden başla.
+	Govde-&gt;SetPosition(FMath::FRandRange(0.f, FMath::Max(0.01f, Anim-&gt;GetPlayLength())), false);
+}
+
+float AOrumcekAktor::ZeminZBul(const FVector&amp; Nokta, bool&amp; bVar) const
+{
+	FHitResult H;
+	FCollisionQueryParams Param(SCENE_QUERY_STAT(OrumcekZemin), false, this);
+	bVar = GetWorld()-&gt;LineTraceSingleByChannel(H, Nokta + FVector(0, 0, 20.f), Nokta - FVector(0, 0, 40.f), ECC_Visibility, Param);
+	return bVar ? H.ImpactPoint.Z : Nokta.Z;
+}
+
+void AOrumcekAktor::YeniYonSec(bool bTamTur)
+{
+	// Engelde: geri dönmeye yakın büyük bir dönüş; serbestken: küçük sapma.
+	const float Sapma = bTamTur ? FMath::FRandRange(100.f, 180.f) : FMath::FRandRange(-35.f, 35.f);
+	const float Isaret = FMath::RandBool() ? 1.f : -1.f;
+	HedefYaw = FRotator::NormalizeAxis(GetActorRotation().Yaw + (bTamTur ? Isaret * Sapma : Sapma));
+}
+
+void AOrumcekAktor::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	UWorld* Dunya = GetWorld();
+	if (!Dunya || Dunya-&gt;IsPaused())
+	{
+		return;
+	}
+	const double Simdi = Dunya-&gt;GetTimeSeconds();
+
+	// Durum değişimi: yürü &lt;-&gt; dur.
+	if (Simdi &gt;= DurumBitis)
+	{
+		bYuruyor = !bYuruyor;
+		DurumBitis = Simdi + (bYuruyor ? FMath::FRandRange(3.f, 8.f) : FMath::FRandRange(1.f, 3.5f));
+		if (bYuruyor)
+		{
+			YeniYonSec(false);
+		}
+		AnimasyonuSec(bYuruyor);
+	}
+
+	// Yönü yumuşakça hedefe çevir (dururken de çok yavaş dönebilir).
+	{
+		FRotator Donus = GetActorRotation();
+		Donus.Yaw = FMath::FixedTurn(Donus.Yaw, HedefYaw, (bYuruyor ? 140.f : 20.f) * DeltaSeconds);
+		SetActorRotation(Donus);
+	}
+
+	if (!bYuruyor)
+	{
+		return;
+	}
+
+	const FVector Mevcut = GetActorLocation();
+	const FVector Ileri = GetActorForwardVector();
+	FCollisionQueryParams Param(SCENE_QUERY_STAT(OrumcekYol), false, this);
+
+	// 1) Önde duvar/kapı var mı (zemine yakın yükseklikte, biraz yukarıdan)?
+	FHitResult H;
+	const FVector Yukari(0, 0, 4.f);
+	if (Dunya-&gt;LineTraceSingleByChannel(H, Mevcut + Yukari, Mevcut + Yukari + Ileri * GIleriYoklama, ECC_Visibility, Param))
+	{
+		YeniYonSec(true);
+		return;
+	}
+
+	// 2) Bir adım sonraki nokta: zemin var mı ve yüksekliği makul mü?
+	const FVector Sonraki = Mevcut + Ileri * HizCm * DeltaSeconds;
+	bool bZeminVar = false;
+	const float ZeminZ = ZeminZBul(Sonraki, bZeminVar);
+	const FVector Uzak = Mevcut + Ileri * GIleriYoklama;
+	bool bUzakVar = false;
+	const float UzakZ = ZeminZBul(Uzak, bUzakVar);
+	if (!bZeminVar || !bUzakVar || FMath::Abs(ZeminZ - Mevcut.Z) &gt; GEnFazlaBasamak || FMath::Abs(UzakZ - Mevcut.Z) &gt; GEnFazlaBasamak)
+	{
+		YeniYonSec(true);
+		return;
+	}
+
+	SetActorLocation(FVector(Sonraki.X, Sonraki.Y, ZeminZ + GZeminPayi), false);
+}
+
+// Test: oyuncunun 200 cm önüne bir örümcek koyar.
+static FAutoConsoleCommandWithWorldAndArgs GOrumcekTest(
+	TEXT("mahzen.test.orumcek"),
+	TEXT("Oyuncunun onune (200 cm) bir ambiyans orumcegi koyar."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray&lt;FString&gt;&amp; Args, UWorld* Dunya)
+	{
+		APlayerController* PC = Dunya ? Dunya-&gt;GetFirstPlayerController() : nullptr;
+		if (!PC || !PC-&gt;GetPawn())
+		{
+			return;
+		}
+		FVector Goz; FRotator Bakis;
+		PC-&gt;GetPlayerViewPoint(Goz, Bakis);
+		FVector Yon = Bakis.Vector(); Yon.Z = 0.f; Yon.Normalize();
+		FVector Nokta = Goz + Yon * 200.f;
+		FHitResult H;
+		FCollisionQueryParams Param(SCENE_QUERY_STAT(OrumcekTest), false, PC-&gt;GetPawn());
+		if (Dunya-&gt;LineTraceSingleByChannel(H, Nokta, Nokta - FVector(0, 0, 300.f), ECC_Visibility, Param))
+		{
+			Nokta = H.ImpactPoint;
+		}
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Dunya-&gt;SpawnActor&lt;AOrumcekAktor&gt;(AOrumcekAktor::StaticClass(), Nokta, FRotator(0.f, Bakis.Yaw + 180.f, 0.f), SP);
+	}));</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MyProject2.h.html">Önceki: MyProject2.h</a><a href="OrumcekAktor.h.html">Sonraki: OrumcekAktor.h</a></div></main></body></html>

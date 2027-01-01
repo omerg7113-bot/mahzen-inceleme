@@ -1,0 +1,95 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>MahzenOturum.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenOturum.cpp.html">Önceki: MahzenOturum.cpp</a><a href="MahzenSCSOnarim.cpp.html">Sonraki: MahzenSCSOnarim.cpp</a></div><h1>MahzenOturum.h <small>95 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Interfaces/OnlineSessionInterface.h"
+#include "OnlineSessionSettings.h"
+#include "Engine/EngineBaseTypes.h"
+#include "MahzenOturum.generated.h"
+
+class UNetDriver;
+class FOnlineSessionSearch;
+class IOnlineSubsystem;
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FMahzenOturumDurumu, const FString&amp; /*Metin*/);
+
+/**
+ * Steam (ve LAN/NULL) oturum katmanı: co-op oyunu kurma, arama, katılma, davet.
+ *
+ * - Paketli oyunda Steam alt sistemi (OnlineSubsystemSteam) kullanılır; oyuncular
+ *   Steam arkadaş listesinden davet/katıl ile ya da "CO-OP KATIL" aramasıyla girer.
+ * - Editörde (PIE) HİÇBİR oturum kurulmaz: mevcut 127.0.0.1 / ServerTravel akışı
+ *   aynen çalışır (otomatik testler buna dayanıyor).
+ * - Steam AppID 480 (Spacewar) herkesle paylaşıldığından oturumlar `MAHZEN_OYUN`
+ *   anahtarıyla işaretlenir ve aramada bu anahtara göre süzülür.
+ */
+UCLASS()
+class MYPROJECT2_API UMahzenOturum : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase&amp; Collection) override;
+	virtual void Deinitialize() override;
+
+	static UMahzenOturum* Al(const UObject* DunyaBaglami);
+
+	/** Gerçek (Steam) çevrimiçi alt sistem var mı. Editörde ve Steam kapalıyken false. */
+	bool SteamAktifMi() const;
+
+	/** Oturumu kurar; bitince (başarılı ya da değil) Bitti çağrılır. Editörde anında true. */
+	void OturumKur(TFunction&lt;void(bool)&gt; Bitti);
+
+	/**
+	 * Açık oturumları arar ve katılır. Kod doluysa yalnız o oda koduna sahip oturuma girer;
+	 * boşsa ilk uygun olana. Sonuç durum yazısıyla bildirilir.
+	 */
+	void OturumAraVeKatil(const FString&amp; OdaKodu = FString());
+
+	/** Kurduğumuz oturumun kodu (host menüde/duraklatmada gösterir); oturum yoksa boş. */
+	const FString&amp; OdaKodu() const { return KurulanKod; }
+
+	/** Açık oturumu (kurulmuşsa) kapatır. Ana menüye dönüş / çıkışta çağrılır. */
+	void OturumuKapat();
+
+	/** Oturum şu an kuruluyor mu (ön salon "oda kuruluyor" yazısı için). */
+	bool KurulumBekliyor() const { return bKurulumBekliyor; }
+
+	/** Bağlantı koptuğunda menüye dönüldü: orada gösterilecek mesajı verir ve siler. */
+	FString BekleyenMesajiAl();
+
+	/** Menü durum satırı için (Txt_Durum). */
+	FMahzenOturumDurumu OnDurum;
+
+private:
+	IOnlineSubsystem* AltSistem() const;
+	IOnlineSessionPtr Oturumlar() const;
+	void Bildir(const FString&amp; Metin);
+
+	void OturumuKurIc();
+	void OnAgHatasi(UWorld* Dunya, UNetDriver* Surucu, ENetworkFailure::Type Tur, const FString&amp; Mesaj);
+	void OnOturumKuruldu(FName Ad, bool bBasarili);
+	void OnOturumYikildi(FName Ad, bool bBasarili);
+	void OnAramaBitti(bool bBasarili);
+	void OnKatilmaBitti(FName Ad, EOnJoinSessionCompleteResult::Type Sonuc);
+	void OnDavetKabul(bool bBasarili, int32 DenetciId, FUniqueNetIdPtr Kullanici, const FOnlineSessionSearchResult&amp; Sonuc);
+	void SonucaKatil(const FOnlineSessionSearchResult&amp; Sonuc);
+
+	TSharedPtr&lt;FOnlineSessionSearch&gt; Arama;
+	FString BekleyenMesaj;   // ag hatasi sonrasi menude gosterilecek
+	FDelegateHandle AgHatasiTutacak;
+	FString KurulanKod;      // bizim oturumumuzun kodu
+	FString AranilanKod;     // aramada istenen kod (boş = herhangi biri)
+	TFunction&lt;void(bool)&gt; KurBitti;
+	TOptional&lt;FOnlineSessionSearchResult&gt; BekleyenKatilma;   // eski oturum yıkılınca katılınacak
+	bool bKurulumBekliyor = false;
+	bool bYikimBekliyor = false;
+	bool bKatilmaSuruyor = false;
+	double KatilmaBaslangici = 0.0;   // takılı kalan "katılma sürüyor" bayrağını zaman aşımıyla sıfırlamak için
+
+	FDelegateHandle KurulduTutacak;
+	FDelegateHandle YikildiTutacak;
+	FDelegateHandle AramaTutacak;
+	FDelegateHandle KatilmaTutacak;
+	FDelegateHandle DavetTutacak;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenOturum.cpp.html">Önceki: MahzenOturum.cpp</a><a href="MahzenSCSOnarim.cpp.html">Sonraki: MahzenSCSOnarim.cpp</a></div></main></body></html>

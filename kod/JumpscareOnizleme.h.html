@@ -1,0 +1,143 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>JumpscareOnizleme.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="JumpscareOnizleme.cpp.html">Önceki: JumpscareOnizleme.cpp</a><a href="KameraHissi.cpp.html">Sonraki: KameraHissi.cpp</a></div><h1>JumpscareOnizleme.h <small>143 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "JumpscareOnizleme.generated.h"
+
+class UCameraComponent;
+class USkeletalMeshComponent;
+class USceneComponent;
+class UDirectionalLightComponent;
+class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UCurveVector;
+class UCurveFloat;
+
+/**
+ * Jumpscare ÖNİZLEME aktörü (29.11): sahneyi editörde GÖREREK ve ELLE ayarlamak için.
+ *
+ * Kullanım: Place Actors &gt; "Jumpscare Onizleme" ile haritaya at. Aktörün kamerası = yakalanan oyuncunun gözü, hemşire kameranın önünde durur.
+ *  - "Onizleme Zamani" kaydırıcısıyla sahneyi saniye saniye gez (0..GelisSn+Supurme). Kız kameraya atılır, sonra kafa eğrilere göre hareket eder.
+ *  - Eğriler: DonusEgrisi (X=yaw°, Y=roll°, Z=pitch°; + yaw = yüz izleyicinin soluna döner), KonumEgrisi (X=yan cm, Y=dikey cm, Z=mesafe oranı),
+ *    CeneEgrisi (0-1 çene). Eğri asset'ine çift tıklayıp Curve Editor'da tuş ekle/sürükle; önizleme anında güncellenir.
+ *    Zaman ekseni = geliş bittikten sonraki saniye (0 = kız kameraya vardığı an).
+ *  - Aynı eğriler oyunda (Config: bEgrilerKullan) kullanılır: ayarladığın hareket aynen oynar.
+ *  - Kamerayı yüz yüze görmek için: aktörü seç, viewport'ta sağ tık &gt; "Pilot 'JumpscareOnizleme'" ya da kamera bileşenini seçip viewport sol üst menüsünden bak.
+ * Blueprint'e türetebilirsin (Blueprintable).
+ */
+UCLASS(Blueprintable, meta = (DisplayName = "Jumpscare Onizleme"))
+class MYPROJECT2_API AJumpscareOnizleme : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AJumpscareOnizleme();
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual bool ShouldTickIfViewportsOnly() const override { return true; }
+	virtual void OnConstruction(const FTransform&amp; Transform) override;
+#if WITH_EDITOR
+	virtual void PostEditChangeProperty(FPropertyChangedEvent&amp; Olay) override;
+#endif
+
+	UPROPERTY(VisibleAnywhere, Category = "Onizleme")
+	TObjectPtr&lt;USceneComponent&gt; Kok;
+
+	/** Yakalanan oyuncunun gözü: yüz bu kameranın önünde durur. FOV ayardaki SahneFov ile aynı olur. */
+	UPROPERTY(VisibleAnywhere, Category = "Onizleme")
+	TObjectPtr&lt;UCameraComponent&gt; OyuncuKamerasi;
+
+	/** Oyundaki yüz ışığının aynısı: kameraya bağlı yönlü ışık, yalnız kıza (ışık kanalı 1) vurur. */
+	UPROPERTY(VisibleAnywhere, Category = "Onizleme")
+	TObjectPtr&lt;UDirectionalLightComponent&gt; YuzIsigi;
+
+	/** Oyundaki siyah arka plan küresi (içten siyah, unlit): kameradan bakınca yüzün dışında hiçbir şey görünmez. */
+	UPROPERTY(VisibleAnywhere, Category = "Onizleme")
+	TObjectPtr&lt;UStaticMeshComponent&gt; KaranlikKure;
+
+	/** Kırmızı iris diskleri (oyundaki ile aynı hesap). */
+	UPROPERTY(VisibleAnywhere) TObjectPtr&lt;UStaticMeshComponent&gt; IrisSol;
+	UPROPERTY(VisibleAnywhere) TObjectPtr&lt;UStaticMeshComponent&gt; IrisSag;
+
+	UPROPERTY(Transient)
+	TObjectPtr&lt;UMaterialInstanceDynamic&gt; KureMID;
+
+	/** Önizleme hemşiresi (oyundaki kızla aynı mesh/ölçek). */
+	UPROPERTY(VisibleAnywhere, Category = "Onizleme")
+	TObjectPtr&lt;USkeletalMeshComponent&gt; Kiz;
+
+	/** Sahne zamanı (sn): 0 = kız uzakta, GelisSn'de kameraya varır, sonra eğriler oynar. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Onizleme", meta = (ClampMin = "0.0", ClampMax = "8.0", UIMin = "0.0", UIMax = "4.0"))
+	float OnizlemeZamani = 1.0f;
+
+	/** KAMERADAKİ GÖRÜNÜM: açıkken oyundaki gibi görünür (siyah arka plan küresi, soluk gri yüz ışığı, vinyet + renk kayması). Kapalıyken yalnız kız ve normal sahne ışığı. Küre haritayı dışarıdan kaplar: dışarıdan çalışırken kapat, kameradan (Pilot) bakarken aç. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Onizleme")
+	bool bOyunGorunumu = true;
+
+	/** Açıkken önizleme kendiliğinden oynar ve döner (editör içinde). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Onizleme")
+	bool bOynat = false;
+
+	/** Eğrilerin boş olanları Config'teki (MahzenJumpscareAyar) asset yollarından otomatik yüklensin. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Egriler")
+	bool bEgrileriAyardanYukle = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Egriler")
+	TObjectPtr&lt;UCurveVector&gt; DonusEgrisi;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Egriler")
+	TObjectPtr&lt;UCurveVector&gt; KonumEgrisi;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Egriler")
+	TObjectPtr&lt;UCurveFloat&gt; CeneEgrisi;
+
+	// ---------------- POZ POZ ANİMASYON (kapı animasyonu gibi: pozu ayarla, anahtar olarak kaydet) ----------------
+	/** Açıkken önizleme eğriler yerine AŞAĞIDAKİ elle ayar değerlerini gösterir. Kapalıyken eğrileri gösterir. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ElleAnimasyon")
+	bool bElleModu = false;
+	/** Yaw (derece): + yüz izleyicinin soluna döner, - sağa. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ElleAnimasyon", meta = (ClampMin = "-180.0", ClampMax = "180.0", UIMin = "-120.0", UIMax = "120.0"))
+	float ElleYaw = 0.0f;
+	/** Roll (derece): + saat yönü (sağ göz aşağıda). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ElleAnimasyon", meta = (ClampMin = "-180.0", ClampMax = "180.0", UIMin = "-90.0", UIMax = "90.0"))
+	float ElleRoll = 0.0f;
+	/** Pitch (derece): + yüz aşağı bakar. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ElleAnimasyon", meta = (ClampMin = "-90.0", ClampMax = "90.0", UIMin = "-45.0", UIMax = "45.0"))
+	float EllePitch = 0.0f;
+	/** Yan kayma (cm): + sağ. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ElleAnimasyon", meta = (ClampMin = "-60.0", ClampMax = "60.0", UIMin = "-20.0", UIMax = "20.0"))
+	float ElleYan = 0.0f;
+	/** Dikey kayma (cm): + yukarı. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ElleAnimasyon", meta = (ClampMin = "-60.0", ClampMax = "60.0", UIMin = "-20.0", UIMax = "20.0"))
+	float ElleDikey = 0.0f;
+	/** Mesafe oranı: 0 = ayardaki mesafe, 0.2 = %20 uzak, -0.2 = %20 yakın. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ElleAnimasyon", meta = (ClampMin = "-0.7", ClampMax = "2.0", UIMin = "-0.5", UIMax = "1.0"))
+	float ElleMesafe = 0.0f;
+	/** Çene açıklığı 0-1. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ElleAnimasyon", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ElleCene = 0.95f;
+
+	/** ADIM: Onizleme Zamani'nı seç, yukarıdaki değerleri ayarla (Elle Modu açık), bu düğmeyle O ANA anahtar olarak kaydet. Tüm eğrilere (yaw/roll/pitch, yan/dikey/mesafe, çene) tuş eklenir. Sonra Ctrl+Shift+S (Save All). */
+	UFUNCTION(BlueprintCallable, CallInEditor, Category = "ElleAnimasyon")
+	void PozuAnahtarOlarakEkle();
+
+	/** Onizleme Zamani'ndaki anahtarı (en yakın 0.05 sn içindeki) tüm eğrilerden siler. */
+	UFUNCTION(BlueprintCallable, CallInEditor, Category = "ElleAnimasyon")
+	void AnahtariSil();
+
+	/** Eğrilerin Onizleme Zamani'ndaki değerlerini elle ayar değerlerine kopyalar (varolan hareketi düzenlemeye başlamak için). */
+	UFUNCTION(BlueprintCallable, CallInEditor, Category = "ElleAnimasyon")
+	void EgridenPozuOku();
+
+	/** Config'teki eğri yollarını yükler. */
+	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Egriler")
+	void EgrileriAyardanYukle();
+
+	/** Eğrilerin içindeki tuşları varsayılan harekete (yavaş sağdan sola 150° dönüş) sıfırlar. Dikkat: elle yaptığın tuşlar silinir. */
+	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Egriler")
+	void VarsayilanAnahtarlariYaz();
+
+	/** Verilen sahne zamanındaki pozu uygular (önizleme). */
+	UFUNCTION(BlueprintCallable, Category = "Onizleme")
+	void PozuUygula(float Zaman);
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="JumpscareOnizleme.cpp.html">Önceki: JumpscareOnizleme.cpp</a><a href="KameraHissi.cpp.html">Sonraki: KameraHissi.cpp</a></div></main></body></html>

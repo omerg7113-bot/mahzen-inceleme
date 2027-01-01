@@ -1,0 +1,98 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Asansor.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="Asansor.cpp.html">Önceki: Asansor.cpp</a><a href="AudioFunctionLibrary.cpp.html">Sonraki: AudioFunctionLibrary.cpp</a></div><h1>Asansor.h <small>98 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Asansor.generated.h"
+
+class UBoxComponent;
+class UInstancedStaticMeshComponent;
+class UMaterialInterface;
+class UNavModifierComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
+class SEtkilesimIpucu;
+
+/**
+ * Eski tip inşaat asansörü (24.11): çelik kafes kule + içinde yukarı-aşağı giden açık kabin, her katta katlanır demir kapı.
+ * Mutfak–salon arasındaki koridorun batı çıkmazına oturur (zemin kat z=351 ↔ üst kat z=643). Tüm görünüm temel şekillerden
+ * (küp/silindir) çalışma anında kurulur; /Game/GorevKit/MI_GK_Demir tabanlı koyu demir/pas boyaması.
+ *
+ * Kullanım: kabindeki kol (0) diğer kata gönderir; dışarıdaki çağırma kolları (1: alt kat, 2: üst kat) kabini o kata getirir.
+ * Kilit: "merdiven.tamam" görev bayrağı gelene kadar çalışmaz (test için `mahzen.AsansorKilitsiz 1`).
+ * Kız: kabinin ve kule içinin navmesh'i NavArea_Null yapıldı, kapılar kapalıyken geçilmez → kız asansöre binemez.
+ * Ağ: sunucu KabinYuk/bHareketli yayar; istemci yerelde yumuşatıp gösterir. Etkileşim UEtkilesimSunucu::AsansorKullan RPC'siyle.
+ * Aktörün orijini = kabinin zemin katta durduğu zemin merkezi; +X = açık (kapı) taraf.
+ */
+UCLASS()
+class MYPROJECT2_API AAsansor : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AAsansor();
+
+	virtual void OnConstruction(const FTransform&amp; Transform) override;
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Sebep) override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray&lt;FLifetimeProperty&gt;&amp; OutLifetimeProps) const override;
+
+	/** İki kat zemini arasındaki fark (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Asansor")
+	float KatFarki = 292.f;
+
+	/** Kabin hızı (cm/sn). Eski asansör: yavaş. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Asansor")
+	float Hiz = 70.f;
+
+	/** F tuşu: nişanda asansör kolu varsa kullanımını sunucuya gönderir; kolu hedeflediyse true. */
+	static bool YerelTusla(APawn* Pawn);
+
+	static AAsansor* Bul(const UObject* DunyaBaglami);
+
+	/** Sunucuda: 0 kabin içi kol, 1 alt kat çağırma, 2 üst kat çağırma. */
+	void SunucuKullan(int32 KolNo);
+
+	bool KilitAcikMi() const;
+
+	/** Kabin zemin katta mı (0), üst katta mı (1), ya da yolda (-1). */
+	int32 DurduguKat() const;
+
+protected:
+	UPROPERTY(Replicated) uint8 HedefKat = 0;
+	UPROPERTY(Replicated) float KabinYuk = 0.f;
+	UPROPERTY(Replicated) bool bHareketli = false;
+
+private:
+	void Kur();
+	void GorunumuGuncelle(float Dt);
+	void IpucuGuncelle(float Dt);
+	int32 KolTara(APlayerController* PC, APawn* Pawn, UPrimitiveComponent*&amp; Bilesen) const;
+
+	// --- bileşenler ---
+	UPROPERTY() TObjectPtr&lt;USceneComponent&gt; Kok;
+	UPROPERTY() TObjectPtr&lt;USceneComponent&gt; KabinKok;
+	UPROPERTY() TObjectPtr&lt;UInstancedStaticMeshComponent&gt; Kule;       // sabit kafes kule (demir)
+	UPROPERTY() TObjectPtr&lt;UInstancedStaticMeshComponent&gt; Kabin;      // kabin kafesi (demir)
+	UPROPERTY() TObjectPtr&lt;UInstancedStaticMeshComponent&gt; KabinPas;   // taban/tavan saçı (pas)
+	UPROPERTY() TObjectPtr&lt;UStaticMeshComponent&gt; Halat;
+	UPROPERTY() TObjectPtr&lt;UStaticMeshComponent&gt; Makara;
+	UPROPERTY() TObjectPtr&lt;UStaticMeshComponent&gt; KolSapi[3];
+	UPROPERTY() TObjectPtr&lt;UBoxComponent&gt; KolHedef[3];
+	UPROPERTY() TObjectPtr&lt;UInstancedStaticMeshComponent&gt; KanatISM[4];   // 0,1 alt kat (sol,sağ), 2,3 üst kat
+	UPROPERTY() TObjectPtr&lt;UBoxComponent&gt; KanatCarpisma[4];
+	UPROPERTY() TArray&lt;TObjectPtr&lt;UBoxComponent&gt;&gt; Engeller;
+	UPROPERTY() TObjectPtr&lt;UBoxComponent&gt; KizEngeli[2];
+	UPROPERTY() TObjectPtr&lt;UNavModifierComponent&gt; NavDegistirici;
+
+	UPROPERTY() TObjectPtr&lt;UMaterialInterface&gt; DemirTaban;
+	UPROPERTY() TObjectPtr&lt;UStaticMesh&gt; KupMesh;
+	UPROPERTY() TObjectPtr&lt;UStaticMesh&gt; SilindirMesh;
+
+	float GosterYuk = 0.f;          // ekranda gösterilen kabin yüksekliği (istemcide yumuşatılmış)
+	float KanatAcik[2] = { 0.f, 0.f };   // 0 kapalı .. 1 açık (alt, üst)
+	float KolAci[3] = { 0.f, 0.f, 0.f };
+	float KuleYuksekligi = 529.f;
+
+	TSharedPtr&lt;SEtkilesimIpucu&gt; IpucuWidget;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="Asansor.cpp.html">Önceki: Asansor.cpp</a><a href="AudioFunctionLibrary.cpp.html">Sonraki: AudioFunctionLibrary.cpp</a></div></main></body></html>

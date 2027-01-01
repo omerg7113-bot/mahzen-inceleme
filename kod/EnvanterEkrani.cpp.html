@@ -1,0 +1,1217 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>EnvanterEkrani.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ElKlipVerisi.h.html">Önceki: ElKlipVerisi.h</a><a href="EnvanterEkrani.h.html">Sonraki: EnvanterEkrani.h</a></div><h1>EnvanterEkrani.cpp <small>1217 satır</small></h1><pre>#include "EnvanterEkrani.h"
+
+#include "Blueprint/WidgetTree.h"
+#include "Camera/CameraComponent.h"
+#include "CanSistemi.h"
+#include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/ScrollBox.h"
+#include "Components/SizeBox.h"
+#include "Components/Spacer.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "ElBileseni.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "EtkilesimSunucu.h"
+#include "FenerPili.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "GorevSistemi.h"
+#include "KarakolDava.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
+#include "MahzenArayuz.h"
+#include "MahzenAyar.h"
+#include "MahzenHarita.h"
+#include "OyunSonu.h"
+#include "Styling/CoreStyle.h"
+#include "UObject/UnrealType.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogEnvanter, Log, All);
+
+namespace
+{
+	TWeakObjectPtr&lt;UEnvanterEkrani&gt; GAktif;
+
+	constexpr int32 SayfaOdalar = 4;
+	constexpr int32 SayfaCanta = 0;
+	constexpr int32 GrupEsya = 0, GrupLanet = 1, GrupAnahtar = 2;
+
+	// Siyaha yakın sıcak zemin, kemik yazı. Amber = şimdi yapılabilecek iş / seçim; diğer durum renkleri HaritaEkrani'nda (PlanRengi).
+	FLinearColor Srgb(uint8 R, uint8 G, uint8 B) { return FLinearColor::FromSRGBColor(FColor(R, G, B)); }
+	const FLinearColor GZemin = Srgb(0x0b, 0x09, 0x08);
+	const FLinearColor GPanel = Srgb(0x12, 0x0f, 0x0e);
+	const FLinearColor GCerceve = Srgb(0x33, 0x2a, 0x24);
+	const FLinearColor GKemik = Srgb(0xe9, 0xe1, 0xd3);
+	const FLinearColor GSonuk = Srgb(0xa6, 0x9c, 0x8f);
+	const FLinearColor GAmber = Srgb(0xe9, 0xb2, 0x4c);
+	const FLinearColor GAmberZemin = Srgb(0x2c, 0x21, 0x10);
+	const FLinearColor GKan = Srgb(0xc0, 0x30, 0x2a);
+	const FLinearColor GSatirUzeri = Srgb(0x1d, 0x18, 0x16);
+	const FLinearColor GSeffaf(0.f, 0.f, 0.f, 0.f);
+
+	// Yazı boyutları: başlık / satır / açıklama
+	constexpr int32 FBuyuk = 30, FNormal = 19, FKucuk = 15;
+
+	TAutoConsoleVariable&lt;int32&gt; CVarTestEnvanter(TEXT("mahzen.test.envanterdoldur"), 0, TEXT("1: envanter acilinca cantaya rastgele anahtar ve lanet koyar (bir kez)."));
+	TAutoConsoleVariable&lt;int32&gt; CVarKullanilan(TEXT("mahzen.EnvanterKullanilan"), 0, TEXT("1: kapisini acmis anahtarlar da listelenir."));
+
+	FString StrOku(const UObject* Nesne, const TCHAR* Ad)
+	{
+		const FStrProperty* P = Nesne ? FindFProperty&lt;FStrProperty&gt;(Nesne-&gt;GetClass(), Ad) : nullptr;
+		return P ? P-&gt;GetPropertyValue_InContainer(Nesne) : FString();
+	}
+
+	bool BoolOku(const UObject* Nesne, const TCHAR* Ad)
+	{
+		const FBoolProperty* P = Nesne ? FindFProperty&lt;FBoolProperty&gt;(Nesne-&gt;GetClass(), Ad) : nullptr;
+		return P &amp;&amp; P-&gt;GetPropertyValue_InContainer(Nesne);
+	}
+
+	FSlateBrush KutuFirca(const FLinearColor&amp; Dolgu, float Yaricap, const FLinearColor&amp; Cizgi = GSeffaf, float Kalinlik = 0.f)
+	{
+		FSlateBrush B;
+		B.DrawAs = ESlateBrushDrawType::RoundedBox;
+		B.TintColor = FSlateColor(Dolgu);
+		B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+		B.OutlineSettings.CornerRadii = FVector4(Yaricap, Yaricap, Yaricap, Yaricap);
+		B.OutlineSettings.Color = FSlateColor(Cizgi);
+		B.OutlineSettings.Width = Kalinlik;
+		return B;
+	}
+
+	FSlateBrush SatirFircasi(bool bSecili, bool bUzerinde)
+	{
+		return bSecili ? KutuFirca(GAmberZemin, 4.f, GAmber, 1.5f) : KutuFirca(bUzerinde ? GSatirUzeri : GSeffaf, 4.f);
+	}
+
+	/** "1. Kat Yatak odası anahtarı" -&gt; kat 1, "Yatak Odası". Kat öneki yoksa kat 0. */
+	FString OdaAdi(const FString&amp; Ham, int32&amp; Kat)
+	{
+		FString S = Ham;
+		Kat = 0;
+		if (S.Len() &gt; 7 &amp;&amp; FChar::IsDigit(S[0]) &amp;&amp; S.Mid(1, 6) == TEXT(". Kat "))
+		{
+			Kat = S[0] - TEXT('0');
+			S = S.Mid(7);
+		}
+		S.RemoveFromEnd(TEXT(" mührü"));
+		S.RemoveFromEnd(TEXT(" anahtarı"));
+		return S;
+	}
+
+	/** Türkçe alfabe sırası: ç, ğ, ı, ö, ş, ü kendi harfinin hemen ardından gelir. */
+	FString SiraAnahtari(const FString&amp; Kimlik)
+	{
+		FString R;
+		for (const TCHAR C : Kimlik)
+		{
+			switch (static_cast&lt;uint32&gt;(C))
+			{
+			case 0xE7: R += TEXT("c~"); break;
+			case 0x11F: R += TEXT("g~"); break;
+			case 0x131: R += TEXT("h~"); break;
+			case 0xF6: R += TEXT("o~"); break;
+			case 0x15F: R += TEXT("s~"); break;
+			case 0xFC: R += TEXT("u~"); break;
+			default: R.AppendChar(C); break;
+			}
+		}
+		return R;
+	}
+
+	int32 CakmakGazi(const FString&amp; Ad)
+	{
+		int32 I = INDEX_NONE;
+		return Ad.FindChar(TEXT('('), I) ? FMath::Clamp(FCString::Atoi(*Ad.Mid(I + 1)), 0, 4) : 4;
+	}
+
+	/** Bu kapının askılığında asılı (henüz yanmayan) lanet var mı. */
+	bool LanetAskida(const AActor* Kapi)
+	{
+		TArray&lt;AActor*&gt; Askilar, Asili;
+		Kapi-&gt;GetAttachedActors(Askilar);
+		for (const AActor* A : Askilar)
+		{
+			if (!A || !A-&gt;ActorHasTag(TEXT("LanetAskilik"))) { continue; }
+			A-&gt;GetAttachedActors(Asili);
+			for (const AActor* B : Asili)
+			{
+				if (B &amp;&amp; B-&gt;ActorHasTag(TEXT("LanetAsiliBuhurdan")) &amp;&amp; !B-&gt;ActorHasTag(TEXT("LanetYanik"))) { return true; }
+			}
+		}
+		return false;
+	}
+
+	EEnvanterSimge SarfSimgesi(int32 Sarf)
+	{
+		return Sarf == 1 ? EEnvanterSimge::Cakmak : Sarf == 2 ? EEnvanterSimge::Gaz : Sarf == 3 ? EEnvanterSimge::Pil : EEnvanterSimge::Siringa;
+	}
+
+	FString Tus(const TCHAR* Eylem) { return UMahzenAyar::TusHarfi(FName(Eylem)); }
+
+	template &lt;typename TSlot&gt; TSlot* Doldur(TSlot* S) { S-&gt;SetSize(FSlateChildSize(ESlateSizeRule::Fill)); return S; }
+}
+
+int32 UOdaSimgesi::NativePaint(const FPaintArgs&amp; Args, const FGeometry&amp; Geo, const FSlateRect&amp; Kirpma, FSlateWindowElementList&amp; Cikti,
+	int32 Katman, const FWidgetStyle&amp; Stil, bool bEtkin) const
+{
+	const int32 K = Super::NativePaint(Args, Geo, Kirpma, Cikti, Katman, Stil, bEtkin);
+	const FVector2D B = Geo.GetLocalSize();
+	EnvanterSimgeCiz(Cikti, K + 1, Geo, B * 0.5, static_cast&lt;float&gt;(FMath::Min(B.X, B.Y)), Simge, Renk);
+	return K + 1;
+}
+
+// ===================== yaşam döngüsü =====================
+
+void UEnvanterEkrani::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	GAktif = this;
+	AcilmaZamani = FPlatformTime::Seconds();
+	Sayfa = SayfaOdalar;
+	SeciliEsya = 0;
+	BirakmaOncesiSayi = -1;
+
+	Kur();
+
+	APawn* Pawn = GetOwningPlayerPawn();
+	if (CVarTestEnvanter.GetValueOnGameThread() != 0 &amp;&amp; Pawn &amp;&amp; !Pawn-&gt;Tags.Contains(FName(TEXT("TestEnvanter"))))
+	{
+		if (FArrayProperty* Dizi = UEtkilesimSunucu::CantaOzelligi(Pawn))
+		{
+			Pawn-&gt;Tags.Add(FName(TEXT("TestEnvanter")));
+			OdalariOku({});
+			const FStrProperty* Ic = CastField&lt;FStrProperty&gt;(Dizi-&gt;Inner);
+			FScriptArrayHelper Y(Dizi, Dizi-&gt;ContainerPtrToValuePtr&lt;void&gt;(Pawn));
+			for (const FOda&amp; O : Odalar)
+			{
+				if (FMath::FRand() &lt; 0.4f) { Ic-&gt;SetPropertyValue(Y.GetRawPtr(Y.AddValue()), O.AnahtarAdi); }
+				if (FMath::FRand() &lt; 0.4f) { Ic-&gt;SetPropertyValue(Y.GetRawPtr(Y.AddValue()), O.LanetAdi); }
+			}
+		}
+	}
+
+	// Oyuncunun katıyla açılır; sıradaki adım bu kattaysa o oda seçili gelir.
+	OyuncuKati = 1;
+	const UMahzenHaritaAltSistemi* H = GetWorld() ? GetWorld()-&gt;GetSubsystem&lt;UMahzenHaritaAltSistemi&gt;() : nullptr;
+	if (Pawn &amp;&amp; H &amp;&amp; H-&gt;GetKatZ().Num() &gt; 1)
+	{
+		const TArray&lt;float&gt;&amp; Z = H-&gt;GetKatZ();
+		OyuncuKati = FMath::Abs(Pawn-&gt;GetActorLocation().Z - Z[1]) &lt; FMath::Abs(Pawn-&gt;GetActorLocation().Z - Z[0]) ? 2 : 1;
+	}
+	Kat = OyuncuKati;
+	SeciliOda.Reset();
+	Yenile(true);
+	const FOda* Hedef = OdaBul(AdimOdasi);
+	if (Hedef &amp;&amp; Hedef-&gt;Kat == Kat) { OdaSec(AdimOdasi); }
+
+	ImlecAyarla(true);
+
+	// Sol el çantaya uzanır (kalçanın önü, aşağı-sol).
+	if (const UCameraComponent* Kam = Pawn ? Pawn-&gt;FindComponentByClass&lt;UCameraComponent&gt;() : nullptr)
+	{
+		const FVector Nokta = Kam-&gt;GetComponentLocation() + Kam-&gt;GetForwardVector() * 24.f - Kam-&gt;GetRightVector() * 15.f - FVector(0.f, 0.f, 30.f);
+		UElBileseni::ElUzat(Pawn, FBox(Nokta - FVector(5.f), Nokta + FVector(5.f)), EElPozu::Al, 0.55f);
+	}
+
+	FTSTicker::GetCoreTicker().RemoveTicker(TikTutamaci);
+	TikTutamaci = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &amp;UEnvanterEkrani::Tikla), 0.25f);
+}
+
+void UEnvanterEkrani::RemoveFromParent()
+{
+	if (!bKapatmaIzni &amp;&amp; FPlatformTime::Seconds() - AcilmaZamani &lt; 0.35)
+	{
+		return;
+	}
+	ImlecAyarla(false);
+	Super::RemoveFromParent();
+}
+
+bool UEnvanterEkrani::Kapat()
+{
+	UEnvanterEkrani* E = Aktif();
+	if (!E)
+	{
+		return false;
+	}
+
+	E-&gt;bKapatmaIzni = true;
+	E-&gt;RemoveFromParent();
+
+	// Blueprint tarafı: giriş kipini oyuna döndür, kapanma sesini çal; açık-mı bayrağını sıfırla.
+	if (APlayerController* PC = E-&gt;GetOwningPlayer())
+	{
+		if (const FBoolProperty* Acik = FindFProperty&lt;FBoolProperty&gt;(PC-&gt;GetClass(), TEXT("EnvanterAcikMi")))
+		{
+			Acik-&gt;SetPropertyValue_InContainer(PC, false);
+		}
+		if (UFunction* Kapandi = PC-&gt;FindFunction(TEXT("EnvanterKapandi")))
+		{
+			PC-&gt;ProcessEvent(Kapandi, nullptr);
+		}
+	}
+	return true;
+}
+
+void UEnvanterEkrani::NativeDestruct()
+{
+	FTSTicker::GetCoreTicker().RemoveTicker(TikTutamaci);
+	if (GAktif.Get() == this)
+	{
+		GAktif.Reset();
+	}
+	Super::NativeDestruct();
+}
+
+void UEnvanterEkrani::ImlecAyarla(bool bAc)
+{
+	APlayerController* PC = GetOwningPlayer();
+	if (!PC || UMahzenArayuz::DuraklatmaAcikMi() || UOyunSonu::Aktif())
+	{
+		return;   // bu ekranlar imleci kendileri yönetir
+	}
+	if (bAc)
+	{
+		bImlecBizde = true;
+		PC-&gt;bShowMouseCursor = true;
+		FInputModeGameAndUI Mod;   // klavye oyunda kalır: sekme, seçim ve kapatma tuşları TusYonlendirici'den gelir
+		Mod.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		Mod.SetHideCursorDuringCapture(false);
+		PC-&gt;SetInputMode(Mod);
+	}
+	else if (bImlecBizde)
+	{
+		bImlecBizde = false;
+		PC-&gt;bShowMouseCursor = false;
+		PC-&gt;SetInputMode(FInputModeGameOnly());
+	}
+}
+
+bool UEnvanterEkrani::Tikla(float DeltaTime)
+{
+	if (!IsValid(this))
+	{
+		return false;
+	}
+	if (IsInViewport())
+	{
+		const APlayerController* PC = GetOwningPlayer();
+		if (PC &amp;&amp; !PC-&gt;bShowMouseCursor) { ImlecAyarla(true); }   // Blueprint açılışta imleci kapatabiliyor
+		Yenile(false);
+	}
+	return true;
+}
+
+UEnvanterEkrani* UEnvanterEkrani::Aktif()
+{
+	UEnvanterEkrani* E = GAktif.Get();
+	return (E &amp;&amp; IsValid(E) &amp;&amp; E-&gt;IsInViewport()) ? E : nullptr;
+}
+
+FString UEnvanterEkrani::SatirDokumu()
+{
+	const UEnvanterEkrani* E = Aktif();
+	if (!E) { return TEXT("kapali"); }
+	FString S = FString::Printf(TEXT("sayfa=%d |"), E-&gt;Sayfa);
+	if (E-&gt;Sayfa == SayfaOdalar)
+	{
+		for (const FOda&amp; O : E-&gt;Odalar) { S += FString::Printf(TEXT(" &lt;%d. Kat %s:A%d:L%d&gt;"), O.Kat, *O.Plan.Ad, O.AnahtarDurum, O.LanetDurum); }
+	}
+	else
+	{
+		for (int32 i = 0; i &lt; E-&gt;Esyalar.Num(); ++i) { S += FString::Printf(TEXT(" &lt;%s*%d&gt;%s"), *E-&gt;Esyalar[i].Ad, E-&gt;Esyalar[i].Adet, i == E-&gt;SeciliEsya ? TEXT("!") : TEXT("")); }
+	}
+	return S;
+}
+
+int32 UEnvanterEkrani::SarfTuru(const FString&amp; Ad)
+{
+	if (Ad.Contains(TEXT("mühr"), ESearchCase::IgnoreCase)) { return 0; }
+	if (Ad.Contains(TEXT("panzehir"), ESearchCase::IgnoreCase)) { return 4; }
+	if (Ad.Contains(TEXT("pil"), ESearchCase::IgnoreCase) &amp;&amp; Ad.Contains(TEXT("fener"), ESearchCase::IgnoreCase)) { return 3; }
+	if (Ad.Contains(TEXT("akmak"), ESearchCase::IgnoreCase))
+	{
+		return Ad.Contains(TEXT("gaz"), ESearchCase::IgnoreCase) ? 2 : 1;
+	}
+	return 0;
+}
+
+const UEnvanterEkrani::FOda* UEnvanterEkrani::OdaBul(const FString&amp; Kimlik) const
+{
+	return Kimlik.IsEmpty() ? nullptr : Odalar.FindByPredicate([&amp;](const FOda&amp; O) { return O.Plan.Kimlik == Kimlik; });
+}
+
+// ===================== durum okuma =====================
+
+void UEnvanterEkrani::OdalariOku(const TArray&lt;FString&gt;&amp; Canta)
+{
+	Odalar.Reset();
+	UWorld* Dunya = GetWorld();
+	if (!Dunya) { return; }
+
+	for (TActorIterator&lt;AActor&gt; It(Dunya); It; ++It)
+	{
+		if (!It-&gt;GetClass()-&gt;GetName().StartsWith(TEXT("bp_kap"))) { continue; }
+		const FString Lanet = StrOku(*It, TEXT("GerekliMuhurAdi"));
+		if (Lanet.IsEmpty()) { continue; }   // giriş / koridor kapısı: lanetlenecek oda değil
+		const FString Kimlik = UKatPlaniWidget::OdaKimligi(Lanet);
+		FOda* O = Odalar.FindByPredicate([&amp;](const FOda&amp; X) { return X.Plan.Kimlik == Kimlik; });
+		if (!O)
+		{
+			O = &amp;Odalar.AddDefaulted_GetRef();
+			O-&gt;Plan.Kimlik = Kimlik;
+			O-&gt;Plan.Ad = OdaAdi(Lanet, O-&gt;Kat);
+			O-&gt;Kat = O-&gt;Kat == 2 ? 2 : 1;
+			O-&gt;LanetAdi = Lanet;
+			O-&gt;AnahtarAdi = StrOku(*It, TEXT("gerekenanahtar"));
+			O-&gt;AnahtarDurum = Canta.Contains(O-&gt;AnahtarAdi) ? 1 : 0;
+			O-&gt;LanetDurum = Canta.Contains(Lanet) ? 1 : 0;
+		}
+		if (BoolOku(*It, TEXT("bKilidiAcildi"))) { O-&gt;AnahtarDurum = 2; }
+		if (BoolOku(*It, TEXT("bMuhurlenmis"))) { O-&gt;LanetDurum = 2; }
+		O-&gt;bAskida |= LanetAskida(*It);
+	}
+
+	// co-op: arkadaşının çantasındaki anahtar / lanet
+	const APawn* Ben = GetOwningPlayerPawn();
+	for (TActorIterator&lt;APawn&gt; It(Dunya); It; ++It)
+	{
+		const APlayerState* PS = It-&gt;GetPlayerState();
+		if (*It == Ben || !PS || PS-&gt;IsABot()) { continue; }
+		const TArray&lt;FString&gt; Onun = UEtkilesimSunucu::CantaOku(*It);
+		for (FOda&amp; O : Odalar)
+		{
+			if (Onun.Contains(O.AnahtarAdi)) { O.AnahtarKimde = PS-&gt;GetPlayerName().Left(14); }
+			if (Onun.Contains(O.LanetAdi)) { O.LanetKimde = PS-&gt;GetPlayerName().Left(14); }
+		}
+	}
+
+	for (FOda&amp; O : Odalar)
+	{
+		FPlanOda&amp; P = O.Plan;
+		const bool bAcik = O.AnahtarDurum == 2;
+		if (O.LanetDurum == 2) { P.Durum = EPlanDurum::Lanetli; P.Kisa = TEXT("lanetli"); O.Durum = TEXT("Lanetlendi, işin bitti"); }
+		else if (O.bAskida) { P.Durum = EPlanDurum::Yapilacak; P.Kisa = TEXT("laneti yak"); O.Durum = TEXT("Lanet askıda, yakılmayı bekliyor"); }
+		else if (O.AnahtarDurum == 1) { P.Durum = EPlanDurum::Yapilacak; P.Kisa = TEXT("kapıyı aç"); O.Durum = O.LanetDurum == 1 ? TEXT("Anahtarı ve laneti sende") : TEXT("Anahtarı sende, kapıyı aç"); }
+		else if (O.LanetDurum == 1) { P.Durum = EPlanDurum::Yapilacak; P.Kisa = TEXT("laneti as"); O.Durum = bAcik ? TEXT("Laneti sende, as ve yak") : TEXT("Laneti sende, oda aranmadı"); }
+		else
+		{
+			P.Durum = bAcik ? EPlanDurum::Acik : EPlanDurum::Kilitli;
+			P.Kisa = bAcik ? TEXT("açık") : TEXT("kilitli");
+			O.Durum = !O.LanetKimde.IsEmpty() ? FString(TEXT("Laneti arkadaşında"))
+				: bAcik ? FString(TEXT("Açık, laneti bulunmadı"))
+				: !O.AnahtarKimde.IsEmpty() ? FString(TEXT("Anahtarı arkadaşında"))
+				: FString(TEXT("Kilitli"));
+		}
+	}
+	Odalar.Sort([](const FOda&amp; A, const FOda&amp; B) { return A.Kat != B.Kat ? A.Kat &lt; B.Kat : SiraAnahtari(A.Plan.Kimlik) &lt; SiraAnahtari(B.Plan.Kimlik); });
+}
+
+void UEnvanterEkrani::EsyalariOku(const TArray&lt;FString&gt;&amp; Canta)
+{
+	const FString Onceki = Sayfa == SayfaCanta &amp;&amp; Esyalar.IsValidIndex(SeciliEsya) ? Esyalar[SeciliEsya].Ad : FString();
+	Esyalar.Reset();
+	GizliAnahtar = 0;
+	Gaz = 0;
+	bCakmakVar = bGazVar = false;
+
+	for (const FString&amp; Ad : Canta)
+	{
+		const int32 Sarf = SarfTuru(Ad);
+		if (Sarf == 1) { bCakmakVar = true; Gaz += CakmakGazi(Ad); }
+		if (Sarf == 2) { bGazVar = true; }
+		if (Sarf &gt; 0)
+		{
+			if (FEsya* Var = Esyalar.FindByPredicate([&amp;](const FEsya&amp; X) { return X.Ad == Ad; })) { ++Var-&gt;Adet; continue; }
+		}
+
+		FEsya E;
+		E.Ad = Ad;
+		E.Sarf = Sarf;
+		if (Sarf &gt; 0)
+		{
+			E.Gosterim = Sarf == 1 ? TEXT("Çakmak") : Sarf == 2 ? TEXT("Çakmak Gazı") : Sarf == 3 ? TEXT("Fener Pili") : TEXT("Panzehir");
+			E.Alt = Sarf == 1 ? FString::Printf(TEXT("Gaz %d / 4"), CakmakGazi(Ad)) : Sarf == 2 ? TEXT("Çakmağı doldurur") : Sarf == 3 ? TEXT("Feneri doldurur") : TEXT("Canını yeniler");
+		}
+		else
+		{
+			E.Grup = Ad.Contains(TEXT("mühr")) ? GrupLanet : GrupAnahtar;
+			const FOda* O = Odalar.FindByPredicate([&amp;](const FOda&amp; X) { return X.LanetAdi == Ad || X.AnahtarAdi == Ad; });
+			if (O)
+			{
+				if (E.Grup == GrupAnahtar &amp;&amp; O-&gt;AnahtarDurum == 2 &amp;&amp; CVarKullanilan.GetValueOnGameThread() == 0) { ++GizliAnahtar; continue; }
+				E.OdaKimligi = O-&gt;Plan.Kimlik;
+				E.Kat = O-&gt;Kat;
+				E.Gosterim = O-&gt;Plan.Ad + (E.Grup == GrupLanet ? TEXT(" laneti") : TEXT(" anahtarı"));
+			}
+			else
+			{
+				E.Gosterim = OdaAdi(Ad, E.Kat) + (E.Grup == GrupLanet ? TEXT(" laneti") : TEXT(" anahtarı"));
+				if (E.Gosterim.Len() &gt; 0) { E.Gosterim[0] = FChar::ToUpper(E.Gosterim[0]); }
+			}
+			E.Alt = E.Kat &gt; 0 ? FString::Printf(TEXT("%d. kat"), E.Kat) : FString(TEXT("Koridor kapısı"));
+		}
+		Esyalar.Add(MoveTemp(E));
+	}
+	Esyalar.StableSort([](const FEsya&amp; A, const FEsya&amp; B)
+	{
+		if (A.Grup != B.Grup) { return A.Grup &lt; B.Grup; }
+		if (A.Sarf != B.Sarf) { return A.Sarf &lt; B.Sarf; }
+		return A.Kat != B.Kat ? A.Kat &lt; B.Kat : A.Gosterim &lt; B.Gosterim;
+	});
+
+	// liste değişse de aynı eşya seçili kalsın
+	const int32 Yer = Onceki.IsEmpty() ? INDEX_NONE : Esyalar.IndexOfByPredicate([&amp;](const FEsya&amp; X) { return X.Ad == Onceki; });
+	SeciliEsya = Yer != INDEX_NONE ? Yer : FMath::Clamp(SeciliEsya, 0, FMath::Max(0, Esyalar.Num() - 1));
+}
+
+/**
+ * Oyuncunun şu an yapabileceği en iyi iş. Önce kendi katı, sonra: askıdaki laneti yak &gt; açılmış odanın lanetini as &gt; eldeki anahtarla aç.
+ * Hiç açılmamış odanın laneti en sonda: yanınca oda kapanır, içindeki anahtar ve lanetler içeride kalır.
+ */
+void UEnvanterEkrani::SiradakiAdim()
+{
+	const FOda* En = nullptr;
+	int32 EnPuan = 0;
+	int32 Lanetli = 0, Acik = 0;
+	for (const FOda&amp; O : Odalar)
+	{
+		Lanetli += O.LanetDurum == 2 ? 1 : 0;
+		Acik += O.Plan.Durum == EPlanDurum::Acik ? 1 : 0;
+		if (O.Plan.Durum != EPlanDurum::Yapilacak) { continue; }
+		const bool bYakma = O.bAskida || O.AnahtarDurum != 1;
+		if (bYakma &amp;&amp; Gaz == 0) { continue; }
+		const int32 Oncelik = O.bAskida ? 4 : O.AnahtarDurum == 2 ? 3 : O.AnahtarDurum == 1 ? 2 : 1;
+		const int32 Puan = Oncelik + (Oncelik &gt; 1 &amp;&amp; O.Kat == OyuncuKati ? 10 : 0);
+		if (Puan &gt; EnPuan) { EnPuan = Puan; En = &amp;O; }
+	}
+	AdimOdasi = En ? En-&gt;Plan.Kimlik : FString();
+	if (const AKarakolDava* Dv = AKarakolDava::Bul(GetWorld()))
+	{
+		Adim = Dv-&gt;Sayi(EKarTur::Kaset) == 0 ? TEXT("Açık odalardaki çekmecelere, masalara ve raflara bak. Bir kaset bul.")
+			: Dv-&gt;Sayi(EKarTur::Esya) &lt; 4 ? TEXT("Kasetleri Kamera odasında izle. Kayıttaki saat, o odanın anahtar dolabındaki şifresidir.")
+			: !Dv-&gt;BavulKapali() ? TEXT("Kızın dört eşyasını Giriş'teki bavula koy ve bavulu kapat.")
+			: Dv-&gt;Sayi(EKarTur::Not) &lt; 5 ? TEXT("Kızın sakladığı notların hepsini bul.")
+			: Dv-&gt;Sayi(EKarTur::Kagit) &lt; 4 ? TEXT("Yırtık kâğıdın kalan parçalarını bul.")
+			: !Dv-&gt;Alindi(EKarTur::ArabaAnahtari, 0) ? TEXT("Araba anahtarı Memur odasında.") : TEXT("Garaja in ve arabaya bin.");
+		return;
+	}
+
+	const bool bLanetHazir = Odalar.ContainsByPredicate([](const FOda&amp; O) { return O.bAskida || O.LanetDurum == 1; });
+	if (En)
+	{
+		const FString Yer = FString::Printf(TEXT("%s (%d. kat)"), *En-&gt;Plan.Ad, En-&gt;Kat);
+		Adim = En-&gt;bAskida ? Yer + TEXT(": lanet askıda bekliyor, çakmakla yak.")
+			: En-&gt;AnahtarDurum == 1 ? Yer + TEXT(": anahtarı sende, kapıyı aç ve içini ara.")
+			: En-&gt;AnahtarDurum == 0 ? Yer + TEXT(": laneti sende ama oda aranmadı. Yakmadan önce anahtarını bul.")
+			: Yer + TEXT(": lanetini kapının dışındaki askılığa as, sonra çakmakla yak.");
+	}
+	else if (Odalar.Num() &gt; 0 &amp;&amp; Lanetli == Odalar.Num()) { Adim = TEXT("Bütün odalar lanetlendi."); }
+	else if (bLanetHazir &amp;&amp; bCakmakVar &amp;&amp; bGazVar) { Adim = TEXT("Çakmağın boş. ÇANTA sekmesinde Çakmak Gazı'nı seçip kullan."); }
+	else if (bLanetHazir) { Adim = bCakmakVar ? TEXT("Lanet hazır ama çakmağın boş: çakmak gazı ara.") : TEXT("Lanet hazır ama çakmağın yok: gazlı bir çakmak ara."); }
+	else if (Acik &gt; 0) { Adim = TEXT("Koridorları ve açık odaları ara: yeni anahtar ve lanet bul."); }
+	else { Adim = TEXT("Koridorları ara: ilk oda anahtarını bul."); }
+}
+
+// ===================== parçalar =====================
+
+UTextBlock* UEnvanterEkrani::Yazi(const FString&amp; Metin, int32 Boyut, const FLinearColor&amp; Renk, bool bKalin, bool bSar) const
+{
+	UTextBlock* T = WidgetTree-&gt;ConstructWidget&lt;UTextBlock&gt;(UTextBlock::StaticClass());
+	T-&gt;SetFont(FCoreStyle::GetDefaultFontStyle(bKalin ? "Bold" : "Regular", Boyut));
+	T-&gt;SetText(FText::FromString(Metin));
+	T-&gt;SetColorAndOpacity(FSlateColor(Renk));
+	T-&gt;SetAutoWrapText(bSar);
+	return T;
+}
+
+UTextBlock* UEnvanterEkrani::Baslik(const FString&amp; Metin, int32 Boyut) const
+{
+	UTextBlock* T = Yazi(Metin, Boyut, GKemik, true);
+	if (BaslikFontu) { T-&gt;SetFont(FSlateFontInfo(BaslikFontu.Get(), Boyut)); }
+	return T;
+}
+
+UWidget* UEnvanterEkrani::SimgeKur(EEnvanterSimge Simge, float Boyut, const FLinearColor&amp; Renk) const
+{
+	USizeBox* K = WidgetTree-&gt;ConstructWidget&lt;USizeBox&gt;(USizeBox::StaticClass());
+	K-&gt;SetWidthOverride(Boyut);
+	K-&gt;SetHeightOverride(Boyut);
+	UOdaSimgesi* S = WidgetTree-&gt;ConstructWidget&lt;UOdaSimgesi&gt;(UOdaSimgesi::StaticClass());
+	S-&gt;Simge = Simge;
+	S-&gt;Renk = Renk;
+	K-&gt;SetContent(S);
+	return K;
+}
+
+UBorder* UEnvanterEkrani::SatirKur(EEnvanterSimge Simge, const FLinearColor&amp; SimgeRenk, const FString&amp; Ad, const FString&amp; Alt, const FLinearColor&amp; AltRenk, bool bSoluk, bool bSecili) const
+{
+	UBorder* Zemin = WidgetTree-&gt;ConstructWidget&lt;UBorder&gt;(UBorder::StaticClass());
+	Zemin-&gt;SetBrush(SatirFircasi(bSecili, false));
+	Zemin-&gt;SetPadding(FMargin(12.f, 4.f));
+	UHorizontalBox* H = WidgetTree-&gt;ConstructWidget&lt;UHorizontalBox&gt;(UHorizontalBox::StaticClass());
+	Zemin-&gt;SetContent(H);
+	UHorizontalBoxSlot* S = H-&gt;AddChildToHorizontalBox(SimgeKur(Simge, 30.f, SimgeRenk));
+	S-&gt;SetVerticalAlignment(VAlign_Center);
+	S-&gt;SetPadding(FMargin(0.f, 0.f, 14.f, 0.f));
+	UVerticalBox* V = WidgetTree-&gt;ConstructWidget&lt;UVerticalBox&gt;(UVerticalBox::StaticClass());
+	V-&gt;AddChildToVerticalBox(Yazi(Ad, FNormal, bSoluk ? GSonuk : GKemik, true));
+	V-&gt;AddChildToVerticalBox(Yazi(Alt, FKucuk, AltRenk));
+	Doldur(H-&gt;AddChildToHorizontalBox(V))-&gt;SetVerticalAlignment(VAlign_Center);
+	return Zemin;
+}
+
+UWidget* UEnvanterEkrani::TusKutusu(const FString&amp; TusAdi, const FString&amp; Ad, bool bVurgulu) const
+{
+	UHorizontalBox* H = WidgetTree-&gt;ConstructWidget&lt;UHorizontalBox&gt;(UHorizontalBox::StaticClass());
+	UBorder* K = WidgetTree-&gt;ConstructWidget&lt;UBorder&gt;(UBorder::StaticClass());
+	K-&gt;SetBrush(KutuFirca(bVurgulu ? GAmber : GSeffaf, 3.f, bVurgulu ? GAmber : GSonuk, 1.f));
+	K-&gt;SetPadding(FMargin(8.f, 2.f));
+	K-&gt;SetContent(Yazi(TusAdi, FKucuk, bVurgulu ? GZemin : GKemik, true));
+	H-&gt;AddChildToHorizontalBox(K)-&gt;SetVerticalAlignment(VAlign_Center);
+	UHorizontalBoxSlot* S = H-&gt;AddChildToHorizontalBox(Yazi(Ad, bVurgulu ? FNormal : FKucuk, bVurgulu ? GKemik : GSonuk, bVurgulu));
+	S-&gt;SetVerticalAlignment(VAlign_Center);
+	S-&gt;SetPadding(FMargin(9.f, 0.f, 0.f, 0.f));
+	return H;
+}
+
+// ===================== kurulum =====================
+
+void UEnvanterEkrani::Kur()
+{
+	if (bKuruldu || !WidgetTree) { return; }
+	UCanvasPanel* Kok = Cast&lt;UCanvasPanel&gt;(WidgetTree-&gt;RootWidget);
+	if (!Kok)
+	{
+		UE_LOG(LogEnvanter, Warning, TEXT("EnvanterEkrani: kok widget CanvasPanel degil, ekran kurulamadi."));
+		return;
+	}
+	for (const TCHAR* Ad : { TEXT("EnvanterBaslik"), TEXT("OdaSutunu"), TEXT("KasaSutunu"), TEXT("MuhurSutunu") })
+	{
+		if (UWidget* Eski = WidgetTree-&gt;FindWidget(FName(Ad))) { Eski-&gt;SetVisibility(ESlateVisibility::Collapsed); }
+	}
+	BaslikFontu = LoadObject&lt;UObject&gt;(nullptr, TEXT("/Game/Mahzen/UI/F_Mahzen.F_Mahzen"), nullptr, LOAD_NoWarn);
+
+	auto Yatay = [this]() { return WidgetTree-&gt;ConstructWidget&lt;UHorizontalBox&gt;(UHorizontalBox::StaticClass()); };
+	auto Dikey = [this]() { return WidgetTree-&gt;ConstructWidget&lt;UVerticalBox&gt;(UVerticalBox::StaticClass()); };
+	auto Kutu = [this](const FSlateBrush&amp; Firca, const FMargin&amp; Pay, UWidget* Ic)
+	{
+		UBorder* B = WidgetTree-&gt;ConstructWidget&lt;UBorder&gt;(UBorder::StaticClass());
+		B-&gt;SetBrush(Firca);
+		B-&gt;SetPadding(Pay);
+		if (Ic) { B-&gt;SetContent(Ic); }
+		return B;
+	};
+	auto Genis = [this](float En, UWidget* Ic)
+	{
+		USizeBox* K = WidgetTree-&gt;ConstructWidget&lt;USizeBox&gt;(USizeBox::StaticClass());
+		K-&gt;SetWidthOverride(En);
+		K-&gt;SetContent(Ic);
+		return K;
+	};
+	auto Bosluk = [this](UHorizontalBox* H) { Doldur(H-&gt;AddChildToHorizontalBox(WidgetTree-&gt;ConstructWidget&lt;USpacer&gt;(USpacer::StaticClass()))); };
+
+	// arkadaki oyun okumayı bozmasın: bütün ekran karartılır
+	if (UCanvasPanelSlot* S = Kok-&gt;AddChildToCanvas(Kutu(KutuFirca(FLinearColor(0.f, 0.f, 0.f, 0.82f), 0.f), FMargin(0.f), nullptr)))
+	{
+		S-&gt;SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+		S-&gt;SetOffsets(FMargin(0.f));
+	}
+
+	UVerticalBox* Ana = Dikey();
+	USizeBox* Dis = Genis(1840.f, Kutu(KutuFirca(GZemin, 8.f, GCerceve, 1.f), FMargin(30.f, 20.f, 30.f, 16.f), Ana));
+	Dis-&gt;SetHeightOverride(1010.f);
+	if (UCanvasPanelSlot* S = Kok-&gt;AddChildToCanvas(Dis))
+	{
+		S-&gt;SetAnchors(FAnchors(0.5f, 0.5f));
+		S-&gt;SetAlignment(FVector2D(0.5, 0.5));
+		S-&gt;SetAutoSize(true);
+	}
+
+	// --- üst şerit: sekmeler | ilerleme | çakmak, fener, can ---
+	UHorizontalBox* Ust = Yatay();
+	Ana-&gt;AddChildToVerticalBox(Ust);
+	for (int32 i = 0; i &lt; 2; ++i)
+	{
+		TxtSekme[i] = Baslik(FString(), 26);
+		BrdSekme[i] = Kutu(KutuFirca(GSeffaf, 4.f), FMargin(20.f, 10.f, 20.f, 4.f), TxtSekme[i]);
+		UHorizontalBoxSlot* S = Ust-&gt;AddChildToHorizontalBox(BrdSekme[i]);
+		S-&gt;SetVerticalAlignment(VAlign_Center);
+		S-&gt;SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+		SabitAlanlar.Add({ BrdSekme[i].Get(), [this, i]() { SayfaSec(i == 0 ? SayfaOdalar : SayfaCanta); } });
+	}
+	Bosluk(Ust);
+	{
+		UVerticalBox* V = Dikey();
+		TxtIlerleme = Yazi(FString(), FNormal, GKemik, true);
+		V-&gt;AddChildToVerticalBox(TxtIlerleme)-&gt;SetHorizontalAlignment(HAlign_Center);
+		BrdIlerleme = Kutu(KutuFirca(GKan, 3.f), FMargin(0.f), nullptr);
+		USizeBox* Dolu = Genis(0.f, BrdIlerleme);
+		Dolu-&gt;SetHeightOverride(6.f);
+		UBorder* Yol = Kutu(KutuFirca(GCerceve, 3.f), FMargin(0.f), nullptr);
+		Yol-&gt;SetHorizontalAlignment(HAlign_Left);   // içerikten önce: hizayı yuva eklenirken kopyalıyor
+		Yol-&gt;SetContent(Dolu);
+		V-&gt;AddChildToVerticalBox(Genis(300.f, Yol))-&gt;SetPadding(FMargin(0.f, 5.f, 0.f, 0.f));
+		Ust-&gt;AddChildToHorizontalBox(V)-&gt;SetVerticalAlignment(VAlign_Center);
+	}
+	Bosluk(Ust);
+	auto Gosterge = [&amp;](EEnvanterSimge Simge, TObjectPtr&lt;UTextBlock&gt;&amp; Txt)
+	{
+		UHorizontalBoxSlot* S = Ust-&gt;AddChildToHorizontalBox(SimgeKur(Simge, 28.f, GSonuk));
+		S-&gt;SetVerticalAlignment(VAlign_Center);
+		S-&gt;SetPadding(FMargin(26.f, 0.f, 8.f, 0.f));
+		Txt = Yazi(FString(), FNormal, GKemik, true);
+		Ust-&gt;AddChildToHorizontalBox(Txt)-&gt;SetVerticalAlignment(VAlign_Center);
+	};
+	Gosterge(EEnvanterSimge::Cakmak, TxtGaz);
+	Gosterge(EEnvanterSimge::Pil, TxtPil);
+	Gosterge(EEnvanterSimge::Kalp, TxtCan);
+
+	// --- sıradaki adım ---
+	{
+		UHorizontalBox* H = Yatay();
+		UHorizontalBoxSlot* S = H-&gt;AddChildToHorizontalBox(Yazi(TEXT("SIRADAKİ ADIM"), FKucuk, GAmber, true));
+		S-&gt;SetVerticalAlignment(VAlign_Center);
+		S-&gt;SetPadding(FMargin(0.f, 0.f, 18.f, 0.f));
+		TxtAdim = Yazi(FString(), FNormal, GKemik);
+		H-&gt;AddChildToHorizontalBox(TxtAdim)-&gt;SetVerticalAlignment(VAlign_Center);
+		UBorder* B = Kutu(KutuFirca(GAmberZemin, 4.f), FMargin(18.f, 9.f), H);
+		Ana-&gt;AddChildToVerticalBox(B)-&gt;SetPadding(FMargin(0.f, 14.f, 0.f, 14.f));
+		SabitAlanlar.Add({ B, [this]() { if (!AdimOdasi.IsEmpty()) { Sayfa = SayfaOdalar; OdaSec(AdimOdasi); } } });
+	}
+
+	// --- gövde: liste | plan | ayrıntı ---
+	UHorizontalBox* Govde = Yatay();
+	Doldur(Ana-&gt;AddChildToVerticalBox(Govde));
+	const FSlateBrush PanelFirca = KutuFirca(GPanel, 6.f, GCerceve, 1.f);
+
+	UVerticalBox* Sol = Dikey();
+	TxtListeBaslik = Yazi(FString(), FKucuk, GSonuk, true);
+	Sol-&gt;AddChildToVerticalBox(TxtListeBaslik)-&gt;SetPadding(FMargin(12.f, 0.f, 0.f, 8.f));
+	KaydirmaKutusu = WidgetTree-&gt;ConstructWidget&lt;UScrollBox&gt;(UScrollBox::StaticClass());
+	{
+		FScrollBarStyle Cubuk = KaydirmaKutusu-&gt;GetWidgetBarStyle();
+		const FSlateBrush Tutamak = KutuFirca(GSonuk * 0.6f, 2.f);
+		Cubuk.SetNormalThumbImage(Tutamak).SetHoveredThumbImage(Tutamak).SetDraggedThumbImage(Tutamak);
+		KaydirmaKutusu-&gt;SetWidgetBarStyle(Cubuk);
+		KaydirmaKutusu-&gt;SetScrollbarThickness(FVector2D(4.0, 4.0));
+	}
+	KaydirmaKutusu-&gt;SetIsFocusable(false);   // tıklama klavye odağını oyundan almasın
+	PnlSatirlar = Dikey();
+	KaydirmaKutusu-&gt;AddChild(PnlSatirlar);
+	Doldur(Sol-&gt;AddChildToVerticalBox(KaydirmaKutusu));
+	Govde-&gt;AddChildToHorizontalBox(Genis(400.f, Kutu(PanelFirca, FMargin(12.f, 14.f), Sol)));
+
+	UVerticalBox* Orta = Dikey();
+	{
+		UHorizontalBox* H = Yatay();
+		for (int32 i = 0; i &lt; 2; ++i)
+		{
+			TxtKat[i] = Yazi(FString(), FNormal, GKemik, true);
+			BrdKat[i] = Kutu(KutuFirca(GSeffaf, 4.f), FMargin(16.f, 6.f), TxtKat[i]);
+			H-&gt;AddChildToHorizontalBox(BrdKat[i])-&gt;SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+			SabitAlanlar.Add({ BrdKat[i].Get(), [this, i]() { KatSec(i + 1); } });
+		}
+		Orta-&gt;AddChildToVerticalBox(H)-&gt;SetPadding(FMargin(4.f, 0.f, 0.f, 6.f));
+	}
+	KatPlani = WidgetTree-&gt;ConstructWidget&lt;UKatPlaniWidget&gt;(UKatPlaniWidget::StaticClass());
+	Doldur(Orta-&gt;AddChildToVerticalBox(KatPlani));
+	{
+		// lejant: odaların boyandığı simge ve renklerin aynısı
+		UHorizontalBox* H = Yatay();
+		const TPair&lt;EPlanDurum, const TCHAR*&gt; Satirlar[] = { { EPlanDurum::Kilitli, TEXT("Kilitli") }, { EPlanDurum::Acik, TEXT("Açık") },
+			{ EPlanDurum::Yapilacak, TEXT("Şimdi yapabilirsin") }, { EPlanDurum::Lanetli, TEXT("Lanetli (bitti)") } };
+		for (const auto&amp; L : Satirlar)
+		{
+			if (L.Key != EPlanDurum::Kilitli &amp;&amp; L.Key != EPlanDurum::Acik &amp;&amp; AKarakolDava::Bul(GetWorld())) { continue; }   // Karakolda lanet yok
+			UHorizontalBoxSlot* S = H-&gt;AddChildToHorizontalBox(SimgeKur(PlanSimgesi(L.Key), 24.f, PlanRengi(L.Key)));
+			S-&gt;SetVerticalAlignment(VAlign_Center);
+			S-&gt;SetPadding(FMargin(14.f, 0.f, 7.f, 0.f));
+			H-&gt;AddChildToHorizontalBox(Yazi(L.Value, FKucuk, GSonuk))-&gt;SetVerticalAlignment(VAlign_Center);
+		}
+		UVerticalBoxSlot* S = Orta-&gt;AddChildToVerticalBox(H);
+		S-&gt;SetHorizontalAlignment(HAlign_Center);
+		S-&gt;SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
+	}
+	Doldur(Govde-&gt;AddChildToHorizontalBox(Kutu(PanelFirca, FMargin(12.f, 12.f), Orta)))-&gt;SetPadding(FMargin(16.f, 0.f));
+
+	PnlDetay = Dikey();
+	Govde-&gt;AddChildToHorizontalBox(Genis(420.f, Kutu(PanelFirca, FMargin(22.f, 20.f), PnlDetay)));
+
+	// --- alt şerit: tuşlar (ayarlardaki güncel atamalar) ---
+	UHorizontalBox* Alt = Yatay();
+	Ana-&gt;AddChildToVerticalBox(Alt)-&gt;SetPadding(FMargin(2.f, 14.f, 0.f, 0.f));
+	const TPair&lt;FString, const TCHAR*&gt; Tuslar[] = { { TEXT("↑ ↓"), TEXT("Seç") }, { TEXT("← →"), TEXT("Odalar / Çanta") }, { TEXT("1  2"), TEXT("Kat") },
+		{ TEXT("Fare"), TEXT("Tıklayarak seç") }, { Tus(TEXT("Envanter")), TEXT("Kapat") } };
+	for (const auto&amp; T : Tuslar)
+	{
+		Alt-&gt;AddChildToHorizontalBox(TusKutusu(T.Key, T.Value, false))-&gt;SetPadding(FMargin(0.f, 0.f, 34.f, 0.f));
+	}
+	bKuruldu = true;
+}
+
+// ===================== yenileme =====================
+
+void UEnvanterEkrani::Yenile(bool bZorla)
+{
+	if (!bKuruldu) { return; }
+
+	const double Simdi = FPlatformTime::Seconds();
+	TArray&lt;FString&gt; Canta = UEtkilesimSunucu::CantaOku(GetOwningPlayerPawn());
+	if (BirakmaOncesiSayi &gt;= 0)
+	{
+		if (Canta.Num() &lt; BirakmaOncesiSayi || Simdi - BirakmaZamani &gt; 0.8) { BirakmaOncesiSayi = -1; }
+		else { Canta.RemoveSingle(BirakilanAd); }
+	}
+
+	OdalariOku(Canta);
+	EsyalariOku(Canta);
+	SiradakiAdim();
+	if (!OdaBul(SeciliOda))
+	{
+		const FOda* Ilk = Odalar.FindByPredicate([this](const FOda&amp; O) { return O.Kat == Kat; });
+		SeciliOda = Ilk ? Ilk-&gt;Plan.Kimlik : FString();
+	}
+	Ipucu.Reset();
+	if (const AGorevYoneticisi* G = AGorevYoneticisi::Bul(this))
+	{
+		const TArray&lt;FString&gt;&amp; N = G-&gt;NotlariOku();
+		for (int32 i = FMath::Max(0, N.Num() - 3); i &lt; N.Num(); ++i) { Ipucu += (Ipucu.IsEmpty() ? TEXT("") : TEXT("\n")) + N[i]; }
+	}
+	UstSeritYenile();
+
+	// satırlar ve ayrıntı yalnız içerik değişince yeniden kurulur
+	FString Imza = FString::Printf(TEXT("%d|%d|%s|%d|%d|%d|%s"), Sayfa, Kat, *SeciliOda, SeciliEsya, Gaz, GizliAnahtar, *Ipucu);
+	for (const FOda&amp; O : Odalar) { Imza += FString::Printf(TEXT("|%d%d%d"), O.AnahtarDurum, O.LanetDurum, O.bAskida ? 1 : 0) + O.AnahtarKimde + O.LanetKimde; }
+	for (const FEsya&amp; E : Esyalar) { Imza += TEXT("|") + E.Ad + FString::FromInt(E.Adet); }
+	if (!bZorla &amp;&amp; Imza == SonImza) { return; }
+	SonImza = Imza;
+
+	TArray&lt;FPlanOda&gt; Plan;
+	for (const FOda&amp; O : Odalar) { Plan.Add(O.Plan); }
+	const FString Vurgu = Sayfa == SayfaOdalar ? SeciliOda : Esyalar.IsValidIndex(SeciliEsya) ? Esyalar[SeciliEsya].OdaKimligi : FString();
+	KatPlani-&gt;Ayarla(Kat, Vurgu, Plan);
+
+	Alanlar.Reset();
+	UzerindeSatir.Reset();
+	ListeKur();
+	DetayKur();
+}
+
+void UEnvanterEkrani::UstSeritYenile()
+{
+	int32 Lanetli = 0, KatBiten[2] = { 0, 0 }, KatToplam[2] = { 0, 0 };
+	for (const FOda&amp; O : Odalar)
+	{
+		++KatToplam[O.Kat - 1];
+		if (O.LanetDurum == 2) { ++Lanetli; ++KatBiten[O.Kat - 1]; }
+	}
+	int32 Adet = GizliAnahtar;
+	for (const FEsya&amp; E : Esyalar) { Adet += E.Adet; }
+
+	for (int32 i = 0; i &lt; 2; ++i)
+	{
+		const bool bAktif = (i == 0) == (Sayfa == SayfaOdalar);
+		TxtSekme[i]-&gt;SetText(FText::FromString(i == 0 ? FString(TEXT("ODALAR")) : FString::Printf(TEXT("ÇANTA  %d"), Adet)));
+		TxtSekme[i]-&gt;SetColorAndOpacity(FSlateColor(bAktif ? GKemik : GSonuk));
+		BrdSekme[i]-&gt;SetBrush(bAktif ? KutuFirca(GAmberZemin, 4.f, GAmber, 1.5f) : KutuFirca(GSeffaf, 4.f, GCerceve, 1.f));
+		const bool bKat = Kat == i + 1;
+		const TCHAR* Bur = OyuncuKati == i + 1 ? TEXT("   buradasın") : TEXT("");
+		TxtKat[i]-&gt;SetText(FText::FromString(KatToplam[i] &gt; 0 ? FString::Printf(TEXT("%d. KAT   %d / %d%s"), i + 1, KatBiten[i], KatToplam[i], Bur) : FString::Printf(TEXT("%d. KAT%s"), i + 1, Bur)));
+		TxtKat[i]-&gt;SetColorAndOpacity(FSlateColor(bKat ? GKemik : GSonuk));
+		BrdKat[i]-&gt;SetBrush(bKat ? KutuFirca(GAmberZemin, 4.f, GAmber, 1.5f) : KutuFirca(GSeffaf, 4.f, GCerceve, 1.f));
+	}
+
+	const AKarakolDava* Dv = AKarakolDava::Bul(GetWorld());
+	TxtIlerleme-&gt;SetText(FText::FromString(Dv ? FString::Printf(TEXT("Not %d / 5    Eşya %d / 4    Kâğıt %d / 4"), Dv-&gt;Sayi(EKarTur::Not), Dv-&gt;Sayi(EKarTur::Esya), Dv-&gt;Sayi(EKarTur::Kagit)) : FString::Printf(TEXT("Lanetlenen oda  %d / %d"), Lanetli, Odalar.Num())));
+	if (USizeBox* Dolu = Cast&lt;USizeBox&gt;(BrdIlerleme-&gt;GetParent())) { Dolu-&gt;SetWidthOverride(Odalar.Num() &gt; 0 ? 300.f * Lanetli / Odalar.Num() : 0.f); }
+
+	auto Deger = [](UTextBlock* T, const FString&amp; M, bool bUyari)
+	{
+		T-&gt;SetText(FText::FromString(M));
+		T-&gt;SetColorAndOpacity(FSlateColor(bUyari ? PlanRengi(EPlanDurum::Lanetli) : GKemik));
+	};
+	if (Dv) { Deger(TxtGaz, FString::Printf(TEXT("Kaset %d / 4"), Dv-&gt;Sayi(EKarTur::Kaset)), false); }
+	else Deger(TxtGaz, bCakmakVar ? FString::Printf(TEXT("Çakmak: %d yakış"), Gaz) : FString(TEXT("Çakmak yok")), Gaz == 0);
+	const APawn* Pawn = GetOwningPlayerPawn();
+	const UFenerPili* Pil = Pawn ? Pawn-&gt;FindComponentByClass&lt;UFenerPili&gt;() : nullptr;
+	const float PilOran = Pil ? Pil-&gt;KalanYuzde() : 0.f;
+	Deger(TxtPil, FString::Printf(TEXT("Fener %%%d"), FMath::RoundToInt(PilOran * 100.f)), PilOran &lt; 0.2f);
+	const UCanBileseni* Can = Pawn ? Pawn-&gt;FindComponentByClass&lt;UCanBileseni&gt;() : nullptr;
+	const float CanDeger = Can ? Can-&gt;Can : UCanBileseni::MaksCan;
+	Deger(TxtCan, FString::Printf(TEXT("Can %%%d"), FMath::RoundToInt(CanDeger / UCanBileseni::MaksCan * 100.f)), CanDeger &lt; 35.f);
+	TxtAdim-&gt;SetText(FText::FromString(Adim));
+}
+
+void UEnvanterEkrani::ListeKur()
+{
+	PnlSatirlar-&gt;ClearChildren();
+	UWidget* SeciliSatir = nullptr;
+	auto Ekle = [&amp;](UBorder* Satir, bool bSecili, TFunction&lt;void()&gt; Is)
+	{
+		PnlSatirlar-&gt;AddChildToVerticalBox(Satir)-&gt;SetPadding(FMargin(0.f, 0.f, 0.f, 3.f));
+		Alanlar.Add({ Satir, MoveTemp(Is) });
+		if (bSecili) { SeciliSatir = Satir; }
+	};
+
+	if (Sayfa == SayfaOdalar)
+	{
+		TxtListeBaslik-&gt;SetText(FText::FromString(FString::Printf(TEXT("%d. KATTAKİ ODALAR"), Kat)));
+		for (const FOda&amp; O : Odalar)
+		{
+			if (O.Kat != Kat) { continue; }
+			const bool bSec = O.Plan.Kimlik == SeciliOda;
+			const FLinearColor R = PlanRengi(O.Plan.Durum);
+			Ekle(SatirKur(PlanSimgesi(O.Plan.Durum), R, O.Plan.Ad, O.Durum, R, O.Plan.Durum == EPlanDurum::Kilitli, bSec), bSec, [this, K = O.Plan.Kimlik]() { OdaSec(K); });
+		}
+	}
+	else
+	{
+		TxtListeBaslik-&gt;SetText(FText::FromString(TEXT("ÇANTANDAKİLER")));
+		const TCHAR* GrupAdi[] = { TEXT("EŞYALAR"), TEXT("LANETLER"), TEXT("ANAHTARLAR") };
+		const TCHAR* GrupBos[] = { TEXT("Çakmak, gaz, pil ve panzehir burada durur."), TEXT("Henüz lanet bulmadın."), TEXT("Kullanılacak anahtarın yok.") };
+		for (int32 G = 0; G &lt; 3; ++G)
+		{
+			PnlSatirlar-&gt;AddChildToVerticalBox(Yazi(GrupAdi[G], FKucuk, GAmber, true))-&gt;SetPadding(FMargin(12.f, G == 0 ? 2.f : 16.f, 0.f, 6.f));
+			bool bVar = false;
+			for (int32 i = 0; i &lt; Esyalar.Num(); ++i)
+			{
+				const FEsya&amp; E = Esyalar[i];
+				if (E.Grup != G) { continue; }
+				bVar = true;
+				const EEnvanterSimge Simge = G == GrupLanet ? EEnvanterSimge::Alev : G == GrupAnahtar ? EEnvanterSimge::Anahtar : SarfSimgesi(E.Sarf);
+				const FString Ad = E.Adet &gt; 1 ? FString::Printf(TEXT("%s  ×%d"), *E.Gosterim, E.Adet) : E.Gosterim;
+				Ekle(SatirKur(Simge, i == SeciliEsya ? GAmber : GKemik, Ad, E.Alt, GSonuk, false, i == SeciliEsya), i == SeciliEsya, [this, i]() { EsyaSec(i); });
+			}
+			if (!bVar) { PnlSatirlar-&gt;AddChildToVerticalBox(Yazi(GrupBos[G], FKucuk, GSonuk, false, true))-&gt;SetPadding(FMargin(12.f, 2.f)); }
+			if (G == GrupAnahtar &amp;&amp; GizliAnahtar &gt; 0)
+			{
+				PnlSatirlar-&gt;AddChildToVerticalBox(Yazi(FString::Printf(TEXT("+ %d anahtar: kapısı zaten açık"), GizliAnahtar), FKucuk, GSonuk))-&gt;SetPadding(FMargin(12.f, 6.f));
+			}
+		}
+	}
+	if (bGorunumeKaydir &amp;&amp; SeciliSatir) { KaydirmaKutusu-&gt;ScrollWidgetIntoView(SeciliSatir, false, EDescendantScrollDestination::IntoView, 40.f); }
+	bGorunumeKaydir = false;
+}
+
+void UEnvanterEkrani::DetayKur()
+{
+	PnlDetay-&gt;ClearChildren();
+	if (Sayfa == SayfaOdalar)
+	{
+		if (const FOda* O = OdaBul(SeciliOda)) { OdaDetayi(*O); }
+	}
+	else if (Esyalar.IsValidIndex(SeciliEsya)) { EsyaDetayi(Esyalar[SeciliEsya]); }
+	else
+	{
+		PnlDetay-&gt;AddChildToVerticalBox(Baslik(TEXT("Çantan boş"), FBuyuk));
+		PnlDetay-&gt;AddChildToVerticalBox(Yazi(TEXT("Evde bulduğun anahtarlar, lanetler ve eşyalar burada görünür."), FNormal, GSonuk, false, true))-&gt;SetPadding(FMargin(0.f, 10.f));
+	}
+	if (!Ipucu.IsEmpty())
+	{
+		Doldur(PnlDetay-&gt;AddChildToVerticalBox(WidgetTree-&gt;ConstructWidget&lt;USpacer&gt;(USpacer::StaticClass())));
+		PnlDetay-&gt;AddChildToVerticalBox(Yazi(TEXT("BULDUĞUN NOTLAR"), FKucuk, GAmber, true))-&gt;SetPadding(FMargin(0.f, 12.f, 0.f, 6.f));
+		PnlDetay-&gt;AddChildToVerticalBox(Yazi(Ipucu, FKucuk, GKemik, false, true));
+	}
+}
+
+void UEnvanterEkrani::OdaDetayi(const FOda&amp; O)
+{
+	const FLinearColor R = PlanRengi(O.Plan.Durum);
+	PnlDetay-&gt;AddChildToVerticalBox(Baslik(O.Plan.Ad, FBuyuk));
+	PnlDetay-&gt;AddChildToVerticalBox(Yazi(FString::Printf(TEXT("%d. kat"), O.Kat), FNormal, GSonuk))-&gt;SetPadding(FMargin(0.f, 2.f, 0.f, 16.f));
+
+	// üç aşama: anahtar -&gt; kapı -&gt; lanet
+	const bool bLanetli = O.LanetDurum == 2, bAcik = O.AnahtarDurum == 2;
+	auto Asama = [&amp;](const TCHAR* Ad, const FString&amp; Durum, int32 D)   // D: 0 yok, 1 hazır, 2 bitti
+	{
+		UHorizontalBox* H = WidgetTree-&gt;ConstructWidget&lt;UHorizontalBox&gt;(UHorizontalBox::StaticClass());
+		const FLinearColor Dr = D == 2 ? PlanRengi(EPlanDurum::Acik) : D == 1 ? GAmber : GSonuk;
+		UHorizontalBoxSlot* S = H-&gt;AddChildToHorizontalBox(SimgeKur(D == 2 ? EEnvanterSimge::Tik : D == 1 ? EEnvanterSimge::Unlem : EEnvanterSimge::Bos, 26.f, Dr));
+		S-&gt;SetVerticalAlignment(VAlign_Center);
+		S-&gt;SetPadding(FMargin(0.f, 0.f, 12.f, 0.f));
+		USizeBox* K = WidgetTree-&gt;ConstructWidget&lt;USizeBox&gt;(USizeBox::StaticClass());
+		K-&gt;SetWidthOverride(104.f);
+		K-&gt;SetContent(Yazi(Ad, FNormal, GKemik, true));
+		H-&gt;AddChildToHorizontalBox(K)-&gt;SetVerticalAlignment(VAlign_Center);
+		Doldur(H-&gt;AddChildToHorizontalBox(Yazi(Durum, FNormal, Dr, false, true)))-&gt;SetVerticalAlignment(VAlign_Center);
+		PnlDetay-&gt;AddChildToVerticalBox(H)-&gt;SetPadding(FMargin(0.f, 5.f));
+	};
+	const bool bAnahtarElde = GetOwningPlayerPawn() &amp;&amp; UEtkilesimSunucu::CantaOku(GetOwningPlayerPawn()).Contains(O.AnahtarAdi);
+	Asama(TEXT("Anahtar"), bAnahtarElde ? FString(TEXT("sende")) : !O.AnahtarKimde.IsEmpty() ? O.AnahtarKimde + TEXT(" taşıyor") : bAcik ? FString(TEXT("kullanıldı")) : FString(TEXT("bulunmadı")),
+		bAcik ? 2 : bAnahtarElde ? 1 : 0);
+	Asama(TEXT("Kapı"), bLanetli ? FString(TEXT("lanetle kapalı")) : bAcik ? FString(TEXT("kilidi açık")) : FString(TEXT("kilitli")), bAcik || bLanetli ? 2 : 0);
+	Asama(TEXT("Lanet"), bLanetli ? FString(TEXT("yanıyor")) : O.bAskida ? FString(TEXT("askıda")) : O.LanetDurum == 1 ? FString(TEXT("sende"))
+		: !O.LanetKimde.IsEmpty() ? O.LanetKimde + TEXT(" taşıyor") : FString(TEXT("bulunmadı")), bLanetli ? 2 : O.bAskida || O.LanetDurum == 1 ? 1 : 0);
+
+	const FString E = Tus(TEXT("Muhurle")), F = Tus(TEXT("NotKapi"));
+	const bool bYakilacak = !bLanetli &amp;&amp; (O.bAskida || O.LanetDurum == 1);
+	FString Is;
+	if (bLanetli) { Is = TEXT("Burada işin bitti. Kapıya uzun süre yaklaşma: koridora taşan lanet canını azaltır."); }
+	else if (O.bAskida) { Is = FString::Printf(TEXT("Kapının dışından askıdaki lanete bak ve [%s] ile yak."), *E); }
+	else if (O.AnahtarDurum == 1) { Is = FString::Printf(TEXT("Kapıya bak ve [%s] ile aç. İçeride başka odaların anahtarı ya da laneti olabilir."), *F); }
+	else if (O.LanetDurum == 1) { Is = FString::Printf(TEXT("Kapının dışındaki askılığa bak: [%s] ile as, tekrar [%s] ile yak."), *E, *E); }
+	else if (!O.LanetKimde.IsEmpty()) { Is = TEXT("Laneti arkadaşın taşıyor. Askılığa o asabilir ya da sana bırakabilir."); }
+	else if (bAcik) { Is = TEXT("Laneti başka bir odada ya da koridorda. Açık odaları ara."); }
+	else if (!O.AnahtarKimde.IsEmpty()) { Is = TEXT("Anahtarı arkadaşın taşıyor. Kapıyı o açabilir; açılan kapıyı herkes kullanır."); }
+	else { Is = TEXT("Önce anahtarını bul: koridorları ve açık odaları ara."); }
+
+	PnlDetay-&gt;AddChildToVerticalBox(Yazi(TEXT("NE YAPMALI"), FKucuk, R, true))-&gt;SetPadding(FMargin(0.f, 22.f, 0.f, 6.f));
+	PnlDetay-&gt;AddChildToVerticalBox(Yazi(Is, FNormal, GKemik, false, true));
+	if (bYakilacak)
+	{
+		PnlDetay-&gt;AddChildToVerticalBox(Yazi(TEXT("YAKMADAN ÖNCE"), FKucuk, PlanRengi(EPlanDurum::Lanetli), true))-&gt;SetPadding(FMargin(0.f, 20.f, 0.f, 6.f));
+		PnlDetay-&gt;AddChildToVerticalBox(Yazi(FString(bAcik ? TEXT("") : TEXT("Bu odayı henüz aramadın. ")) + TEXT("Yanınca kapı kapanır; içeride kalan anahtar ve lanetleri önce al. Odada kimse olmamalı."), FNormal, GKemik, false, true));
+		if (Gaz == 0) { PnlDetay-&gt;AddChildToVerticalBox(Yazi(TEXT("Yakmak için gazlı çakmak gerekir, sende yok."), FNormal, PlanRengi(EPlanDurum::Lanetli), true, true))-&gt;SetPadding(FMargin(0.f, 10.f, 0.f, 0.f)); }
+	}
+}
+
+void UEnvanterEkrani::EsyaDetayi(const FEsya&amp; E)
+{
+	const EEnvanterSimge Simge = E.Grup == GrupLanet ? EEnvanterSimge::Alev : E.Grup == GrupAnahtar ? EEnvanterSimge::Anahtar : SarfSimgesi(E.Sarf);
+	PnlDetay-&gt;AddChildToVerticalBox(SimgeKur(Simge, 84.f, GAmber))-&gt;SetHorizontalAlignment(HAlign_Left);
+	UTextBlock* Ad = Baslik(E.Gosterim, FBuyuk);
+	Ad-&gt;SetAutoWrapText(true);
+	PnlDetay-&gt;AddChildToVerticalBox(Ad)-&gt;SetPadding(FMargin(0.f, 12.f, 0.f, 2.f));
+	PnlDetay-&gt;AddChildToVerticalBox(Yazi(E.Adet &gt; 1 ? FString::Printf(TEXT("%d tane"), E.Adet) : E.Alt, FNormal, GSonuk))-&gt;SetPadding(FMargin(0.f, 0.f, 0.f, 18.f));
+
+	FString Ne, Nasil;
+	if (E.Sarf == 1)
+	{
+		Ne = TEXT("Askıya astığın laneti yakar. Her yakış 1 gaz harcar.");
+		Nasil = CakmakGazi(E.Ad) &gt; 0 ? TEXT("Kendiliğinden kullanılır: askıdaki lanete bakıp yakman yeter.") : TEXT("Gazı bitti. Çakmak Gazı ile doldur.");
+	}
+	else if (E.Sarf == 2) { Ne = TEXT("En boş çakmağını tamamen doldurur (4 yakış)."); Nasil = bCakmakVar ? TEXT("Çakmağın doluysa harcanmaz.") : TEXT("Çantanda çakmak yok, önce çakmak bul."); }
+	else if (E.Sarf == 3) { Ne = TEXT("Fenerinin pilini tamamen doldurur."); Nasil = TEXT("Fener titremeye başlayınca tak; erken takarsan kalan pil boşa gider."); }
+	else if (E.Sarf == 4) { Ne = TEXT("Canını 60 yeniler ve 12 saniye lanetten korur."); Nasil = TEXT("Canın doluysa harcanmaz."); }
+	else if (E.Grup == GrupLanet) { Ne = TEXT("Planda işaretli odayı lanetler."); Nasil = TEXT("Kapının dışındaki askılığa as, sonra çakmakla yak."); }
+	else
+	{
+		Ne = E.OdaKimligi.IsEmpty() ? TEXT("Bir koridor kapısını açar.") : TEXT("Planda işaretli odanın kapılarını açar.");
+		Nasil = FString::Printf(TEXT("Kapıya bak ve [%s] tuşuna bas."), *Tus(TEXT("NotKapi")));
+	}
+	PnlDetay-&gt;AddChildToVerticalBox(Yazi(TEXT("NE İŞE YARAR"), FKucuk, GAmber, true))-&gt;SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
+	PnlDetay-&gt;AddChildToVerticalBox(Yazi(Ne, FNormal, GKemik, false, true));
+	PnlDetay-&gt;AddChildToVerticalBox(Yazi(TEXT("NASIL KULLANILIR"), FKucuk, GAmber, true))-&gt;SetPadding(FMargin(0.f, 18.f, 0.f, 6.f));
+	PnlDetay-&gt;AddChildToVerticalBox(Yazi(Nasil, FNormal, GKemik, false, true))-&gt;SetPadding(FMargin(0.f, 0.f, 0.f, 22.f));
+
+	auto Dugme = [&amp;](const TCHAR* Eylem, const TCHAR* Metin, bool bVurgulu, TFunction&lt;void()&gt; Is)
+	{
+		UBorder* B = WidgetTree-&gt;ConstructWidget&lt;UBorder&gt;(UBorder::StaticClass());
+		B-&gt;SetBrush(KutuFirca(bVurgulu ? GAmberZemin : GSeffaf, 4.f, bVurgulu ? GAmber : GCerceve, 1.5f));
+		B-&gt;SetPadding(FMargin(14.f, 10.f));
+		B-&gt;SetContent(TusKutusu(Tus(Eylem), Metin, bVurgulu));
+		PnlDetay-&gt;AddChildToVerticalBox(B)-&gt;SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+		Alanlar.Add({ B, MoveTemp(Is) });
+	};
+	if (E.Sarf &gt;= 2) { Dugme(TEXT("Muhurle"), TEXT("Kullan"), true, [this]() { SeciliyiKullan(); }); }
+	Dugme(TEXT("AnahtarBirak"), TEXT("Yere bırak"), false, [this]() { SeciliyiBirak(GetOwningPlayerPawn()); });
+}
+
+// ===================== girdi =====================
+
+bool UEnvanterEkrani::TusGirdi(EEnvanterTusu T)
+{
+	if (UEnvanterEkrani* E = Aktif())
+	{
+		E-&gt;TusIsle(T);
+		return true;
+	}
+	return false;
+}
+
+void UEnvanterEkrani::TusIsle(EEnvanterTusu T)
+{
+	switch (T)
+	{
+	case EEnvanterTusu::Sol:
+	case EEnvanterTusu::Sag:
+		SayfaSec(Sayfa == SayfaOdalar ? SayfaCanta : SayfaOdalar);
+		break;
+	case EEnvanterTusu::Yukari:
+	case EEnvanterTusu::Asagi:
+	{
+		const int32 Yon = T == EEnvanterTusu::Asagi ? 1 : -1;
+		bGorunumeKaydir = true;
+		if (Sayfa == SayfaCanta)
+		{
+			if (Esyalar.Num() &gt; 0) { EsyaSec((SeciliEsya + Yon + Esyalar.Num()) % Esyalar.Num()); }
+			break;
+		}
+		TArray&lt;FString&gt; KatOdalari;
+		for (const FOda&amp; O : Odalar) { if (O.Kat == Kat) { KatOdalari.Add(O.Plan.Kimlik); } }
+		if (KatOdalari.Num() &gt; 0) { OdaSec(KatOdalari[(KatOdalari.IndexOfByKey(SeciliOda) + Yon + KatOdalari.Num()) % KatOdalari.Num()]); }
+		break;
+	}
+	case EEnvanterTusu::Sayi1: KatSec(1); break;
+	case EEnvanterTusu::Sayi2: KatSec(2); break;
+	case EEnvanterTusu::KatDegis: KatSec(3 - Kat); break;
+	case EEnvanterTusu::Kullan: SeciliyiKullan(); break;
+	}
+}
+
+void UEnvanterEkrani::OdaSec(const FString&amp; Kimlik)
+{
+	if (const FOda* O = OdaBul(Kimlik))
+	{
+		Kat = O-&gt;Kat;
+		SeciliOda = Kimlik;
+		Yenile(true);
+	}
+}
+
+void UEnvanterEkrani::EsyaSec(int32 No)
+{
+	SeciliEsya = No;
+	if (Esyalar.IsValidIndex(No) &amp;&amp; Esyalar[No].Kat &gt; 0) { Kat = Esyalar[No].Kat; }   // plan eşyanın odasını göstersin
+	Yenile(true);
+}
+
+void UEnvanterEkrani::SayfaSec(int32 Yeni)
+{
+	Sayfa = Yeni;
+	KaydirmaKutusu-&gt;ScrollToStart();
+	if (Sayfa == SayfaCanta) { EsyaSec(SeciliEsya); }
+	else { OdaSec(SeciliOda); }
+}
+
+void UEnvanterEkrani::KatSec(int32 Yeni)
+{
+	Kat = Yeni;
+	const FOda* O = OdaBul(SeciliOda);
+	if (Sayfa == SayfaOdalar &amp;&amp; O &amp;&amp; O-&gt;Kat != Kat)
+	{
+		const FOda* Is = OdaBul(AdimOdasi);
+		const FOda* Ilk = Is &amp;&amp; Is-&gt;Kat == Kat ? Is : Odalar.FindByPredicate([this](const FOda&amp; X) { return X.Kat == Kat; });
+		SeciliOda = Ilk ? Ilk-&gt;Plan.Kimlik : FString();
+	}
+	Yenile(true);
+}
+
+FReply UEnvanterEkrani::NativeOnMouseButtonDown(const FGeometry&amp; Geo, const FPointerEvent&amp; Olay)
+{
+	if (Olay.GetEffectingButton() != EKeys::LeftMouseButton) { return FReply::Handled(); }
+	const FVector2D Nokta = Olay.GetScreenSpacePosition();
+	const FString Oda = KatPlani ? KatPlani-&gt;OdaBul(Nokta) : FString();
+	if (!Oda.IsEmpty())
+	{
+		Sayfa = SayfaOdalar;
+		bGorunumeKaydir = true;
+		OdaSec(Oda);
+		return FReply::Handled();
+	}
+	for (const TArray&lt;FTiklanan&gt;* Dizi : { &amp;SabitAlanlar, &amp;Alanlar })
+	{
+		for (const FTiklanan&amp; A : *Dizi)
+		{
+			if (A.Alan.IsValid() &amp;&amp; A.Alan-&gt;GetCachedGeometry().IsUnderLocation(Nokta))
+			{
+				if (Dizi == &amp;Alanlar &amp;&amp; PnlSatirlar-&gt;HasChild(A.Alan.Get()) &amp;&amp; !KaydirmaKutusu-&gt;GetCachedGeometry().IsUnderLocation(Nokta)) { continue; }   // kaydırılıp gizlenen satır
+				const TFunction&lt;void()&gt; Is = A.Is;   // iş listeyi yeniden kurar, dizi değişir
+				Is();
+				return FReply::Handled();
+			}
+		}
+	}
+	return FReply::Handled();   // tıklama arkadaki oyuna geçmesin
+}
+
+FReply UEnvanterEkrani::NativeOnMouseButtonDoubleClick(const FGeometry&amp; Geo, const FPointerEvent&amp; Olay)
+{
+	return NativeOnMouseButtonDown(Geo, Olay);   // hızlı ikinci tıklama da tıklamadır
+}
+
+FReply UEnvanterEkrani::NativeOnMouseMove(const FGeometry&amp; Geo, const FPointerEvent&amp; Olay)
+{
+	const FVector2D Nokta = Olay.GetScreenSpacePosition();
+	if (KatPlani) { KatPlani-&gt;UzerindeAyarla(KatPlani-&gt;OdaBul(Nokta)); }
+
+	UBorder* Yeni = nullptr;
+	int32 No = 0;
+	const int32 SeciliNo = Sayfa == SayfaCanta ? SeciliEsya : INDEX_NONE;
+	for (const FTiklanan&amp; A : Alanlar)
+	{
+		UBorder* B = Cast&lt;UBorder&gt;(A.Alan.Get());
+		if (B &amp;&amp; PnlSatirlar-&gt;HasChild(B))
+		{
+			if (B-&gt;GetCachedGeometry().IsUnderLocation(Nokta)) { Yeni = B; break; }
+			++No;
+		}
+	}
+	if (Yeni &amp;&amp; Sayfa == SayfaOdalar)
+	{
+		TArray&lt;const FOda*&gt; KatOdalari;
+		for (const FOda&amp; O : Odalar) { if (O.Kat == Kat) { KatOdalari.Add(&amp;O); } }
+		if (KatOdalari.IsValidIndex(No))
+		{
+			if (KatPlani) { KatPlani-&gt;UzerindeAyarla(KatOdalari[No]-&gt;Plan.Kimlik); }   // listede gezinince planda da parlar
+			if (KatOdalari[No]-&gt;Plan.Kimlik == SeciliOda) { Yeni = nullptr; }
+		}
+	}
+	else if (No == SeciliNo) { Yeni = nullptr; }
+	if (UzerindeSatir.Get() != Yeni)
+	{
+		if (UBorder* Eski = UzerindeSatir.Get()) { Eski-&gt;SetBrush(SatirFircasi(false, false)); }
+		if (Yeni) { Yeni-&gt;SetBrush(SatirFircasi(false, true)); }
+		UzerindeSatir = Yeni;
+	}
+	return FReply::Handled();
+}
+
+// ===================== kullan / bırak =====================
+
+void UEnvanterEkrani::SeciliyiKullan()
+{
+	if (Sayfa != SayfaCanta || !Esyalar.IsValidIndex(SeciliEsya) || Esyalar[SeciliEsya].Sarf &lt; 2) { return; }   // anahtar, lanet, çakmak buradan kullanılmaz
+	APawn* Pawn = GetOwningPlayerPawn();
+	UEtkilesimSunucu* Es = Pawn ? Pawn-&gt;FindComponentByClass&lt;UEtkilesimSunucu&gt;() : nullptr;
+	if (!Es) { return; }
+	const FString Ad = Esyalar[SeciliEsya].Ad;
+	UE_LOG(LogEnvanter, Log, TEXT("EnvanterEkrani: %s kullaniliyor"), *Ad);
+	Es-&gt;EsyaKullan(Ad);
+	Kapat();   // sonuç (hareket + mesaj) oyunda görünür
+}
+
+bool UEnvanterEkrani::SecileniBirak(APawn* Pawn)
+{
+	if (UEnvanterEkrani* E = Aktif())
+	{
+		E-&gt;SeciliyiBirak(Pawn);
+		return true;
+	}
+	return false;
+}
+
+void UEnvanterEkrani::SeciliyiBirak(APawn* Pawn)
+{
+	if (!Pawn || Sayfa != SayfaCanta || !Esyalar.IsValidIndex(SeciliEsya)) { return; }
+	UEtkilesimSunucu* Es = Pawn-&gt;FindComponentByClass&lt;UEtkilesimSunucu&gt;();
+	if (!Es)
+	{
+		UE_LOG(LogEnvanter, Warning, TEXT("EnvanterEkrani: pawn'da EtkilesimSunucu yok, esya birakilamadi."));
+		return;
+	}
+
+	const FString Ad = Esyalar[SeciliEsya].Ad;
+	BirakmaOncesiSayi = UEtkilesimSunucu::CantaOku(Pawn).Num();
+	BirakilanAd = Ad;
+	BirakmaZamani = FPlatformTime::Seconds();
+	UE_LOG(LogEnvanter, Log, TEXT("EnvanterEkrani: esya firlatiliyor: %s"), *Ad);
+	// Sol el önüne/aşağıya uzanıp bırakır.
+	if (const UCameraComponent* Kam = Pawn-&gt;FindComponentByClass&lt;UCameraComponent&gt;())
+	{
+		const FVector Nokta = Kam-&gt;GetComponentLocation() + Kam-&gt;GetForwardVector() * 38.f - Kam-&gt;GetRightVector() * 5.f - FVector(0.f, 0.f, 22.f);
+		UElBileseni::ElUzat(Pawn, FBox(Nokta - FVector(5.f), Nokta + FVector(5.f)), EElPozu::Al, 0.45f);
+	}
+	Es-&gt;EsyaBirak(Ad);
+	Yenile(true);
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ElKlipVerisi.h.html">Önceki: ElKlipVerisi.h</a><a href="EnvanterEkrani.h.html">Sonraki: EnvanterEkrani.h</a></div></main></body></html>

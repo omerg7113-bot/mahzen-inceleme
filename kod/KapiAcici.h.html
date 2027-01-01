@@ -1,0 +1,100 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KapiAcici.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KapiAcici.cpp.html">Önceki: KapiAcici.cpp</a><a href="KapiGrafi.cpp.html">Sonraki: KapiGrafi.cpp</a></div><h1>KapiAcici.h <small>100 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "KapiAcici.generated.h"
+
+/**
+ * Kızın, oyuncunun kilidini açtığı kapıları kendi başına açmasını sağlar.
+ *
+ * Neden gerekti: `bp_kapı.KapiyiKullan` ilk düğümde `Cast To
+ * BP_FirstPersonCharacter` yapıyor, yani kapıyı YALNIZCA oyuncu açabiliyordu.
+ * Kız kapalı kapıya dayanıp duruyordu (PIE'de ölçüldü: 11 dakikada 41 kapının
+ * hiçbiri açılmadı, sıkışma sayacı 788 kez arttı, 2. kata hiç çıkamadı).
+ * Çözüm: bp_kapı'ya kıza özel `KizAc` olayı eklendi (gövdesi kapının kendi
+ * açılma dizisi: zaman çizelgesi + ses + NavDurumGuncelle + kıza ses konumu),
+ * bu bileşen de yakındaki uygun kapılarda onu çağırıyor.
+ *
+ * Kurallar: kilidi açılmamış (bKilidiAcildi == false) ya da mühürlenmiş
+ * (bMuhurlenmis == true) kapıya DOKUNMAZ — yani kız yalnızca oyuncunun açtığı
+ * yerleri gezebilir, mühürlü odalara giremez.
+ *
+ * Kıza çalışma anında `UMahzenHaritaAltSistemi::OnWorldBeginPlay` içinde
+ * eklenir; Blueprint'e dokunmak gerekmez.
+ */
+UCLASS(ClassGroup = (Mahzen), meta = (BlueprintSpawnableComponent))
+class MYPROJECT2_API UKapiAcici : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UKapiAcici();
+
+	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
+		FActorComponentTickFunction* ThisTickFunction) override;
+
+	/** Normal halde bu yarıçaptaki uygun kapılar açılır (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mahzen|KapiAcici")
+	float Yaricap = 180.f;
+
+	/** Takılma algılandığında yarıçap buna genişler (kapı eşiğinde dayanma). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mahzen|KapiAcici")
+	float TakilmaYaricapi = 340.f;
+
+	/** Kaç saniyede bir bakılacak. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mahzen|KapiAcici")
+	float Aralik = 0.25f;
+
+	/** Bu süre boyunca TakilmaEsigi'nden az ilerlerse takılmış sayılır. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mahzen|KapiAcici")
+	float TakilmaSuresi = 2.5f;
+
+	/** Takılma eşiği (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mahzen|KapiAcici")
+	float TakilmaEsigi = 50.f;
+
+	/** Aynı kattaki kapılarla ilgilen: |dz| bundan büyükse atla. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mahzen|KapiAcici")
+	float KatToleransi = 200.f;
+
+	/** Ölçüm: bu oyunda kaç kapı açıldı. */
+	UPROPERTY(BlueprintReadOnly, Category = "Mahzen|KapiAcici")
+	int32 AcilanKapi = 0;
+
+	/** Ölçüm: kaç kez takılma algılandı. */
+	UPROPERTY(BlueprintReadOnly, Category = "Mahzen|KapiAcici")
+	int32 TakilmaSayisi = 0;
+
+	/** Ölçüm: en son açılan kapı. */
+	UPROPERTY(BlueprintReadOnly, Category = "Mahzen|KapiAcici")
+	FString SonKapi;
+
+	/** Ölçüm: şu an takılmış mı. */
+	UPROPERTY(BlueprintReadOnly, Category = "Mahzen|KapiAcici")
+	bool bTakildi = false;
+
+	/**
+	 * Takılma kurtarması: yakında açılacak kapı yokken bu kadar saniye
+	 * ilerlemezse kızın gezinti çıpası sıfırlanır (BP'deki `GezintiSayaci`
+	 * eşiğin üstüne çekiliyor, böylece bir sonraki karar yeni bir hedef seçer).
+	 * BP'nin kendi `SikismaSayaci` sayacı artıyordu ama hiçbir şey yapmıyordu.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mahzen|KapiAcici")
+	bool bKurtarmaAcik = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mahzen|KapiAcici")
+	float KurtarmaSuresi = 6.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mahzen|KapiAcici")
+	int32 KurtarmaSayisi = 0;
+
+private:
+	void KapilariTopla();
+	bool KapiyiAc(AActor* Kapi);
+
+	TArray&lt;TWeakObjectPtr&lt;AActor&gt;&gt; Kapilar;
+	float Sayac = 0.f;
+	FVector OlcumKonumu = FVector::ZeroVector;
+	float DurgunlukSuresi = 0.f;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KapiAcici.cpp.html">Önceki: KapiAcici.cpp</a><a href="KapiGrafi.cpp.html">Sonraki: KapiGrafi.cpp</a></div></main></body></html>

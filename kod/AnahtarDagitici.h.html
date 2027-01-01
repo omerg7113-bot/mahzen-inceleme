@@ -1,0 +1,155 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>AnahtarDagitici.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="AnahtarDagitici.cpp.html">Önceki: AnahtarDagitici.cpp</a><a href="Asansor.cpp.html">Sonraki: Asansor.cpp</a></div><h1>AnahtarDagitici.h <small>155 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "AnahtarDagitici.generated.h"
+
+/** Haritadaki odalar. Sıra önemsiz; graf aşağıda kurulur. */
+UENUM(BlueprintType)
+enum class EMahzenOda : uint8
+{
+	Koridor     UMETA(DisplayName = "Koridor"),
+	CocukOdasi  UMETA(DisplayName = "Çocuk Odası"),
+	YatakOdasi  UMETA(DisplayName = "Yatak Odası"),
+	Ofis        UMETA(DisplayName = "Ofis"),
+	Lavabo      UMETA(DisplayName = "Lavabo"),
+	Merdiven    UMETA(DisplayName = "Merdiven"),
+	Mutfak      UMETA(DisplayName = "Mutfak"),
+	Tapinak     UMETA(DisplayName = "Tapınak"),
+	Kutuphane   UMETA(DisplayName = "Kütüphane"),
+	Salon       UMETA(DisplayName = "Salon"),
+	Depo        UMETA(DisplayName = "Depo"),
+	ODA_SAYISI  UMETA(Hidden)
+};
+
+/**
+ * Oda anahtarlarını SOFTLOCK ÜRETMEYECEK şekilde rastgele dağıtır.
+ *
+ * Neden gerekli: mevcut sistemde oda anahtarları `AnahtarKatman|2` (1. kat) ve
+ * `|3` (2. kat) gruplarına doğuyor; bu gruplar X 608..2527, Y 874..3567 ile
+ * KATIN TAMAMINI kapsıyor, yani kilitli odaların içini de. Dolayısıyla
+ * "depo anahtarı salonda, salon anahtarı depoda" durumu üretilebiliyor ve
+ * oyun bitirilemez hale geliyor.
+ *
+ * Çözüm: anahtarlar yalnızca KİMLİĞİ BİLİNEN bölgelere konur — serbest alan
+ * (`AnahtarKatman|1`, giriş/koridor) ve 20 odaya özel grup (`|101..|120`).
+ * Yerleştirme sırası "ileri erişilebilirlik" kuralını izler:
+ *
+ *   Her anahtar, YALNIZCA o ana kadar yerleştirilmiş anahtarlarla ulaşılabilen
+ *   bir bölgeye konur.
+ *
+ * Bu bir değişmez (invariant): oyuncu anahtarları yerleştirme sırasıyla
+ * toplayabilir, dolayısıyla zincir hiçbir noktada kopmaz. Kilitlenme
+ * matematiksel olarak imkânsız hale gelir; rastgelelik korunur.
+ *
+ * Çalışma anı: `PostInitializeComponents`. Unreal önce TÜM aktörlerin
+ * PostInitializeComponents'ini çağırıp BeginPlay'leri sonra dağıttığı için,
+ * `bm_key` kendi ışınlanmasını yapmadan önce `KatmanNo`'su yazılmış olur.
+ * Böylece Blueprint'e dokunmaya ve BeginPlay sırasına bel bağlamaya gerek kalmaz.
+ */
+UCLASS()
+class MYPROJECT2_API AAnahtarDagitici : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AAnahtarDagitici();
+
+	/** Kapatılırsa dağıtım hiç çalışmaz, anahtarlar editördeki KatmanNo'suyla doğar. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mahzen|Dagitim")
+	bool bEtkin = true;
+
+	/**
+	 * 0 = her oyunda farklı. Sıfırdan farklıysa sabit tohum: aynı dağılım
+	 * tekrar üretilir (hata ayıklama ve "şu dağılımı bir daha oynat" için).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mahzen|Dagitim")
+	int32 Tohum = 0;
+
+	/** Serbest alan (giriş + koridor) anahtar noktalarının katman numarası. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mahzen|Dagitim")
+	int32 SerbestKatman = 1;
+
+	/** 1. kat oda gruplarının başlangıcı: 101..110 sırası OdaSirasi ile eşleşir. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mahzen|Dagitim")
+	int32 Kat1GrupBaslangic = 101;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mahzen|Dagitim")
+	int32 Kat2GrupBaslangic = 111;
+
+	/**
+	 * Bir oda grubunda bu kadar nokta boş kalmadıysa oraya oda anahtarı koyma.
+	 * Kasa anahtarları aynı gruplardan nokta tükettiği için pay bırakıyoruz
+	 * (bazı gruplarda yalnızca 3 nokta var).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mahzen|Dagitim")
+	int32 GrupYedekPayi = 1;
+
+	/** Logda dağılımı yazdır. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mahzen|Dagitim")
+	bool bLogla = true;
+
+	/** Dağıtımı elle tetikle (editörde test için). Normalde otomatik çalışır. */
+	UFUNCTION(BlueprintCallable, Category = "Mahzen|Dagitim")
+	void Dagit();
+
+	/**
+	 * Mühürleri ve anahtarları yeni rastgele tohumlarla baştan dağıtır ve yerleştirir.
+	 * UMahzenHaritaAltSistemi, ızgara taramasında dağıtımın çözülemez çıktığını görürse
+	 * çözülebilir bir dağıtım bulana kadar bunu tekrar çağırır.
+	 */
+	void YenidenDagit();
+
+	/**
+	 * Oyun SIRASINDA (ölen/çıkan oyuncunun eşyaları için): şu an kapısı kilitli ya da mühürlü
+	 * OLMAYAN bölgelerden (serbest alan + kilidi açılmış, mühürlenmemiş odalar) rastgele bir
+	 * anahtar noktası verir. 2. kat yalnız iki merdiven odası da açıksa dahil edilir.
+	 * Kapı durumu `bp_kapı`dan (`gerekenanahtar`, `bKilidiAcildi`, `bMuhurlenmis`) okunur.
+	 */
+	static bool RastgeleAcikNokta(UWorld* Dunya, FVector&amp; OutKonum);
+
+	/** Aynı, ama `Dolu` listesindeki konumların 40 cm (XY) yakınındaki noktalar atlanır (üst üste anahtar olmasın). */
+	static bool RastgeleAcikNokta(UWorld* Dunya, FVector&amp; OutKonum, const TArray&lt;FVector&gt;&amp; Dolu);
+
+	/**
+	 * 15.12: sarf eşyalarını oyuncu sayısına (N) göre üretip yerleştirir: çakmak 2N, çakmak gazı N+3, fener pili 5N, panzehir 3N.
+	 * Eşyalar bm_key sınıfından doğar (alma/bırakma/envanter sistemi aynı kalsın) ve anahtarlarla AYNI yerleştirme yolundan geçer
+	 * (çekmece/dolap içi, mobilya üstü). Çakmak ve gaz yalnız anahtarsız erişilebilir bölgelere gider (oyun bitirilebilsin).
+	 * Yalnız sunucuda, oyun başına bir kez çağrılır.
+	 */
+	void SarfEsyalariDagit(int32 OyuncuSayisi);
+
+	/** Adı sarf eşyasına uyan bm_key'in mesh/ölçek/malzemesini ayarlar (her makinede çağrılır). Sarf eşyası değilse false. */
+	static bool SarfEsyaGorunumuUygula(AActor* Esya);
+
+	/** Oda adlarının anahtar/mühür metinlerindeki karşılığı. 101..110 sırası. */
+	static const TCHAR* OdaAnahtarParcasi(EMahzenOda Oda);
+
+	/** "1. Kat ofis anahtarı" gibi bir addan (kat, oda) çıkarır. */
+	static bool AdiCozumle(const FString&amp; Ad, int32&amp; OutKat, EMahzenOda&amp; OutOda);
+
+	/** Dağıtımda bu anahtarın/mührün (anahtarısmı) bırakıldığı dünya konumu; envanter "hangi odadan toplandı" için kullanır. */
+	static bool EsyaKonumu(const FString&amp; Ad, FVector&amp; OutKonum);
+
+	/** Anahtar hâlâ dağıtımda konduğu çekmecenin / dolap kapağının içindeyse o parçayı döner (yoksa nullptr). Parça kapalıyken alınamasın, açılınca alınabilsin diye. */
+	static AActor* AnahtarKabi(const AActor* Anahtar);
+
+protected:
+	virtual void PostInitializeComponents() override;
+
+private:
+	/**
+	 * 20 mührü (neckale) kasa yuvalarının arasında rastgele yer değiştirir (Fisher-Yates). Eski
+	 * BP_MuhurKaristirici her makinede ayrı isim takası yapıyordu; burada konum takası yapılır ve
+	 * AEsyaEsitleyici sunucudaki yerleşimi herkese yayar. Eski karıştırıcı etkisizleştirilir.
+	 */
+	void MuhurlariKaristir(FRandomStream&amp; Rastgele);
+
+	/**
+	 * Bütün anahtarları (bm_key, KatmanNo &gt; 0) kendi grubunun hedef noktalarına C++ ile koyar ve
+	 * KatmanNo'yu 0 yapar; böylece bm_key'in kendi BeginPlay ışınlanması çalışmaz. Eski BP zemini
+	 * uzun bir ışınla arıyordu: çoğu odada gerçek zemini bulamayıp anahtarı zeminin ALTINA (z≈101)
+	 * ya da kat arasına (z≈394) düşürüyordu. Burada kısa (30 üstü / 60 altı) karmaşık ışın kullanılır.
+	 */
+	void AnahtarlariYerlestir(FRandomStream&amp; Rastgele, bool bYalnizYeniler = false);
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="AnahtarDagitici.cpp.html">Önceki: AnahtarDagitici.cpp</a><a href="Asansor.cpp.html">Sonraki: Asansor.cpp</a></div></main></body></html>

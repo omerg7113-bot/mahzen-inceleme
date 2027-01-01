@@ -1,0 +1,118 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>DegiskenYansitici.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="CoopTest.cpp.html">Önceki: CoopTest.cpp</a><a href="DegiskenYansitici.h.html">Sonraki: DegiskenYansitici.h</a></div><h1>DegiskenYansitici.cpp <small>118 satır</small></h1><pre>#include "DegiskenYansitici.h"
+
+#include "GameFramework/Actor.h"
+#include "Net/UnrealNetwork.h"
+#include "UObject/UnrealType.h"
+
+namespace
+{
+	// Değişken kayıtlarını ayıran kontrol karakteri (değer metinlerinde geçmez).
+	const TCHAR KayitAyirac = 0x1E;
+}
+
+UDegiskenYansitici::UDegiskenYansitici()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.TickInterval = 0.2f;
+	SetIsReplicatedByDefault(true);
+}
+
+void UDegiskenYansitici::GetLifetimeReplicatedProps(TArray&lt;FLifetimeProperty&gt;&amp; OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(UDegiskenYansitici, Durum);
+	DOREPLIFETIME_CONDITION(UDegiskenYansitici, DurumSahip, COND_OwnerOnly);
+}
+
+void UDegiskenYansitici::BeginPlay()
+{
+	Super::BeginPlay();
+	PrimaryComponentTick.TickInterval = GuncellemeAraligiSn;
+}
+
+FString UDegiskenYansitici::Topla() const
+{
+	const AActor* Sahip = GetOwner();
+	FString Sonuc;
+	if (!Sahip)
+	{
+		return Sonuc;
+	}
+
+	for (const FName&amp; Ad : Degiskenler)
+	{
+		const FProperty* P = Sahip-&gt;GetClass()-&gt;FindPropertyByName(Ad);
+		if (!P)
+		{
+			continue;
+		}
+
+		FString Deger;
+		P-&gt;ExportText_InContainer(0, Deger, Sahip, Sahip, const_cast&lt;AActor*&gt;(Sahip), PPF_None);
+
+		Sonuc += Ad.ToString();
+		Sonuc += TEXT("=");
+		Sonuc += Deger;
+		Sonuc.AppendChar(KayitAyirac);
+	}
+	return Sonuc;
+}
+
+void UDegiskenYansitici::Uygula(const FString&amp; Metin)
+{
+	AActor* Sahip = GetOwner();
+	if (!Sahip || Sahip-&gt;HasAuthority())
+	{
+		return;
+	}
+
+	TArray&lt;FString&gt; Kayitlar;
+	Metin.ParseIntoArray(Kayitlar, *FString::Chr(KayitAyirac), true);
+
+	for (const FString&amp; Kayit : Kayitlar)
+	{
+		int32 EsitIndeks = INDEX_NONE;
+		if (!Kayit.FindChar(TEXT('='), EsitIndeks))
+		{
+			continue;
+		}
+
+		const FName Ad(*Kayit.Left(EsitIndeks));
+		const FString Deger = Kayit.Mid(EsitIndeks + 1);
+
+		if (FProperty* P = Sahip-&gt;GetClass()-&gt;FindPropertyByName(Ad))
+		{
+			P-&gt;ImportText_InContainer(*Deger, Sahip, Sahip, PPF_None);
+		}
+	}
+}
+
+void UDegiskenYansitici::OnRep_Durum()
+{
+	Uygula(Durum);
+}
+
+void UDegiskenYansitici::OnRep_DurumSahip()
+{
+	Uygula(DurumSahip);
+}
+
+void UDegiskenYansitici::TickComponent(float DeltaSeconds, ELevelTick TickType,
+	FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaSeconds, TickType, ThisTickFunction);
+
+	const AActor* Sahip = GetOwner();
+	if (!Sahip || !Sahip-&gt;HasAuthority())
+	{
+		return;
+	}
+
+	const FString Yeni = Topla();
+	FString&amp; Hedef = bSadeceSahibine ? DurumSahip : Durum;
+	if (Yeni != Hedef)
+	{
+		Hedef = Yeni;
+	}
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="CoopTest.cpp.html">Önceki: CoopTest.cpp</a><a href="DegiskenYansitici.h.html">Sonraki: DegiskenYansitici.h</a></div></main></body></html>

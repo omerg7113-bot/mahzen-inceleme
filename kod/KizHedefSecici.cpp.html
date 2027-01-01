@@ -1,0 +1,1247 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KizHedefSecici.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KizAnimInstance.h.html">Önceki: KizAnimInstance.h</a><a href="KizHedefSecici.h.html">Sonraki: KizHedefSecici.h</a></div><h1>KizHedefSecici.cpp <small>1247 satır</small></h1><pre>#include "KizHedefSecici.h"
+
+#include "Components/SpotLightComponent.h"
+#include "Engine/World.h"
+#include "FenerPili.h"
+#include "AIController.h"
+#include "EtkilesimSunucu.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "UObject/UnrealType.h"
+#include "NavigationPath.h"
+#include "NavigationSystem.h"
+
+namespace
+{
+	constexpr int32 EnFazlaAday = 32;
+
+	// Yol bulunamazsa (kapalı kapı, kısmi yol) düz mesafeyi bu katsayıyla büyütüp tahmin ederiz.
+	constexpr float YolYokDolambacKatsayisi = 1.5f;
+
+	// Kapı menteşesi gibi navmesh dışı noktaları yola oturtmak için (kapı sesi ortalama 52 cm dışarıda).
+	const FVector NavOturtmaGenisligi(200.f, 200.f, 150.f);
+}
+
+UKizHedefSecici::UKizHedefSecici()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+
+	TurAyarlari.SetNum(5);
+	auto Ayarla = [this](EKizOlay T, float Carpan, float Menzil, bool bKat, float Omur)
+	{
+		FKizTurAyari&amp; A = TurAyarlari[static_cast&lt;int32&gt;(T)];
+		A.Carpan = Carpan;
+		A.Menzil = Menzil;
+		A.bKatlarArasi = bKat;
+		A.OmurSn = Omur;
+	};
+
+	// Çarpanlar ve menziller kullanıcının karşılaştırma panolarından çıkarıldı.
+	Ayarla(EKizOlay::Yok, 0.f, 0.f, false, 1.f);
+	// Katlar arası duyulma moda bağlı (bModKatlarArasi): Takipçi kendi katı, Agresif iki kat.
+	// Menziller (cm, yürüme yolu): pano metresi × 75 cm. Harita ölçümüne göre (220 nokta, iki kat) bu ölçekte
+	// Takipçi ≈ %27, Agresif (menzil ×AgresifMenzilCarpani) ≈ %53 kapsama verir. Pano: eşya 18, kapı 25, mühür 32, fener 40 m.
+	Ayarla(EKizOlay::Esya, 1.00f, 1350.f, true, 16.f);
+	Ayarla(EKizOlay::Kapi, 1.20f, 1875.f, true, 16.f);
+	Ayarla(EKizOlay::Muhur, 1.45f, 2400.f, true, 16.f);
+	Ayarla(EKizOlay::Fener, 1.55f, 3000.f, false, 4.f);
+}
+
+bool UKizHedefSecici::KizBoolOku(const TCHAR* Ad) const
+{
+	if (const AActor* Kiz = GetOwner())
+	{
+		if (const FBoolProperty* P = CastField&lt;FBoolProperty&gt;(Kiz-&gt;GetClass()-&gt;FindPropertyByName(Ad)))
+		{
+			return P-&gt;GetPropertyValue_InContainer(Kiz);
+		}
+	}
+	return false;
+}
+
+bool UKizHedefSecici::TetikHedefiOku(FVector&amp; Konum) const
+{
+	const AActor* Kiz = GetOwner();
+	if (!Kiz || !KizBoolOku(TEXT("TetikVar")))
+	{
+		return false;
+	}
+	if (const FStructProperty* P = CastField&lt;FStructProperty&gt;(Kiz-&gt;GetClass()-&gt;FindPropertyByName(TEXT("TetikKonum"))))
+	{
+		if (P-&gt;Struct == TBaseStructure&lt;FVector&gt;::Get())
+		{
+			Konum = *P-&gt;ContainerPtrToValuePtr&lt;FVector&gt;(Kiz);
+			return !Konum.IsNearlyZero();
+		}
+	}
+	return false;
+}
+
+bool UKizHedefSecici::TetikBeklemede(double Simdi) const
+{
+	const AActor* Kiz = GetOwner();
+	if (!Kiz || !KizBoolOku(TEXT("TetikVar")))
+	{
+		return false;      // yürümüyor: BP yeni hedefi hemen kabul eder
+	}
+	auto SayiOku = [Kiz](const TCHAR* Ad, double&amp; Deger) -&gt; bool
+	{
+		if (const FNumericProperty* P = CastField&lt;FNumericProperty&gt;(Kiz-&gt;GetClass()-&gt;FindPropertyByName(Ad)))
+		{
+			if (const void* Ptr = P-&gt;ContainerPtrToValuePtr&lt;void&gt;(Kiz))
+			{
+				Deger = P-&gt;IsFloatingPoint() ? P-&gt;GetFloatingPointPropertyValue(Ptr) : static_cast&lt;double&gt;(P-&gt;GetSignedIntPropertyValue(Ptr));
+				return true;
+			}
+		}
+		return false;
+	};
+	double TetikZamani = 0.0, Bekleme = 0.0;
+	if (!SayiOku(TEXT("TetikZamani"), TetikZamani) || !SayiOku(TEXT("TetikBeklemeSuresi"), Bekleme))
+	{
+		return false;
+	}
+	return (Simdi - TetikZamani) &lt; (Bekleme + 0.35);
+}
+
+bool UKizHedefSecici::GecisAdayiBul(const FVector&amp; KizKonum, float MevcutYol, float Oran, const FKizAday* Haric, FKizAday&amp; Cikti)
+{
+	if (Oran &lt;= 0.f || MevcutYol &lt;= 0.f)
+	{
+		return false;
+	}
+
+	const int32 KizKat = KatIndeksi(KizKonum.Z);
+	UWorld* Dunya = GetWorld();
+	const double Simdi = Dunya ? Dunya-&gt;GetTimeSeconds() : 0.0;
+	const float Sinir = MevcutYol * Oran;
+
+	float EnIyiDeger = TNumericLimits&lt;float&gt;::Max();
+	int32 EnIyiIndeks = INDEX_NONE;
+	for (int32 i = 0; i &lt; Adaylar.Num(); ++i)
+	{
+		FKizAday&amp; A = Adaylar[i];
+		const FKizTurAyari* Ay = Ayar(A.Tur);
+		if (A.Tur == EKizOlay::Fener || !Ay || Ay-&gt;Carpan &lt;= 0.f || (Haric &amp;&amp; AyniAdayMi(A, *Haric)))
+		{
+			continue;
+		}
+		if (!(bModKatlarArasi &amp;&amp; Ay-&gt;bKatlarArasi) &amp;&amp; KatIndeksi(A.OlayKonumu.Z) != KizKat)
+		{
+			continue;
+		}
+		const float Menzil = EtkinMenzil(Ay);
+		if (FVector::Dist(KizKonum, A.OlayKonumu) &gt;= Sinir)      // yol düz mesafeden kısa olamaz: ucuz eleme
+		{
+			continue;
+		}
+		A.YolUzunlugu = YolUzunluguHesapla(KizKonum, A.OlayKonumu);
+		if (A.YolUzunlugu &gt;= Sinir || (Menzil &gt; 0.f &amp;&amp; A.YolUzunlugu &gt; Menzil))
+		{
+			continue;
+		}
+		A.EtkinMesafe = EtkinMesafeHesapla(A, A.YolUzunlugu, GrupCarpani(A) * AlismaCarpani(A, Simdi));
+		if (A.EtkinMesafe &lt; EnIyiDeger)
+		{
+			EnIyiDeger = A.EtkinMesafe;
+			EnIyiIndeks = i;
+		}
+	}
+
+	if (EnIyiIndeks == INDEX_NONE)
+	{
+		return false;
+	}
+	Cikti = Adaylar[EnIyiIndeks];
+	return true;
+}
+
+float UKizHedefSecici::EtkinMenzil(const FKizTurAyari* Ay) const
+{
+	if (!Ay || Ay-&gt;Menzil &lt;= 0.f)
+	{
+		return 0.f;
+	}
+	return Ay-&gt;Menzil * (bModKatlarArasi ? AgresifMenzilCarpani : 1.f);
+}
+
+const FKizTurAyari* UKizHedefSecici::Ayar(EKizOlay Tur) const
+{
+	const int32 I = static_cast&lt;int32&gt;(Tur);
+	return TurAyarlari.IsValidIndex(I) ? &amp;TurAyarlari[I] : nullptr;
+}
+
+int32 UKizHedefSecici::KatIndeksi(float Z) const
+{
+	return FMath::FloorToInt((Z - KatTabanZ) / KatYuksekligi);
+}
+
+bool UKizHedefSecici::AyniAdayMi(const FKizAday&amp; A, const FKizAday&amp; B) const
+{
+	if (A.Tur != B.Tur)
+	{
+		return false;
+	}
+	if ((A.Kaynak.IsValid() || B.Kaynak.IsValid()) &amp;&amp; A.Kaynak != B.Kaynak)
+	{
+		return false;
+	}
+	return FVector::DistSquared(A.OlayKonumu, B.OlayKonumu) &lt; FMath::Square(50.f);
+}
+
+float UKizHedefSecici::PilCarpani(float PilOrani) const
+{
+	const float Bos = 1.f - FMath::Clamp(PilOrani, 0.f, 1.f);
+	return 1.f + PilKatsayisi * FMath::Pow(Bos, PilUssu);
+}
+
+float UKizHedefSecici::GrupCarpani(const FKizAday&amp; Aday) const
+{
+	UWorld* Dunya = GetWorld();
+	if (!Dunya)
+	{
+		return 1.f;
+	}
+
+	int32 Ek = 0;
+	for (FConstPlayerControllerIterator It = Dunya-&gt;GetPlayerControllerIterator(); It; ++It)
+	{
+		const APlayerController* PC = It-&gt;Get();
+		const APawn* Oyuncu = PC ? PC-&gt;GetPawn() : nullptr;
+		if (!Oyuncu || Oyuncu == Aday.Kaynak.Get())
+		{
+			continue;
+		}
+		if (FVector::DistSquared(Oyuncu-&gt;GetActorLocation(), Aday.OlayKonumu) &lt;= FMath::Square(GrupYaricapCm))
+		{
+			++Ek;
+		}
+	}
+
+	return 1.f + FMath::Min(GrupBonusOyuncuBasina * Ek, GrupBonusEnFazla);
+}
+
+float UKizHedefSecici::AlismaCarpani(const FKizAday&amp; Aday, double Simdi) const
+{
+	if (Aday.Tur == EKizOlay::Fener)
+	{
+		return 1.f;
+	}
+
+	for (const FAlismaKayit&amp; K : AlismaKayitlari)
+	{
+		if (K.Kaynak == Aday.Kaynak &amp;&amp; Simdi - K.Son &lt;= AlismaSifirlamaSn
+			&amp;&amp; FVector::DistSquared(K.Konum, Aday.OlayKonumu) &lt;= FMath::Square(AlismaYaricapCm))
+		{
+			return FMath::Max(AlismaEnAzCarpan, 1.f - AlismaCezasiGidisBasina * K.Sayi);
+		}
+	}
+	return 1.f;
+}
+
+float UKizHedefSecici::EtkinMesafeHesapla(const FKizAday&amp; Aday, float YolCm, float GrupC) const
+{
+	const FKizTurAyari* Ay = Ayar(Aday.Tur);
+	const float TurC = Ay ? Ay-&gt;Carpan : 1.f;
+	const float FenerC = Aday.bFenerAcik ? 1.f : FenerKapaliCarpani;
+	const float Payda = FMath::Max(TurC * PilCarpani(Aday.PilOrani) * FenerC * GrupC, KINDA_SMALL_NUMBER);
+	return FMath::Max(YolCm, EnAzMesafeCm) / Payda;
+}
+
+float UKizHedefSecici::YolUzunluguHesapla(const FVector&amp; Baslangic, const FVector&amp; Hedef) const
+{
+	const float Duz = FVector::Dist(Baslangic, Hedef);
+
+	UWorld* Dunya = GetWorld();
+	UNavigationSystemV1* Nav = Dunya ? FNavigationSystem::GetCurrent&lt;UNavigationSystemV1&gt;(Dunya) : nullptr;
+	if (!Nav)
+	{
+		return Duz * YolYokDolambacKatsayisi;
+	}
+
+	FVector Bitis = Hedef;
+	FNavLocation Oturtulan;
+	if (Nav-&gt;ProjectPointToNavigation(Hedef, Oturtulan, NavOturtmaGenisligi))
+	{
+		Bitis = Oturtulan.Location;
+	}
+
+	const UNavigationPath* Yol = UNavigationSystemV1::FindPathToLocationSynchronously(
+		Dunya, Baslangic, Bitis, GetOwner());
+
+	// Geçersiz yolda GetPathLength -1 döner; kısmi yol da hedefe varılamayacağı anlamına gelir.
+	if (Yol &amp;&amp; Yol-&gt;IsValid() &amp;&amp; !Yol-&gt;IsPartial())
+	{
+		const float Uzunluk = Yol-&gt;GetPathLength();
+		if (Uzunluk &gt;= 0.f)
+		{
+			return Uzunluk;
+		}
+	}
+
+	return Duz * YolYokDolambacKatsayisi;
+}
+
+void UKizHedefSecici::PilBilgisiOku(const AActor* Kaynak, float&amp; PilOrani, bool&amp; bFenerAcik) const
+{
+	PilOrani = 1.f;
+	bFenerAcik = true;
+
+	if (!Kaynak)
+	{
+		return;
+	}
+
+	const UFenerPili* Pil = Kaynak-&gt;FindComponentByClass&lt;UFenerPili&gt;();
+	if (!Pil)
+	{
+		return;
+	}
+
+	PilOrani = Pil-&gt;KalanYuzde();
+	bFenerAcik = Pil-&gt;FenerAcikMi() &amp;&amp; PilOrani &gt; 0.f;
+}
+
+FVector UKizHedefSecici::FenerAdimHedefi(const FVector&amp; KizKonum, const FVector&amp; KaynakKonum) const
+{
+	UWorld* Dunya = GetWorld();
+
+	// Önce yürüme yolunda FenerAdimCm kadar ilerle; yol yoksa kaynağa doğru düz çizgide ilerle.
+	if (Dunya)
+	{
+		const UNavigationPath* Yol = UNavigationSystemV1::FindPathToLocationSynchronously(
+			Dunya, KizKonum, KaynakKonum, GetOwner());
+		if (Yol &amp;&amp; Yol-&gt;IsValid() &amp;&amp; Yol-&gt;PathPoints.Num() &gt;= 2)
+		{
+			float Kalan = FenerAdimCm;
+			for (int32 i = 1; i &lt; Yol-&gt;PathPoints.Num(); ++i)
+			{
+				const float Parca = FVector::Dist(Yol-&gt;PathPoints[i - 1], Yol-&gt;PathPoints[i]);
+				if (Parca &gt;= Kalan &amp;&amp; Parca &gt; KINDA_SMALL_NUMBER)
+				{
+					return FMath::Lerp(Yol-&gt;PathPoints[i - 1], Yol-&gt;PathPoints[i], Kalan / Parca);
+				}
+				Kalan -= Parca;
+			}
+			return Yol-&gt;PathPoints.Last();
+		}
+	}
+
+	FVector Hedef = KizKonum + (KaynakKonum - KizKonum).GetSafeNormal2D() * FenerAdimCm;
+	UNavigationSystemV1* Nav = Dunya ? FNavigationSystem::GetCurrent&lt;UNavigationSystemV1&gt;(Dunya) : nullptr;
+	FNavLocation Oturtulan;
+	if (Nav &amp;&amp; Nav-&gt;ProjectPointToNavigation(Hedef, Oturtulan, NavOturtmaGenisligi))
+	{
+		Hedef = Oturtulan.Location;
+	}
+	return Hedef;
+}
+
+void UKizHedefSecici::OlayBildir(EKizOlay Tur, FVector Konum, AActor* Kaynak)
+{
+	AActor* Sahip = GetOwner();
+	UWorld* Dunya = GetWorld();
+	if (bLogla &amp;&amp; Sahip &amp;&amp; Dunya &amp;&amp; Sahip-&gt;HasAuthority())
+	{
+		UE_LOG(LogTemp, Log, TEXT("KizHedefSecici: OlayBildir tur=%d kaynak=%s konum=(%.0f,%.0f,%.0f) modDinler=%d katlarArasi=%d"),
+			static_cast&lt;int32&gt;(Tur), Kaynak ? *Kaynak-&gt;GetName() : TEXT("-"), Konum.X, Konum.Y, Konum.Z,
+			bModDinler ? 1 : 0, bModKatlarArasi ? 1 : 0);
+	}
+	if (Sahip &amp;&amp; Dunya &amp;&amp; Sahip-&gt;HasAuthority())
+	{
+		++OlaySayisi;
+		SonOlayZamani = Dunya-&gt;GetTimeSeconds();
+	}
+	if (!Sahip || !Dunya || !Sahip-&gt;HasAuthority() || !bModDinler)
+	{
+		return;
+	}
+
+	// Fener içeriden algılanır; Yok olay değildir.
+	if (Tur != EKizOlay::Esya &amp;&amp; Tur != EKizOlay::Kapi &amp;&amp; Tur != EKizOlay::Muhur)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("KizHedefSecici: OlayBildir yalniz Esya/Kapi/Muhur kabul eder."));
+		return;
+	}
+
+	if (const APawn* KaynakPawn = Cast&lt;APawn&gt;(Kaynak))
+	{
+		if (OlenOyuncular.Contains(const_cast&lt;APawn*&gt;(KaynakPawn)))
+		{
+			return;
+		}
+	}
+
+	const FKizTurAyari* Ay = Ayar(Tur);
+	if (!Ay || Ay-&gt;Carpan &lt;= 0.f)
+	{
+		return;
+	}
+
+	FKizAday Yeni;
+	Yeni.Tur = Tur;
+	Yeni.Konum = Konum;
+	Yeni.OlayKonumu = Konum;
+	Yeni.Kaynak = Kaynak;
+	PilBilgisiOku(Kaynak, Yeni.PilOrani, Yeni.bFenerAcik);
+	Yeni.DogusZamani = Dunya-&gt;GetTimeSeconds();
+	Yeni.OmurSn = Ay-&gt;OmurSn;
+
+	for (FKizAday&amp; Var : Adaylar)
+	{
+		if (AyniAdayMi(Var, Yeni))
+		{
+			// Seçilmiş ve yürünen hedefin süresini yenilemeyiz; yalnız bekleyen aday tazelenir.
+			if (!AyniAdayMi(Var, EnIyi))
+			{
+				Var = Yeni;
+			}
+			return;
+		}
+	}
+
+	if (Adaylar.Num() &gt;= EnFazlaAday)
+	{
+		Adaylar.RemoveAt(0);
+	}
+	Adaylar.Add(Yeni);
+}
+
+ACharacter* UKizHedefSecici::HedefOyuncu() const
+{
+	if (ACharacter* H = HedefKarakter.Get())
+	{
+		return H;
+	}
+	return UGameplayStatics::GetPlayerCharacter(this, 0);
+}
+
+APlayerController* UKizHedefSecici::HedefKontrolcu() const
+{
+	const ACharacter* H = HedefOyuncu();
+	if (H)
+	{
+		if (APlayerController* PC = Cast&lt;APlayerController&gt;(H-&gt;GetController()))
+		{
+			return PC;
+		}
+	}
+	return UGameplayStatics::GetPlayerController(this, 0);
+}
+
+APlayerCameraManager* UKizHedefSecici::HedefKamera() const
+{
+	const APlayerController* PC = HedefKontrolcu();
+	return PC ? PC-&gt;PlayerCameraManager : nullptr;
+}
+
+void UKizHedefSecici::OyuncuOlduIsaretle(APawn* Oyuncu, bool bOlu)
+{
+	if (!Oyuncu)
+	{
+		return;
+	}
+	if (bOlu)
+	{
+		OlenOyuncular.Add(Oyuncu);
+		if (HedefKarakter.Get() == Oyuncu)
+		{
+			HedefKarakter.Reset();
+		}
+		// Ölenin bekleyen olayları artık anlamsız.
+		Adaylar.RemoveAll([Oyuncu](const FKizAday&amp; A) { return A.Kaynak.Get() == Oyuncu; });
+		if (EnIyi.Kaynak.Get() == Oyuncu)
+		{
+			SecimiGuncelle(FKizAday());
+		}
+	}
+	else
+	{
+		OlenOyuncular.Remove(Oyuncu);
+	}
+}
+
+bool UKizHedefSecici::OyuncuOlduMu(const APawn* Oyuncu) const
+{
+	return Oyuncu &amp;&amp; OlenOyuncular.Contains(const_cast&lt;APawn*&gt;(Oyuncu));
+}
+
+void UKizHedefSecici::FenerTepkisiniBaslat(const FKizAday&amp; Fener)
+{
+	AActor* Kiz = GetOwner();
+	if (!Kiz || bTakipte || FenerDonmeSuresiSn &lt;= 0.f || !Fener.Kaynak.IsValid())
+	{
+		return;
+	}
+
+	DonmeKaynak = Fener.Kaynak;
+	DonmeKalan = FenerDonmeSuresiSn;
+
+	// Yürüdüğü yolu keser: kızın Blueprint'i boşta sayıp seçilen fener hedefini kendisi alsın.
+	if (const APawn* Peyk = Cast&lt;APawn&gt;(Kiz))
+	{
+		if (AAIController* AI = Cast&lt;AAIController&gt;(Peyk-&gt;GetController()))
+		{
+			AI-&gt;StopMovement();
+		}
+	}
+	if (const FBoolProperty* P = CastField&lt;FBoolProperty&gt;(Kiz-&gt;GetClass()-&gt;FindPropertyByName(TEXT("TetikVar"))))
+	{
+		P-&gt;SetPropertyValue_InContainer(Kiz, false);
+	}
+}
+
+void UKizHedefSecici::FenerDonusunuYurut(float DeltaSeconds)
+{
+	if (DonmeKalan &lt;= 0.f)
+	{
+		return;
+	}
+
+	AActor* Kiz = GetOwner();
+	const AActor* Kaynak = DonmeKaynak.Get();
+	if (!Kiz || !Kaynak || bTakipte)
+	{
+		DonmeKalan = 0.f;
+		return;
+	}
+
+	FVector Yon = Kaynak-&gt;GetActorLocation() - Kiz-&gt;GetActorLocation();
+	Yon.Z = 0.f;
+	if (!Yon.IsNearlyZero())
+	{
+		const FRotator Simdiki = Kiz-&gt;GetActorRotation();
+		const FRotator Hedef(Simdiki.Pitch, Yon.Rotation().Yaw, Simdiki.Roll);
+		Kiz-&gt;SetActorRotation(FMath::RInterpConstantTo(Simdiki, Hedef, DeltaSeconds, FenerDonmeHiziDerece));
+	}
+
+	if (const APawn* Peyk = Cast&lt;APawn&gt;(Kiz))
+	{
+		if (AAIController* AI = Cast&lt;AAIController&gt;(Peyk-&gt;GetController()))
+		{
+			AI-&gt;StopMovement();
+		}
+	}
+	DonmeKalan -= DeltaSeconds;
+}
+
+bool UKizHedefSecici::OyuncuGorunuyorMu(const APawn* Oyuncu, FVector&amp; OutGozKonumu) const
+{
+	const AActor* Kiz = GetOwner();
+	UWorld* Dunya = GetWorld();
+	if (!Kiz || !Oyuncu || !Dunya)
+	{
+		return false;
+	}
+
+	OutGozKonumu = Oyuncu-&gt;GetPawnViewLocation();
+	const FVector KizGoz = Kiz-&gt;GetActorLocation() + FVector(0.f, 0.f, 60.f);
+	const FVector Yon = OutGozKonumu - KizGoz;
+	const float Mesafe = Yon.Size();
+	if (Mesafe &lt; 1.f || Mesafe &gt; GorusMesafeCm)
+	{
+		return false;
+	}
+
+	const float Kosinus = FVector::DotProduct(Kiz-&gt;GetActorForwardVector(), Yon / Mesafe);
+	if (Kosinus &lt; FMath::Cos(FMath::DegreesToRadians(GorusYariAciDerece)))
+	{
+		return false;
+	}
+
+	FCollisionQueryParams Parametre(SCENE_QUERY_STAT(KizOyuncuGorus), false);
+	Parametre.AddIgnoredActor(Oyuncu);
+	Parametre.AddIgnoredActor(Kiz);
+	FHitResult Vurus;
+	return !Dunya-&gt;LineTraceSingleByChannel(Vurus, KizGoz, OutGozKonumu, ECC_Visibility, Parametre);
+}
+
+void UKizHedefSecici::HedefOyuncuGuncelle(double Simdi)
+{
+	UWorld* Dunya = GetWorld();
+	const AActor* Kiz = GetOwner();
+	if (!Dunya || !Kiz)
+	{
+		return;
+	}
+
+	struct FAdayOyuncu
+	{
+		ACharacter* Oyuncu;
+		float Mesafe;
+		float Pil;
+		bool bGorunuyor;
+	};
+	TArray&lt;FAdayOyuncu, TInlineAllocator&lt;4&gt;&gt; Liste;
+
+	for (FConstPlayerControllerIterator It = Dunya-&gt;GetPlayerControllerIterator(); It; ++It)
+	{
+		const APlayerController* PC = It-&gt;Get();
+		ACharacter* Oyuncu = PC ? Cast&lt;ACharacter&gt;(PC-&gt;GetPawn()) : nullptr;
+		if (!Oyuncu || OlenOyuncular.Contains(Oyuncu))
+		{
+			continue;
+		}
+
+		FAdayOyuncu A;
+		A.Oyuncu = Oyuncu;
+		A.Mesafe = FVector::Dist(Kiz-&gt;GetActorLocation(), Oyuncu-&gt;GetActorLocation());
+		A.Pil = 1.f;
+		bool bAcik = true;
+		PilBilgisiOku(Oyuncu, A.Pil, bAcik);
+		FVector Goz;
+		A.bGorunuyor = OyuncuGorunuyorMu(Oyuncu, Goz);
+		Liste.Add(A);
+	}
+
+	if (Liste.Num() == 0)
+	{
+		HedefKarakter.Reset();
+
+		// Yaşayan kalmadı ama oyuncular var: son yaşayan bağlantıyı kopardıysa (ölenler izliyordu)
+		// kimse OlumTamamlandi çağırmaz; oyun sonunu burada gönderiyoruz.
+		int32 ToplamOyuncu = 0;
+		for (FConstPlayerControllerIterator It = Dunya-&gt;GetPlayerControllerIterator(); It; ++It)
+		{
+			if (It-&gt;Get() &amp;&amp; It-&gt;Get()-&gt;GetPawn())
+			{
+				++ToplamOyuncu;
+			}
+		}
+		if (ToplamOyuncu &gt; 0 &amp;&amp; !bOyunSonuGonderildi &amp;&amp; Dunya-&gt;GetNetMode() != NM_Client)
+		{
+			bOyunSonuGonderildi = true;
+			UEtkilesimSunucu::HerkeseOyunSonu(Dunya, EOyunSonuTuru::Jumpscare, FString());
+		}
+		return;
+	}
+
+	// ÖLÜM MENZİLİ ÖNCELİĞİ: kızın Blueprint'indeki ölüm kontrolü (OlumKontrolBP) yalnızca
+	// HedefOyuncu() için çalışır. Biri ölüm mesafesine girdiyse hedef ona kilitlenir; yoksa
+	// iki oyunculu oturumda hedef diğer oyuncuya kayıp dibine giren kimse ölmüyordu.
+	{
+		auto KizSayiOku = [Kiz](const TCHAR* Ad, double Varsayilan) -&gt; double
+		{
+			if (const FNumericProperty* P = CastField&lt;FNumericProperty&gt;(Kiz-&gt;GetClass()-&gt;FindPropertyByName(Ad)))
+			{
+				if (const void* Deger = P-&gt;ContainerPtrToValuePtr&lt;void&gt;(Kiz))
+				{
+					return P-&gt;GetFloatingPointPropertyValue(Deger);
+				}
+			}
+			return Varsayilan;
+		};
+		const double OlumMesafe = KizSayiOku(TEXT("OlumMesafesiBP"), 0.0);
+		const double KonCos = KizSayiOku(TEXT("OyuncuGorusYariAciCos"), 0.79);
+
+		// TEŞHİS (paketli co-op'ta kızın öldürmemesi): ölüm menzilinin 3 katı içinde biri varsa saniyede bir yaz.
+		{
+			static double SonTeshis = 0.0;
+			const double Su = FPlatformTime::Seconds();
+			if (Su - SonTeshis &gt;= 1.0)
+			{
+				bool bYakin = false;
+				for (const FAdayOyuncu&amp; A : Liste) { bYakin |= (A.Mesafe &lt;= FMath::Max(OlumMesafe, 100.0) * 3.0); }
+				if (bYakin)
+				{
+					SonTeshis = Su;
+					FString Mod; if (const FStrProperty* S = CastField&lt;FStrProperty&gt;(Kiz-&gt;GetClass()-&gt;FindPropertyByName(TEXT("GuncelModAdi")))) { Mod = S-&gt;GetPropertyValue_InContainer(Kiz); }
+					const FBoolProperty* Bitti = CastField&lt;FBoolProperty&gt;(Kiz-&gt;GetClass()-&gt;FindPropertyByName(TEXT("OyunBittiMi")));
+					const int32 OyunBitti = Bitti ? (int32)Bitti-&gt;GetPropertyValue_InContainer(Kiz) : -1;
+					for (const FAdayOyuncu&amp; A : Liste)
+					{
+						const FVector Yon = (Kiz-&gt;GetActorLocation() + FVector(0.0, 0.0, 60.0) - A.Oyuncu-&gt;GetPawnViewLocation()).GetSafeNormal();
+						const double Cos = FVector::DotProduct(A.Oyuncu-&gt;GetViewRotation().Vector(), Yon);
+						UE_LOG(LogTemp, Log, TEXT("KizOlumTeshis: %s mesafe=%.0f olumMesafesi=%.0f cos=%.2f esik=%.2f mod=%s gizli=%d oyunBitti=%d hedef=%s"),
+							*A.Oyuncu-&gt;GetName(), A.Mesafe, OlumMesafe, Cos, KonCos, *Mod, Kiz-&gt;IsHidden() ? 1 : 0, OyunBitti,
+							HedefKarakter.IsValid() ? *HedefKarakter-&gt;GetName() : TEXT("yok"));
+					}
+				}
+			}
+		}
+
+		if (OlumMesafe &gt; 0.0)
+		{
+			const FAdayOyuncu* Kurban = nullptr;
+			bool bKurbanKonide = false;
+			for (const FAdayOyuncu&amp; A : Liste)
+			{
+				if (A.Mesafe &gt; OlumMesafe * 1.05)
+				{
+					continue;
+				}
+				const FVector Goz = A.Oyuncu-&gt;GetPawnViewLocation();
+				// Kızın aktör orijini kapsül merkezidir; göz hizası ~70 cm yukarıda olduğundan yakında
+				// yatay bakan oyuncu "konide değil" çıkıyordu. Üst gövde noktasına göre ölç (BP ile aynı +60).
+				const FVector Yon = (Kiz-&gt;GetActorLocation() + FVector(0.0, 0.0, 60.0) - Goz).GetSafeNormal();
+				const bool bKonide = FVector::DotProduct(A.Oyuncu-&gt;GetViewRotation().Vector(), Yon) &gt;= KonCos;
+				if (!Kurban || (bKonide &amp;&amp; !bKurbanKonide) || (bKonide == bKurbanKonide &amp;&amp; A.Mesafe &lt; Kurban-&gt;Mesafe))
+				{
+					Kurban = &amp;A;
+					bKurbanKonide = bKonide;
+				}
+			}
+			if (Kurban)
+			{
+				if (bLogla &amp;&amp; HedefKarakter.Get() != Kurban-&gt;Oyuncu)
+				{
+					UE_LOG(LogTemp, Log, TEXT("KizHedefSecici: olum menzili -&gt; hedef %s (%.0f cm, konide=%d)"),
+						*Kurban-&gt;Oyuncu-&gt;GetName(), Kurban-&gt;Mesafe, bKurbanKonide ? 1 : 0);
+				}
+				HedefKarakter = Kurban-&gt;Oyuncu;
+				return;
+			}
+		}
+	}
+
+	const FAdayOyuncu* Mevcut = nullptr;
+	for (const FAdayOyuncu&amp; A : Liste)
+	{
+		if (A.Oyuncu == HedefKarakter.Get())
+		{
+			Mevcut = &amp;A;
+			break;
+		}
+	}
+
+	// Görüşteki en yakın (eşitse pili düşük olan) aday.
+	const FAdayOyuncu* EnYakinGorunen = nullptr;
+	const FAdayOyuncu* EnYakin = nullptr;
+	for (const FAdayOyuncu&amp; A : Liste)
+	{
+		if (!EnYakin || A.Mesafe &lt; EnYakin-&gt;Mesafe)
+		{
+			EnYakin = &amp;A;
+		}
+		if (A.bGorunuyor
+			&amp;&amp; (!EnYakinGorunen || A.Mesafe &lt; EnYakinGorunen-&gt;Mesafe
+				|| (FMath::Abs(A.Mesafe - EnYakinGorunen-&gt;Mesafe) &lt; EsitMesafeFarkiCm &amp;&amp; A.Pil &lt; EnYakinGorunen-&gt;Pil)))
+		{
+			EnYakinGorunen = &amp;A;
+		}
+	}
+
+	const ACharacter* Onceki = HedefKarakter.Get();
+
+	// Sadakat yalnız yakın zamanda GERÇEKTEN görülmüş hedefe uygulanır. Kimse görüşte değilken "en yakın oyuncu"ya
+	// atanan hedef kovalanmıyordu; iki oyuncu birden görüşe girince ona sadık kalmak yakın olanı gözden kaçırıyordu.
+	const bool bMevcutSadik = Mevcut &amp;&amp; Mevcut-&gt;bGorunuyor &amp;&amp; (Simdi - HedefSonGorulme) &lt;= GorusSadakatPenceresiSn;
+
+	if (EnYakinGorunen)
+	{
+		if (!bMevcutSadik)
+		{
+			HedefKarakter = EnYakinGorunen-&gt;Oyuncu;
+		}
+		else if (EnYakinGorunen-&gt;Oyuncu != Mevcut-&gt;Oyuncu)
+		{
+			const bool bYakinlik = EnYakinGorunen-&gt;Mesafe &lt; Mevcut-&gt;Mesafe * HedefDegistirmeOrani;
+			const bool bEsitPil = FMath::Abs(EnYakinGorunen-&gt;Mesafe - Mevcut-&gt;Mesafe) &lt; EsitMesafeFarkiCm
+				&amp;&amp; EnYakinGorunen-&gt;Pil &lt;= EsitMesafePilEsigi &amp;&amp; Mevcut-&gt;Pil &gt; EsitMesafePilEsigi;
+			if (bYakinlik || bEsitPil)
+			{
+				HedefKarakter = EnYakinGorunen-&gt;Oyuncu;
+			}
+		}
+	}
+	else if (!Mevcut || !bTakipte)
+	{
+		// Kimse görünmüyor: iz sürülüyorsa eski hedefte kal, değilse en yakın oyuncu.
+		HedefKarakter = EnYakin-&gt;Oyuncu;
+	}
+
+	// Şu anki hedef görüşteyse "son görülme" zamanını tazele (sadakat penceresi buna bakar).
+	for (const FAdayOyuncu&amp; A : Liste)
+	{
+		if (A.Oyuncu == HedefKarakter.Get() &amp;&amp; A.bGorunuyor)
+		{
+			HedefSonGorulme = Simdi;
+			break;
+		}
+	}
+
+	if (bLogla &amp;&amp; HedefKarakter.Get() != Onceki)
+	{
+		UE_LOG(LogTemp, Log, TEXT("KizHedefSecici: hedef oyuncu -&gt; %s"),
+			HedefKarakter.IsValid() ? *HedefKarakter-&gt;GetName() : TEXT("-"));
+	}
+}
+
+void UKizHedefSecici::TakipDurumunuTuret(double Simdi)
+{
+	// Kızın Blueprint'indeki GoruyorMu bayrağı görüşün tek kaynağıdır; üstüne iz süresi eklenir.
+	bool bGoruyor = false;
+	if (const AActor* Kiz = GetOwner())
+	{
+		if (const FBoolProperty* P = CastField&lt;FBoolProperty&gt;(Kiz-&gt;GetClass()-&gt;FindPropertyByName(TEXT("GoruyorMu"))))
+		{
+			bGoruyor = P-&gt;GetPropertyValue_InContainer(Kiz);
+		}
+	}
+	if (bGoruyor)
+	{
+		SonGorulmeZamani = Simdi;
+	}
+	TakipAktifAyarla(bGoruyor || (Simdi - SonGorulmeZamani) &lt;= IzSuresiSn);
+}
+
+void UKizHedefSecici::ModAyarla(bool bDinler, bool bKatlarArasi)
+{
+	bModDinler = bDinler;
+	bModKatlarArasi = bKatlarArasi;
+
+	// Her mod değişiminde alışma sayaçları sıfırlanır: yeni modda kız "taze" başlar.
+	FenerKayitlari.Empty();
+	AlismaKayitlari.Empty();
+
+	if (!bDinler)
+	{
+		Adaylar.Empty();
+		Askida = FKizAday();
+		SecimiGuncelle(FKizAday());
+	}
+}
+
+void UKizHedefSecici::TakipAktifAyarla(bool bYeniTakip)
+{
+	if (bTakipte == bYeniTakip)
+	{
+		return;
+	}
+	bTakipte = bYeniTakip;
+
+	if (bTakipte)
+	{
+		// Biri görüldü: fener alışma sayaçları sıfırlanır, kesilen olay hedefi unutulur.
+		FenerKayitlari.Empty();
+		AlismaKayitlari.Empty();
+		Askida = FKizAday();
+		SecimiGuncelle(FKizAday());
+	}
+}
+
+void UKizHedefSecici::EnIyiAdayiTuket()
+{
+	// Kız bir olay yerine gidip döndü (vardı ya da vazgeçti): o oyuncunun oradaki sonraki olayı biraz daha az çeker.
+	if (EnIyi.Tur == EKizOlay::Esya || EnIyi.Tur == EKizOlay::Kapi || EnIyi.Tur == EKizOlay::Muhur)
+	{
+		UWorld* Dunya = GetWorld();
+		const double Simdi = Dunya ? Dunya-&gt;GetTimeSeconds() : 0.0;
+
+		AlismaKayitlari.RemoveAll([&amp;](const FAlismaKayit&amp; K) { return Simdi - K.Son &gt; AlismaSifirlamaSn; });
+
+		FAlismaKayit* Var = nullptr;
+		for (FAlismaKayit&amp; K : AlismaKayitlari)
+		{
+			if (K.Kaynak == EnIyi.Kaynak
+				&amp;&amp; FVector::DistSquared(K.Konum, EnIyi.OlayKonumu) &lt;= FMath::Square(AlismaYaricapCm))
+			{
+				Var = &amp;K;
+				break;
+			}
+		}
+		if (Var)
+		{
+			Var-&gt;Son = Simdi;
+			Var-&gt;Sayi += 1;
+		}
+		else
+		{
+			if (AlismaKayitlari.Num() &gt;= EnFazlaAday)
+			{
+				AlismaKayitlari.RemoveAt(0);
+			}
+			FAlismaKayit Yeni;
+			Yeni.Kaynak = EnIyi.Kaynak;
+			Yeni.Konum = EnIyi.OlayKonumu;
+			Yeni.Son = Simdi;
+			Yeni.Sayi = 1;
+			AlismaKayitlari.Add(Yeni);
+		}
+	}
+
+	for (int32 i = Adaylar.Num() - 1; i &gt;= 0; --i)
+	{
+		if (AyniAdayMi(Adaylar[i], EnIyi))
+		{
+			Adaylar.RemoveAt(i);
+		}
+	}
+
+	// Bir olay hedefi tüketildiyse kesilen olay da artık geçersiz; fener tüketildiyse ona geri dönülür.
+	if (EnIyi.Tur != EKizOlay::Fener)
+	{
+		Askida = FKizAday();
+	}
+
+	SecimiGuncelle(FKizAday());
+}
+
+void UKizHedefSecici::FenerleriTara(double Simdi)
+{
+	UWorld* Dunya = GetWorld();
+	AActor* Kiz = GetOwner();
+	const FKizTurAyari* Ay = Ayar(EKizOlay::Fener);
+	if (!Dunya || !Kiz || !Ay || Ay-&gt;Carpan &lt;= 0.f)
+	{
+		return;
+	}
+
+	const FVector Hedef = Kiz-&gt;GetActorLocation();
+
+	for (FConstPlayerControllerIterator It = Dunya-&gt;GetPlayerControllerIterator(); It; ++It)
+	{
+		const APlayerController* PC = It-&gt;Get();
+		APawn* Oyuncu = PC ? PC-&gt;GetPawn() : nullptr;
+		if (!Oyuncu || OlenOyuncular.Contains(Oyuncu))
+		{
+			continue;
+		}
+
+		const UFenerPili* Pil = Oyuncu-&gt;FindComponentByClass&lt;UFenerPili&gt;();
+		if (!Pil || !Pil-&gt;FenerAcikMi())
+		{
+			continue;
+		}
+
+		const USpotLightComponent* Fener = Pil-&gt;FenerBileseni();
+		if (!Fener)
+		{
+			continue;
+		}
+
+		if (FFenerKayit* Kayit = FenerKayitlari.Find(Oyuncu))
+		{
+			if (Simdi - Kayit-&gt;Son &gt; FenerAlismaSifirlamaSn)
+			{
+				Kayit-&gt;Sayi = 0;
+			}
+			if (Simdi - Kayit-&gt;Son &lt; FenerTekrarBeklemeSn || Kayit-&gt;Sayi &gt;= FenerAlismaSayisi)
+			{
+				continue;
+			}
+		}
+
+		const FVector Kaynak = Fener-&gt;GetComponentLocation();
+		const FVector Yon = Hedef - Kaynak;
+		const float Mesafe = Yon.Size();
+		const float Menzil = FMath::Min(FenerIsikMenziliCm, Fener-&gt;AttenuationRadius);
+		if (Mesafe &lt; 1.f || Mesafe &gt; Menzil)
+		{
+			continue;
+		}
+
+		const float Kosinus = FVector::DotProduct(Fener-&gt;GetForwardVector(), Yon / Mesafe);
+		if (Kosinus &lt; FMath::Cos(FMath::DegreesToRadians(Fener-&gt;OuterConeAngle)))
+		{
+			continue;
+		}
+
+		FCollisionQueryParams Parametre(SCENE_QUERY_STAT(KizFenerAlgisi), false);
+		Parametre.AddIgnoredActor(Oyuncu);
+		Parametre.AddIgnoredActor(Kiz);
+		FHitResult Vurus;
+		if (Dunya-&gt;LineTraceSingleByChannel(Vurus, Kaynak, Hedef, ECC_Visibility, Parametre))
+		{
+			continue;
+		}
+
+		FKizAday Yeni;
+		Yeni.Tur = EKizOlay::Fener;
+		Yeni.OlayKonumu = Oyuncu-&gt;GetActorLocation();
+		Yeni.Konum = FenerAdimHedefi(Hedef, Yeni.OlayKonumu);
+		Yeni.Kaynak = Oyuncu;
+		Yeni.PilOrani = Pil-&gt;KalanYuzde();
+		Yeni.bFenerAcik = true;
+		Yeni.DogusZamani = Simdi;
+		Yeni.OmurSn = Ay-&gt;OmurSn;
+
+		if (Adaylar.Num() &gt;= EnFazlaAday)
+		{
+			Adaylar.RemoveAt(0);
+		}
+		Adaylar.Add(Yeni);
+
+		FFenerKayit&amp; Kayit = FenerKayitlari.FindOrAdd(Oyuncu);
+		Kayit.Son = Simdi;
+		Kayit.Sayi += 1;
+	}
+}
+
+FKizAday UKizHedefSecici::EnIyiSec()
+{
+	const AActor* Sahip = GetOwner();
+	if (!Sahip)
+	{
+		return FKizAday();
+	}
+
+	const FVector KizKonum = Sahip-&gt;GetActorLocation();
+
+	// 1) Kıza ışık isabet ettiyse tepki verir (yürüdüğü olayı keser). Mevcut fener hedefi korunur.
+	int32 FenerIndeks = INDEX_NONE;
+	float FenerDeger = TNumericLimits&lt;float&gt;::Max();
+	for (int32 i = 0; i &lt; Adaylar.Num(); ++i)
+	{
+		FKizAday&amp; A = Adaylar[i];
+		if (A.Tur != EKizOlay::Fener)
+		{
+			continue;
+		}
+		if (EnIyi.Tur == EKizOlay::Fener &amp;&amp; AyniAdayMi(A, EnIyi))
+		{
+			return A;
+		}
+
+		A.YolUzunlugu = YolUzunluguHesapla(KizKonum, A.OlayKonumu);
+		A.EtkinMesafe = EtkinMesafeHesapla(A, A.YolUzunlugu, 1.f);
+		if (A.EtkinMesafe &lt; FenerDeger)
+		{
+			FenerDeger = A.EtkinMesafe;
+			FenerIndeks = i;
+		}
+	}
+	if (FenerIndeks != INDEX_NONE)
+	{
+		return Adaylar[FenerIndeks];
+	}
+
+	// 2) Bağlı hedef: seçilmiş bir olay (ya da fenerle kesilen olay) varsa vazgeçilmez.
+	const FKizAday&amp; Bagli = (EnIyi.Tur == EKizOlay::Yok || EnIyi.Tur == EKizOlay::Fener) ? Askida : EnIyi;
+	if (Bagli.Tur != EKizOlay::Yok)
+	{
+		for (const FKizAday&amp; A : Adaylar)
+		{
+			if (AyniAdayMi(A, Bagli))
+			{
+				// Seçili olay yalnız yeni bir olay ona giden yolun OlayOlayGecisOrani'ndan kısaysa bırakılır
+				// (fener kesintisinde bekletilen olay Askida: ona dokunulmaz).
+				if (OlayOlayGecisOrani &gt; 0.f &amp;&amp; EnIyi.Tur != EKizOlay::Yok &amp;&amp; EnIyi.Tur != EKizOlay::Fener)
+				{
+					FKizAday Gecis;
+					if (GecisAdayiBul(KizKonum, YolUzunluguHesapla(KizKonum, A.OlayKonumu), OlayOlayGecisOrani, &amp;A, Gecis))
+					{
+						return Gecis;
+					}
+				}
+				return A;
+			}
+		}
+	}
+
+	// 3) Yeni hedef: duyulabilen adaylar arasından etkin mesafesi en küçük olan.
+	const int32 KizKat = KatIndeksi(KizKonum.Z);
+	UWorld* Dunya = GetWorld();
+	const double Simdi = Dunya ? Dunya-&gt;GetTimeSeconds() : 0.0;
+	const float GrupEnFazla = 1.f + GrupBonusEnFazla;
+
+	struct FAdayAlt
+	{
+		int32 Indeks;
+		float AltSinir;
+	};
+	TArray&lt;FAdayAlt, TInlineAllocator&lt;8&gt;&gt; Liste;
+	for (int32 i = 0; i &lt; Adaylar.Num(); ++i)
+	{
+		const FKizAday&amp; A = Adaylar[i];
+		const FKizTurAyari* Ay = Ayar(A.Tur);
+		if (A.Tur == EKizOlay::Fener || !Ay || Ay-&gt;Carpan &lt;= 0.f)
+		{
+			continue;
+		}
+		if (!(bModKatlarArasi &amp;&amp; Ay-&gt;bKatlarArasi) &amp;&amp; KatIndeksi(A.OlayKonumu.Z) != KizKat)
+		{
+			continue;
+		}
+
+		const float Duz = FVector::Dist(KizKonum, A.OlayKonumu);
+		const float Menzil = EtkinMenzil(Ay);
+		if (Menzil &gt; 0.f &amp;&amp; Duz &gt; Menzil)
+		{
+			continue;
+		}
+
+		// Alt sınır iyimser: yol düz mesafeden kısa olamaz, grup bonusu en çok ne ise o.
+		Liste.Add({i, EtkinMesafeHesapla(A, Duz, GrupEnFazla)});
+	}
+
+	if (Liste.Num() == 0)
+	{
+		return FKizAday();
+	}
+
+	Liste.Sort([](const FAdayAlt&amp; X, const FAdayAlt&amp; Y) { return X.AltSinir &lt; Y.AltSinir; });
+
+	// Pahalı yol sorgusu yalnız kazanma şansı olanlar için: alt sınırı mevcut en iyiden büyük olanlar elenir.
+	float EnIyiDeger = TNumericLimits&lt;float&gt;::Max();
+	int32 EnIyiIndeks = INDEX_NONE;
+	for (const FAdayAlt&amp; L : Liste)
+	{
+		if (L.AltSinir &gt;= EnIyiDeger)
+		{
+			break;
+		}
+
+		FKizAday&amp; A = Adaylar[L.Indeks];
+		const FKizTurAyari* Ay = Ayar(A.Tur);
+		A.YolUzunlugu = YolUzunluguHesapla(KizKonum, A.OlayKonumu);
+		const float YolMenzili = EtkinMenzil(Ay);
+		if (YolMenzili &gt; 0.f &amp;&amp; A.YolUzunlugu &gt; YolMenzili)
+		{
+			continue;
+		}
+
+		A.EtkinMesafe = EtkinMesafeHesapla(A, A.YolUzunlugu, GrupCarpani(A) * AlismaCarpani(A, Simdi));
+		if (A.EtkinMesafe &lt; EnIyiDeger)
+		{
+			EnIyiDeger = A.EtkinMesafe;
+			EnIyiIndeks = L.Indeks;
+		}
+	}
+
+	return EnIyiIndeks == INDEX_NONE ? FKizAday() : Adaylar[EnIyiIndeks];
+}
+
+void UKizHedefSecici::SecimiGuncelle(const FKizAday&amp; Yeni)
+{
+	const bool bDegisti = Yeni.Tur != EnIyi.Tur || (Yeni.Tur != EKizOlay::Yok &amp;&amp; !AyniAdayMi(Yeni, EnIyi));
+
+	if (bDegisti)
+	{
+		UWorld* Dunya = GetWorld();
+		const double Simdi = Dunya ? Dunya-&gt;GetTimeSeconds() : 0.0;
+
+		if (Yeni.Tur == EKizOlay::Fener &amp;&amp; EnIyi.Tur != EKizOlay::Fener)
+		{
+			// Fener bir olay yolunu kesti: o olayı bekletir, bekleme boyunca süresi dolmasın.
+			if (EnIyi.Tur != EKizOlay::Yok)
+			{
+				Askida = EnIyi;
+			}
+			FenerTepkisiniBaslat(Yeni);
+			const FKizTurAyari* FA = Ayar(EKizOlay::Fener);
+			const double Ek = FA ? FA-&gt;OmurSn : 4.0;
+			for (FKizAday&amp; A : Adaylar)
+			{
+				if (A.Tur != EKizOlay::Fener)
+				{
+					A.DogusZamani += Ek;
+				}
+			}
+		}
+		else if (Yeni.Tur != EKizOlay::Yok &amp;&amp; Yeni.Tur != EKizOlay::Fener)
+		{
+			// Yeni (ya da geri dönülen) olay hedefi: yürüme süresine yetecek kadar ömür verilir.
+			Askida = FKizAday();
+			for (FKizAday&amp; A : Adaylar)
+			{
+				if (AyniAdayMi(A, Yeni))
+				{
+					const float Gerekli = (Yeni.YolUzunlugu &gt; 0.f ? Yeni.YolUzunlugu / MinYurumeHiziCm : 0.f) + VarisPayiSn;
+					A.OmurSn = FMath::Max(A.OmurSn, Gerekli);
+					A.DogusZamani = Simdi;
+					break;
+				}
+			}
+		}
+
+		if (bLogla)
+		{
+			UE_LOG(LogTemp, Log, TEXT("KizHedefSecici: %s -&gt; %s | kaynak %s | yol %.0f cm | pil %.0f%% | etkin %.0f"),
+				*UEnum::GetValueAsString(EnIyi.Tur),
+				*UEnum::GetValueAsString(Yeni.Tur),
+				Yeni.Kaynak.IsValid() ? *Yeni.Kaynak-&gt;GetName() : TEXT("-"),
+				Yeni.YolUzunlugu, Yeni.PilOrani * 100.f, Yeni.EtkinMesafe);
+		}
+	}
+
+	EnIyi = Yeni;
+}
+
+void UKizHedefSecici::TickComponent(float DeltaSeconds, ELevelTick TickType,
+	FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaSeconds, TickType, ThisTickFunction);
+
+	AActor* Sahip = GetOwner();
+	UWorld* Dunya = GetWorld();
+	if (!bAktif || !Sahip || !Dunya || !Sahip-&gt;HasAuthority())
+	{
+		return;
+	}
+
+	FenerDonusunuYurut(DeltaSeconds);
+
+	Birikim += DeltaSeconds;
+	if (Birikim &lt; KararAraligiSn)
+	{
+		return;
+	}
+	Birikim = 0.f;
+
+	const double SimdiZaman = Dunya-&gt;GetTimeSeconds();
+	HedefOyuncuGuncelle(SimdiZaman);
+	TakipDurumunuTuret(SimdiZaman);
+
+	if (!bModDinler)
+	{
+		return;
+	}
+
+	const double Simdi = Dunya-&gt;GetTimeSeconds();
+	Adaylar.RemoveAll([Simdi](const FKizAday&amp; A)
+	{
+		return Simdi - A.DogusZamani &gt; A.OmurSn;
+	});
+
+	// Kız birini GÖRÜYORSA hiçbir şey onu sapmaz (olay listesine bakılmaz, yol sorgusu bile yapılmaz).
+	if (bTakipte &amp;&amp; KizBoolOku(TEXT("GoruyorMu")))
+	{
+		return;
+	}
+
+	// Kızın şu an yürüdüğü hedef (köşe tahmini / son görülen iz ya da seçilmiş olay).
+	FVector TetikKonumu = FVector::ZeroVector;
+	float TetikYol = -1.f;
+	if (TetikHedefiOku(TetikKonumu))
+	{
+		TetikYol = YolUzunluguHesapla(Sahip-&gt;GetActorLocation(), TetikKonumu);
+	}
+
+	// İZ SÜRERKEN (görüş yok): yeni bir olay, iz noktasına giden yolun IzOlayGecisOrani'ndan kısaysa ona geçilir.
+	if (bTakipte)
+	{
+		if (EnIyi.Tur == EKizOlay::Yok &amp;&amp; TetikYol &gt; 0.f &amp;&amp; !TetikBeklemede(Simdi))
+		{
+			FKizAday Gecis;
+			if (GecisAdayiBul(Sahip-&gt;GetActorLocation(), TetikYol, IzOlayGecisOrani, nullptr, Gecis))
+			{
+				SonGorulmeZamani = -1000.0;        // iz bırakıldı: takip durumu bir sonraki karede sönsün
+				SecimiGuncelle(Gecis);
+			}
+		}
+		return;
+	}
+
+	FenerleriTara(Simdi);
+	FKizAday Secilen = EnIyiSec();
+
+	// BİR OLAYA YÜRÜRKEN (EnIyi boş, kız yolda): yeni olay, mevcut hedefe giden yolun OlayOlayGecisOrani'ndan
+	// kısa değilse seçilmez; aday listede bekler, kız varınca (ya da vazgeçince) seçilir.
+	if (Secilen.Tur != EKizOlay::Yok &amp;&amp; Secilen.Tur != EKizOlay::Fener &amp;&amp; EnIyi.Tur == EKizOlay::Yok
+		&amp;&amp; TetikYol &gt; 0.f &amp;&amp; OlayOlayGecisOrani &gt; 0.f &amp;&amp; Secilen.YolUzunlugu &gt;= TetikYol * OlayOlayGecisOrani)
+	{
+		Secilen = FKizAday();
+	}
+
+	// BP'nin bekleme süresi (TetikBeklemeSuresi) dolmadan seçilirse BP hedefi reddeder ama adayı tüketir: olay kaybolur.
+	if (Secilen.Tur != EKizOlay::Yok &amp;&amp; Secilen.Tur != EKizOlay::Fener &amp;&amp; EnIyi.Tur == EKizOlay::Yok &amp;&amp; TetikBeklemede(Simdi))
+	{
+		Secilen = FKizAday();
+	}
+
+	SecimiGuncelle(Secilen);
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KizAnimInstance.h.html">Önceki: KizAnimInstance.h</a><a href="KizHedefSecici.h.html">Sonraki: KizHedefSecici.h</a></div></main></body></html>

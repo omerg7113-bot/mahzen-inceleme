@@ -1,0 +1,217 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ElBileseni.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ElBileseni.cpp.html">Önceki: ElBileseni.cpp</a><a href="ElKlipVerisi.h.html">Sonraki: ElKlipVerisi.h</a></div><h1>ElBileseni.h <small>217 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "Components/PoseableMeshComponent.h"
+#include "ElBileseni.generated.h"
+
+class UCameraComponent;
+class USpotLightComponent;
+class UPointLightComponent;
+class UStaticMeshComponent;
+
+/** Ellerin parmak duruşu. */
+UENUM()
+enum class EElPozu : uint8
+{
+	Rahat,   // hafif kıvrık, dinlenme
+	Fener,   // fener sapını kavramış
+	Tut,     // kulp / kol / kadran kavrama
+	Itme,    // açık avuç (kapı itme)
+	Bas,     // işaret parmağı uzak, diğerleri kıvrık (düğme)
+	Al       // eşya almak için yarı kapalı
+};
+
+/** Birinci şahıs kullanma animasyonları (KullanmaAnim.cpp). */
+UENUM()
+enum class EKullanma : uint8
+{
+	Yok,
+	Panzehir,   // şırınga sol ön kola batırılır
+	Gaz,        // tüp çakmağa bastırılır
+	Pil,        // pil fenerin arkasına sürülür
+	Yak,        // çakmak çakılır, alev lanete götürülür
+	As,         // lanet askıya takılır
+	Al,         // lanet askıdan alınır
+	Kilit       // anahtar kilide girer, döner
+};
+
+/**
+ * Oyuncunun gerçek eli/kolu: MetaHuman (MH_Kiz) gövdesinin yalnız kolları birinci şahıs kamerasına bağlanır.
+ *
+ *  - Animasyon blueprint'i YOK: kollar kodla çözülür (iki kemikli IK) ve parmaklar bükülür.
+ *  - Sağ el feneri tutar (fener modelinin sapına kilitli; fenerin sarkma/sallanması ele de yansır).
+ *  - Sol el boşta hafifçe sallanır; bir şeyle etkileşince nesneye uzanır, tutar/iter/basar, nesne hareket ederse onunla gider
+ *    (çekmece açılırken el çekmeceyle gelir), sonra geri çekilir.
+ *  - Yalnız YEREL oyuncuda oluşur (AGorevYoneticisi::Tick garantiler); başkaları görmez.
+ *
+ * Tuzak: Poseable mesh'in bileşen-uzayı dönüşümleri bir sonraki yenilemede güncellenir; bu yüzden kemik dönüşümleri kendi
+ * ileri kinematiğimizle hesaplanıp YEREL dönüşümler olarak yazılır (UElPoseableMesh::YerelYaz).
+ */
+UCLASS()
+class UElPoseableMesh : public UPoseableMeshComponent
+{
+	GENERATED_BODY()
+
+public:
+	void YerelYaz(int32 Idx, const FTransform&amp; T)
+	{
+		if (BoneSpaceTransforms.IsValidIndex(Idx))
+		{
+			BoneSpaceTransforms[Idx] = T;
+		}
+	}
+	void YerelSifirla() { MarkRefreshTransformDirty(); }
+};
+
+UCLASS()
+class MYPROJECT2_API UElBileseni : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UElBileseni();
+
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Sebep) override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
+
+	/** Yerel oyuncunun pawn'ında yoksa kurar. Menü kipinde / sunucuda (başsız) kurmaz. */
+	static UElBileseni* Garanti(APawn* Pawn);
+	static UElBileseni* Bul(const APawn* Pawn);
+
+	/** Fener ışığı şu an yanıyor mu (yerel). */
+	static bool FenerAcik(const APawn* Pawn);
+
+	/** Nişan alınan kutuya uzanır: hedef noktası bakış ışınının kutuyla kesiştiği yer. Takip: hareket eden bileşen (çekmece vb.). */
+	static void ElUzat(APawn* Pawn, const FBox&amp; Kutu, EElPozu Poz, float TutmaSn, USceneComponent* Takip = nullptr);
+
+	/** Aynı, bir aktörün sınır kutusuna. */
+	static void ElUzatAktor(APawn* Pawn, AActor* Aktor, EElPozu Poz, float TutmaSn, USceneComponent* Takip = nullptr);
+
+	/**
+	 * Kullanma animasyonunu başlatır; Etki temas anında bir kez çağrılır (hareket kesilirse hiç çağrılmaz).
+	 * false: animasyon oynatılamadı (kapalı, el yok, başka hareket sürüyor) - çağıran etkiyi kendisi hemen uygular.
+	 */
+	static bool KullanmaBaslat(APawn* Pawn, EKullanma Tur, TFunction&lt;void()&gt; Etki, USceneComponent* Hedef = nullptr, const FVector&amp; HedefYerel = FVector::ZeroVector);
+	static bool KullanmaSuruyor(const APawn* Pawn);
+	void KullanmaBitir();
+
+	// ---- ayarlar (konsol: mahzen.el.*) ----
+	float MeshOlcegi = 1.0f;
+	float KolOlcekCarpani = 1.2f;                  // Remy: sol kol uzanma menzili için gövdeden bu kadar büyük (mahzen.el.kolcarpan)                       // MetaHuman kolları kısa; uzanma menzili için büyütülür
+	FVector KameraGoreGeri = FVector(-4.f, 0.f, 0.f);
+	/** Eller kapalı (kullanıcı isteği 19.11): kollar çizilmez, IK çalışmaz; fener ayarları (speküler) korunur. mahzen.el.goster 1 ile açılır. */
+	bool bElGorunur = true;
+	float DolguSiddeti = 0.5f;                     // ellere özel zayıf dolgu ışığı (candela)
+
+	/** Ölçek / kayma değişince kameraya göre yerleşimi yeniden uygular. */
+	void YerlesimiUygula();
+	void DolguUygula();
+	void FenerAyariUygula();
+	float FenerSpekuler = 0.10f;                    // fener ışığının speküler (yansıma) ölçeği
+
+	/** Sağ/sol elin son hesaplanan bilek-yerel dönüşümü (test: eller gerçekten hedefte mi). */
+	bool ElDunyaKonumu(bool bSag, FVector&amp; Bilek) const;
+	bool HazirMi() const { return bHazir; }
+
+private:
+	struct FParmak
+	{
+		int32 Idx[4] = { INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE };   // metakarpal (yoksa NONE), 01, 02, 03
+		FTransform RefYerel[4];
+		FVector Eksen[4] = { FVector::RightVector, FVector::RightVector, FVector::RightVector, FVector::RightVector };
+		int32 Tur = 0;          // 0 işaret, 1 orta, 2 yüzük, 3 serçe, 4 başparmak
+		int32 Adet = 3;         // sürülen eklem sayısı (01..03)
+	};
+
+	struct FKol
+	{
+		bool bSag = true;
+		int32 Clav = INDEX_NONE, Upper = INDEX_NONE, Lower = INDEX_NONE, Hand = INDEX_NONE;
+		FTransform RefYerelUpper, RefYerelLower, RefYerelHand;
+		FTransform RefClav;                 // klavikula bileşen dönüşümü (sabit)
+		FQuat RefRotUpper = FQuat::Identity, RefRotLower = FQuat::Identity, RefRotHand = FQuat::Identity;
+		FVector Omuz = FVector::ZeroVector, DirsekRef = FVector::ZeroVector, BilekRef = FVector::ZeroVector;
+		float L1 = 1.f, L2 = 1.f;
+		float IndexUzun = 16.f;   // bilekten işaret parmağı ucuna (mesh birimi)
+		float OrtaTaban = 8.f;    // bilekten orta parmak tabanına (avuç uzunluğu)
+		FVector Ileri0 = FVector::ForwardVector;   // referans elde bilekten parmaklara yön
+		FVector Avuc0 = FVector::UpVector;          // referans avuç içi normali
+		FVector Pole = FVector::DownVector;
+		TArray&lt;FParmak&gt; Parmaklar;
+		float Kivrim[5] = { 0.25f, 0.25f, 0.25f, 0.25f, 0.2f };   // anlık (yumuşatılmış)
+		FVector HedefBilek = FVector::ZeroVector;                  // son hesaplanan (hata ayıklama)
+		FVector Dirsek = FVector::ZeroVector;                      // son hesaplanan (bileşen uzayı)
+		FVector TutamYerel = FVector::ZeroVector;                  // başparmak ile işaret ucunun ortası, el kemiği çerçevesinde
+		FTransform HandComp = FTransform::Identity;
+	};
+
+	bool Kur();
+	void KolKur(FKol&amp; K, bool bSag);
+	void KolCoz(FKol&amp; K, const FVector&amp; BilekComp, const FVector&amp; IleriComp, const FVector&amp; AvucComp, const float Hedef[5], float DeltaTime);
+	static void PozuAl(EElPozu P, float Cikti[5]);
+
+	// Dünya &lt;-&gt; mesh bileşen uzayı
+	FVector DunyaKonumdan(const FVector&amp; D) const;
+	FVector DunyaYondenComp(const FVector&amp; D) const;
+
+	FVector KameraYerel(const FVector&amp; K) const;   // kamera uzayı (X ileri, Y sağ, Z yukarı) -&gt; dünya
+	FVector KameraYon(const FVector&amp; K) const;
+
+	void FenerHedefi(FVector&amp; Bilek, FVector&amp; Ileri, FVector&amp; Avuc) const;
+	void SolHedef(float Zaman, FVector&amp; Bilek, FVector&amp; Ileri, FVector&amp; Avuc, float Hedef[5]);
+
+	// ---- kullanma animasyonu (KullanmaAnim.cpp) ----
+	void KullanmaTick(float Dt);
+	void PropKur(int32 I, const TCHAR* Yol);
+	void AlevGoster(bool bAcik, const FVector&amp; Uc);
+	void KulSesCal(int32 Sira, const TCHAR* Ad, float Siddet, float Perde);
+	void KulCoz(FKol&amp; K, const FVector&amp; Bilek, const FVector&amp; F, const FVector&amp; A, const float Kiv[5], float Dt);
+	void KulKavra(FKol&amp; K, const FVector&amp; G, const FVector&amp; Bas, const FVector&amp; F0, double R, const float Kiv[5], float Dt);
+	void KulTutam(FKol&amp; K, const FVector&amp; P, const FVector&amp; F0, const FVector&amp; Bas, float Dt);
+	void SagKolGizle();
+	EKullanma KulTur = EKullanma::Yok;
+	float KulZaman = 0.f;
+	int32 KulKare = 0;
+	uint32 KulSes = 0;
+	bool bKulEtki = false;
+	TFunction&lt;void()&gt; KulEtki;
+	TWeakObjectPtr&lt;USceneComponent&gt; KulHedef;
+	FVector KulHedefYerel = FVector::ZeroVector;
+	UPROPERTY(Transient) TObjectPtr&lt;UStaticMeshComponent&gt; Prop0;
+	UPROPERTY(Transient) TObjectPtr&lt;UStaticMeshComponent&gt; Prop1;
+	UPROPERTY(Transient) TObjectPtr&lt;UStaticMeshComponent&gt; Alev;
+	UPROPERTY(Transient) TObjectPtr&lt;UPointLightComponent&gt; AlevIsigi;
+
+	UPROPERTY(Transient) TObjectPtr&lt;UElPoseableMesh&gt; Mesh;
+	UPROPERTY(Transient) TObjectPtr&lt;UCameraComponent&gt; Kamera;
+	UPROPERTY(Transient) TObjectPtr&lt;UStaticMeshComponent&gt; Fener;
+	UPROPERTY(Transient) TObjectPtr&lt;USpotLightComponent&gt; Isik;
+	UPROPERTY(Transient) TObjectPtr&lt;UPointLightComponent&gt; DolguIsigi;
+
+	FKol Sag, Sol;
+	bool bHazir = false;
+	bool bOnKosulVar = false;
+	bool bMixamo = false;   // Remy (Mixamo adlı kemikler): yalnız sağ (fener) kol çizilir
+	float Zaman = 0.f;
+	float HareketOrani = 0.f;
+	int32 KareSayaci = 0;
+
+	// Etkileşim (sol el)
+	enum class EFaz : uint8 { Yok, Uzan, Tut, Don };
+	EFaz Faz = EFaz::Yok;
+	float FazZamani = 0.f;
+	float TutmaSuresi = 0.4f;
+	EElPozu EtkPozu = EElPozu::Tut;
+	FVector EtkHedefDunya = FVector::ZeroVector;
+	FVector EtkNormal = FVector::BackwardVector;
+	TWeakObjectPtr&lt;USceneComponent&gt; EtkTakip;
+	FVector EtkTakipYerel = FVector::ZeroVector;
+	float EtkAgirlik = 0.f;   // 0 boşta, 1 temas
+	float EtkBoyut = 8.f;     // nesnenin en ince boyutu (cm): kavrama genişliği ve bilek geri çekilmesi
+	FVector OmuzKayma = FVector::ZeroVector;   // menzil yetmeyince omuzlar hedefe doğru eğilir (dünya)
+	FVector MeshBaz = FVector::ZeroVector;     // mesh'in kameraya göre taban konumu
+
+	void EtkBaslat(const FVector&amp; Hedef, const FVector&amp; Normal, EElPozu Poz, float TutmaSn, USceneComponent* Takip);
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ElBileseni.cpp.html">Önceki: ElBileseni.cpp</a><a href="ElKlipVerisi.h.html">Sonraki: ElKlipVerisi.h</a></div></main></body></html>

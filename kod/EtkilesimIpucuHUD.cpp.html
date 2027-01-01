@@ -1,0 +1,562 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>EtkilesimIpucuHUD.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="EsyaEsitleyici.h.html">Önceki: EsyaEsitleyici.h</a><a href="EtkilesimIpucuHUD.h.html">Sonraki: EtkilesimIpucuHUD.h</a></div><h1>EtkilesimIpucuHUD.cpp <small>562 satır</small></h1><pre>#include "EtkilesimIpucuHUD.h"
+
+#include "Blueprint/UserWidget.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/PrimitiveComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/Actor.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Rendering/DrawElements.h"
+#include "Styling/CoreStyle.h"
+#include "UObject/UnrealType.h"
+#include "AnahtarDagitici.h"
+#include "EngineUtils.h"
+#include "MobilyaYoneticisi.h"
+#include "EnvanterEkrani.h"
+#include "HaritaEkrani.h"
+#include "MahzenArayuz.h"
+
+bool EtkilesimIpucuYardim::MenuAcik(const UWorld* W)
+{
+	if (UEnvanterEkrani::Aktif() || UMahzenArayuz::DuraklatmaAcikMi()) { return true; }
+	const UHaritaEkraniAltSistemi* H = W ? W-&gt;GetSubsystem&lt;UHaritaEkraniAltSistemi&gt;() : nullptr;
+	return H &amp;&amp; H-&gt;Acik();
+}
+
+void SEtkilesimIpucu::Construct(const FArguments&amp; Args)
+{
+	SetVisibility(EVisibility::HitTestInvisible);
+}
+
+namespace
+{
+	uint64 GIpucuKare = 0;
+	float GIpucuEn = 1.0e9f;
+	const void* GIpucuSahip = nullptr;
+}
+
+void SEtkilesimIpucu::Ayarla(bool bYeniHedef, bool bYeniKutuVar, const FBox2D&amp; PikselKutu, const FVector2D&amp; ViewportPiksel, const FString&amp; YeniIsim, const FString&amp; YeniEylem, const FString&amp; YeniTus, float DeltaSn, float Mesafe)
+{
+	// 23.12: eski BP "E Mühürle/Lanetle" ipucu gösterilmez (duvara bakarken de çıkıyor, askılık yazısıyla çift oluyordu).
+	if (YeniTus == TEXT("E") &amp;&amp; (YeniEylem.Contains(TEXT("Mühürle")) || YeniEylem.Contains(TEXT("Lanetle"))))
+	{
+		bYeniHedef = false;
+		bYeniKutuVar = false;
+	}
+	// Aynı karede birden çok ipucu (mobilya + görev) hedef gösteriyorsa yalnız en yakın olanı çizilir.
+	if (bYeniHedef)
+	{
+		if (GIpucuKare != GFrameCounter) { GIpucuKare = GFrameCounter; GIpucuEn = Mesafe; GIpucuSahip = this; }
+		else if (Mesafe &lt; GIpucuEn) { GIpucuEn = Mesafe; GIpucuSahip = this; }
+	}
+	bHedef = bYeniHedef;
+	bKutuVar = bYeniKutuVar;
+	// Çerçeve yumuşatma: ajite modda kamera titrerken çerçeve sallanmasın (düşük geçiren süzgeç; yeni hedefte anında oturur).
+	if (bYeniKutuVar &amp;&amp; PikselKutu.bIsValid)
+	{
+		const bool bAyniHedef = bGosterVar &amp;&amp; Kutu.bIsValid &amp;&amp; KutuKimlik == YeniIsim + YeniEylem;
+		if (bAyniHedef)
+		{
+			const float K = 1.f - FMath::Exp(-9.f * FMath::Max(DeltaSn, 0.001f));
+			Kutu.Min = FMath::Lerp(Kutu.Min, PikselKutu.Min, static_cast&lt;double&gt;(K));
+			Kutu.Max = FMath::Lerp(Kutu.Max, PikselKutu.Max, static_cast&lt;double&gt;(K));
+		}
+		else
+		{
+			Kutu = PikselKutu;
+		}
+		bGosterVar = true;
+		KutuKimlik = YeniIsim + YeniEylem;
+	}
+	else
+	{
+		bGosterVar = false;
+		Kutu = PikselKutu;
+	}
+	Viewport = ViewportPiksel.X &gt; 1.0 &amp;&amp; ViewportPiksel.Y &gt; 1.0 ? ViewportPiksel : FVector2D(1920.0, 1080.0);
+	if (bYeniHedef)
+	{
+		Isim.Reset();   // 17.12: hiçbir nesnenin adı yazılmaz (yalnız tuş + eylem)
+		Eylem = YeniEylem;
+		Eylem.ReplaceInline(TEXT("Mühürle"), TEXT("Lanetle"), ESearchCase::IgnoreCase);   // 20.12: eski "mühür" sözcüğü oyunda artık "lanet"
+		Tus = YeniTus;
+	}
+	// Yumuşak belirme (0.12 sn) ve kaybolma (0.18 sn)
+	Alfa = FMath::Clamp(Alfa + (bYeniHedef ? 1.f / 0.12f : -1.f / 0.18f) * FMath::Max(DeltaSn, 0.f), 0.f, 1.f);
+}
+
+namespace
+{
+	FSlateFontInfo SiyahKenarliYazi(int32 Boyut, int32 Kenar, float Alfa)
+	{
+		FSlateFontInfo F = FCoreStyle::GetDefaultFontStyle("Bold", Boyut);
+		F.OutlineSettings.OutlineSize = Kenar;
+		F.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, Alfa);
+		return F;
+	}
+
+	void CizgiCiz(FSlateWindowElementList&amp; L, int32 Layer, const FGeometry&amp; G, const TArray&lt;FVector2f&gt;&amp; Nokta, const FLinearColor&amp; Renk, float Kalinlik)
+	{
+		FSlateDrawElement::MakeLines(L, Layer, G.ToPaintGeometry(), Nokta, ESlateDrawEffect::None, Renk, true, Kalinlik);
+	}
+
+	float YumusakAdim(float t)
+	{
+		t = FMath::Clamp(t, 0.f, 1.f);
+		return t * t * (3.f - 2.f * t);
+	}
+}
+
+int32 SEtkilesimIpucu::OnPaint(const FPaintArgs&amp; Args, const FGeometry&amp; AllottedGeometry, const FSlateRect&amp; MyCullingRect,
+	FSlateWindowElementList&amp; OutDrawElements, int32 LayerId, const FWidgetStyle&amp; InWidgetStyle, bool bParentEnabled) const
+{
+	if (Alfa &lt;= 0.001f || EtkilesimIpucuYardim::MenuAcik(GWorld))
+	{
+		return LayerId;
+	}
+	// Başka bir ipucu daha yakın hedefi gösteriyorsa bu çizilmez (çift yazı olmasın).
+	if (bHedef &amp;&amp; GIpucuKare + 2 &gt;= GFrameCounter &amp;&amp; GIpucuSahip != this)
+	{
+		return LayerId;
+	}
+	const float A = YumusakAdim(Alfa);
+	const FVector2f Yerel = AllottedGeometry.GetLocalSize();
+	const FVector2f Orta = Yerel * 0.5f;
+	int32 L = LayerId;
+
+	// --- 1) Nisan (06.12 sade duzen, Pacify/Devour): ince gri halka + minik nokta; hedefe gelince halka sakince oturur.
+	{
+		const float Yaricap = 4.5f + 5.f * (1.f - A);
+		TArray&lt;FVector2f&gt; Halka;
+		for (int32 i = 0; i &lt;= 24; ++i)
+		{
+			const float Aci = i * (2.f * PI / 24.f);
+			Halka.Add(Orta + FVector2f(FMath::Cos(Aci), FMath::Sin(Aci)) * Yaricap);
+		}
+		CizgiCiz(OutDrawElements, L, AllottedGeometry, Halka, FLinearColor(0.f, 0.f, 0.f, 0.30f * A), 2.6f);
+		CizgiCiz(OutDrawElements, L + 1, AllottedGeometry, Halka, FLinearColor(0.93f, 0.93f, 0.90f, 0.80f * A), 1.2f);
+		TArray&lt;FVector2f&gt; Nokta;
+		Nokta.Add(Orta + FVector2f(-0.5f, 0.f));
+		Nokta.Add(Orta + FVector2f(0.5f, 0.f));
+		CizgiCiz(OutDrawElements, L + 2, AllottedGeometry, Nokta, FLinearColor(0.93f, 0.93f, 0.90f, 0.9f * A), 2.f);
+		L += 3;
+	}
+
+	// --- 2) Etiket: kutusuz, cerceveziz, SABIT konum (nisanin sagi); hedefi takip etmez, kayarak gelmez, yalniz solar/belirir.
+	{
+		TSharedRef&lt;FSlateFontMeasure&gt; Olcum = FSlateApplication::Get().GetRenderer()-&gt;GetFontMeasureService();
+		FSlateFontInfo IsimFont = FCoreStyle::GetDefaultFontStyle("Bold", 31);
+		IsimFont.OutlineSettings.OutlineSize = 2;
+		IsimFont.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.9f * A);
+		FSlateFontInfo EylemFont = FCoreStyle::GetDefaultFontStyle("Regular", 24);
+		EylemFont.OutlineSettings.OutlineSize = 2;
+		EylemFont.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.9f * A);
+		FSlateFontInfo TusFont = FCoreStyle::GetDefaultFontStyle("Bold", 26);
+		TusFont.OutlineSettings.OutlineSize = 2;
+		TusFont.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.9f * A);
+		const FVector2f IsimBoy = FVector2f(Olcum-&gt;Measure(Isim, IsimFont));
+		const FVector2f EylemBoy = FVector2f(Olcum-&gt;Measure(Eylem, EylemFont));
+		const FVector2f TusYazi = FVector2f(Olcum-&gt;Measure(Tus, TusFont));
+		const bool bIsim = !Isim.IsEmpty();
+		const float SatirY = FMath::Max(TusYazi.Y, EylemBoy.Y);
+		const float Toplam = (bIsim ? IsimBoy.Y + 4.f : 0.f) + SatirY;
+		const float X0 = Orta.X + 26.f;
+		float Y = Orta.Y - Toplam * 0.5f;
+		if (bIsim)
+		{
+			FSlateDrawElement::MakeText(OutDrawElements, L, AllottedGeometry.ToPaintGeometry(IsimBoy, FSlateLayoutTransform(FVector2f(X0, Y))), Isim, IsimFont, ESlateDrawEffect::None, FLinearColor(0.96f, 0.95f, 0.92f, 0.95f * A));
+			Y += IsimBoy.Y + 4.f;
+		}
+		float X = X0;
+		if (!Tus.IsEmpty())
+		{
+			FSlateDrawElement::MakeText(OutDrawElements, L, AllottedGeometry.ToPaintGeometry(TusYazi, FSlateLayoutTransform(FVector2f(X, Y + (SatirY - TusYazi.Y) * 0.5f))), Tus, TusFont, ESlateDrawEffect::None, FLinearColor(0.98f, 0.80f, 0.45f, 0.95f * A));
+			X += TusYazi.X + 8.f;
+		}
+		if (!Eylem.IsEmpty())
+		{
+			FSlateDrawElement::MakeText(OutDrawElements, L, AllottedGeometry.ToPaintGeometry(EylemBoy, FSlateLayoutTransform(FVector2f(X, Y + (SatirY - EylemBoy.Y) * 0.5f))), Eylem, EylemFont, ESlateDrawEffect::None, FLinearColor(0.88f, 0.87f, 0.84f, 0.90f * A));
+		}
+		L += 1;
+	}
+
+	return L;
+}
+
+// ---------------------------------------------------------------------------------------------
+
+namespace
+{
+	/** Kutunun 8 köşesini kamera yakın düzlemiyle kırparak ekrana yansıtır ve dikdörtgene ekler. */
+	void KoseleriEkle(APlayerController* PC, const FVector (&amp;K)[8], FBox2D&amp; Kutu)
+	{
+		static const int32 Kenar[12][2] = { {0,1},{1,3},{3,2},{2,0},{4,5},{5,7},{7,6},{6,4},{0,4},{1,5},{2,6},{3,7} };
+		FVector KamKonum;
+		FRotator KamDon;
+		PC-&gt;GetPlayerViewPoint(KamKonum, KamDon);
+		const FVector Ileri = KamDon.Vector();
+		const double Yakin = 8.0;
+		auto Derinlik = [&amp;](const FVector&amp; P) { return FVector::DotProduct(P - KamKonum, Ileri); };
+		auto Yansit = [&amp;](const FVector&amp; P)
+		{
+			FVector2D S;
+			if (PC-&gt;ProjectWorldLocationToScreen(P, S, true))
+			{
+				Kutu += S;
+			}
+		};
+		for (int32 e = 0; e &lt; 12; ++e)
+		{
+			FVector A = K[Kenar[e][0]], B = K[Kenar[e][1]];
+			const double dA = Derinlik(A), dB = Derinlik(B);
+			if (dA &lt; Yakin &amp;&amp; dB &lt; Yakin)
+			{
+				continue;
+			}
+			if (dA &lt; Yakin)
+			{
+				A = FMath::Lerp(A, B, (Yakin - dA) / (dB - dA));
+			}
+			else if (dB &lt; Yakin)
+			{
+				B = FMath::Lerp(B, A, (Yakin - dB) / (dA - dB));
+			}
+			Yansit(A);
+			Yansit(B);
+		}
+	}
+}
+
+bool EtkilesimIpucuYardim::BilesenKutusu(APlayerController* PC, UPrimitiveComponent* Bilesen, FBox2D&amp; Kutu)
+{
+	if (!PC || !Bilesen)
+	{
+		return false;
+	}
+	FVector K[8];
+	if (const UStaticMeshComponent* SM = Cast&lt;UStaticMeshComponent&gt;(Bilesen); SM &amp;&amp; SM-&gt;GetStaticMesh())
+	{
+		const FBox Yerel = SM-&gt;GetStaticMesh()-&gt;GetBoundingBox();
+		const FTransform T = SM-&gt;GetComponentTransform();
+		for (int32 i = 0; i &lt; 8; ++i)
+		{
+			K[i] = T.TransformPosition(FVector((i &amp; 1) ? Yerel.Max.X : Yerel.Min.X, (i &amp; 2) ? Yerel.Max.Y : Yerel.Min.Y, (i &amp; 4) ? Yerel.Max.Z : Yerel.Min.Z));
+		}
+	}
+	else
+	{
+		const FBox B = Bilesen-&gt;Bounds.GetBox();
+		for (int32 i = 0; i &lt; 8; ++i)
+		{
+			K[i] = FVector((i &amp; 1) ? B.Max.X : B.Min.X, (i &amp; 2) ? B.Max.Y : B.Min.Y, (i &amp; 4) ? B.Max.Z : B.Min.Z);
+		}
+	}
+	KoseleriEkle(PC, K, Kutu);
+	return Kutu.bIsValid;
+}
+
+bool EtkilesimIpucuYardim::AktorKutusu(APlayerController* PC, AActor* Aktor, FBox2D&amp; Kutu)
+{
+	if (!PC || !Aktor)
+	{
+		return false;
+	}
+	TArray&lt;UPrimitiveComponent*&gt; Bilesenler;
+	Aktor-&gt;GetComponents&lt;UPrimitiveComponent&gt;(Bilesenler);
+	for (UPrimitiveComponent* B : Bilesenler)
+	{
+		if (!B || !B-&gt;IsVisible() || !(B-&gt;IsA&lt;UStaticMeshComponent&gt;() || B-&gt;IsA&lt;USkeletalMeshComponent&gt;()))
+		{
+			continue;
+		}
+		BilesenKutusu(PC, B, Kutu);
+	}
+	return Kutu.bIsValid;
+}
+
+AActor* EtkilesimIpucuYardim::LazerAktoru(APlayerController* PC, APawn* Pawn, float Menzil)
+{
+	if (!PC || !PC-&gt;GetWorld())
+	{
+		return nullptr;
+	}
+	FVector Goz;
+	FRotator Bakis;
+	PC-&gt;GetPlayerViewPoint(Goz, Bakis);
+	FCollisionQueryParams QP(SCENE_QUERY_STAT(EtkilesimLazer), false, Pawn);
+	FHitResult V;
+	if (PC-&gt;GetWorld()-&gt;LineTraceSingleByChannel(V, Goz, Goz + Bakis.Vector() * Menzil, ECC_Visibility, QP))
+	{
+		return V.GetActor();
+	}
+	return nullptr;
+}
+
+bool EtkilesimIpucuYardim::AktorEslesir(const AActor* A, const AActor* B)
+{
+	if (!A || !B)
+	{
+		return false;
+	}
+	return A == B || A-&gt;GetAttachParentActor() == B || B-&gt;GetAttachParentActor() == A || A-&gt;GetOwner() == B || B-&gt;GetOwner() == A;
+}
+
+bool EtkilesimIpucuYardim::BPHedefOku(APawn* Pawn, AActor*&amp; Hedef, FString&amp; Eylem, FString&amp; Tus, bool&amp; bGorunur)
+{
+	Hedef = nullptr;
+	bGorunur = true;
+	if (!Pawn)
+	{
+		return false;
+	}
+	for (UActorComponent* C : Pawn-&gt;GetComponents())
+	{
+		if (!C || !C-&gt;GetClass()-&gt;GetName().Contains(TEXT("EtkilesimVurgu")))
+		{
+			continue;
+		}
+		const UClass* K = C-&gt;GetClass();
+		const FObjectProperty* HP = FindFProperty&lt;FObjectProperty&gt;(K, TEXT("Hedef"));
+		Hedef = HP ? Cast&lt;AActor&gt;(HP-&gt;GetObjectPropertyValue_InContainer(C)) : nullptr;
+		const FObjectProperty* WP = FindFProperty&lt;FObjectProperty&gt;(K, TEXT("Ipucu"));
+		const UUserWidget* Eski = WP ? Cast&lt;UUserWidget&gt;(WP-&gt;GetObjectPropertyValue_InContainer(C)) : nullptr;
+		bGorunur = !Eski || Eski-&gt;IsVisible();
+		const FStrProperty* EP = FindFProperty&lt;FStrProperty&gt;(K, TEXT("EylemStr"));
+		const FStrProperty* TP = FindFProperty&lt;FStrProperty&gt;(K, TEXT("TusStr"));
+		Eylem = EP ? EP-&gt;GetPropertyValue_InContainer(C) : FString();
+		Tus = TP ? TP-&gt;GetPropertyValue_InContainer(C) : FString();
+		return Hedef != nullptr;
+	}
+	return false;
+}
+
+AActor* EtkilesimIpucuYardim::KapAnahtariBul(APlayerController* PC, APawn* Pawn, float Menzil)
+{
+	UWorld* W = PC ? PC-&gt;GetWorld() : nullptr;
+	if (!W || !Pawn)
+	{
+		return nullptr;
+	}
+	FVector Goz;
+	FRotator Bakis;
+	PC-&gt;GetPlayerViewPoint(Goz, Bakis);
+	AActor* EnIyi = nullptr;
+	double EnIyiKos = -2.0;
+	for (TActorIterator&lt;AActor&gt; It(W); It; ++It)
+	{
+		AActor* K = *It;
+		// 23.12: muhur (neckale) de dahil; yoksa cekmece/dolap/sandik icindeki muhur alinamiyordu.
+		const FString Sinif = K ? K-&gt;GetClass()-&gt;GetName().ToLower() : FString();
+		if (!Sinif.Contains(TEXT("bm_key")) &amp;&amp; !Sinif.StartsWith(TEXT("neckale")))
+		{
+			continue;
+		}
+		const bool bKapli = AAnahtarDagitici::AnahtarKabi(K) != nullptr;
+		if ((!bKapli &amp;&amp; K-&gt;IsHidden()) || FVector::DistSquared(K-&gt;GetActorLocation(), Goz) &gt; FMath::Square(Menzil + 100.0) || !HedefErisilebilir(PC, Pawn, K, Menzil))
+		{
+			continue;
+		}
+		const double Kos = FVector::DotProduct(Bakis.Vector(), (K-&gt;GetActorLocation() - Goz).GetSafeNormal());
+		if (!bKapli &amp;&amp; Kos &lt; 0.97) { continue; }   // serbest anahtar (koltuk/masa/yer ustu): nisana ~14 derece yakin olmali
+			if (Kos &gt; EnIyiKos)
+		{
+			EnIyiKos = Kos;
+			EnIyi = K;
+		}
+	}
+	return EnIyi;
+}
+
+bool EtkilesimIpucuYardim::BPHedefiLazerleUyusmuyor(APawn* Pawn, float Menzil)
+{
+	APlayerController* PC = Pawn ? Cast&lt;APlayerController&gt;(Pawn-&gt;GetController()) : nullptr;
+	AActor* H = nullptr;
+	FString E, T;
+	bool bG = true;
+	if (!PC || !BPHedefOku(Pawn, H, E, T, bG))
+	{
+		return false;   // Blueprint'in hedefi yok: engellenecek bir şey de yok
+	}
+	return !HedefErisilebilir(PC, Pawn, H, Menzil);
+}
+
+// Goz ile esya arasinda duvar/kapi/kat var mi? Mobilya toleransi bunlara uygulanmaz (duvar arkasindan alinmasin).
+static bool ArayaYapiGiriyorMu(APlayerController* PC, APawn* Pawn, AActor* H, const AActor* Kap)
+{
+	const FBox HK = H-&gt;GetComponentsBoundingBox(true);
+	const FVector Hedef = HK.IsValid ? HK.GetCenter() : H-&gt;GetActorLocation();
+	FVector Goz;
+	FRotator Bakis;
+	PC-&gt;GetPlayerViewPoint(Goz, Bakis);
+	const double Uzak = FVector::Dist(Goz, Hedef);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(EtkilesimYapiEngeli), true, Pawn);
+	Q.AddIgnoredActor(H);
+	if (Kap)
+	{
+		Q.AddIgnoredActor(Kap);
+		if (const AActor* Ebv = Kap-&gt;GetAttachParentActor()) { Q.AddIgnoredActor(Ebv); }
+	}
+	for (int32 i = 0; i &lt; 6; ++i)
+	{
+		FHitResult V;
+		if (!PC-&gt;GetWorld()-&gt;LineTraceSingleByChannel(V, Goz, Hedef, ECC_Visibility, Q) || V.Distance &gt;= Uzak - 3.0)
+		{
+			return false;
+		}
+		const UPrimitiveComponent* C = V.GetComponent();
+		if (!C) { return false; }
+		const FBox B = C-&gt;Bounds.GetBox();
+		const FVector Boy = B.GetSize();
+		const bool bKat = Boy.Z &lt;= 40.0 &amp;&amp; Boy.X &gt;= 300.0 &amp;&amp; Boy.Y &gt;= 300.0;
+		const bool bUzun = Boy.Z &gt;= 180.0;
+		const bool bInce = FMath::Min(Boy.X, Boy.Y) &lt;= 40.0;
+		// Uzun ve kalin nesne (dolap, kitaplik) esyayi icine aliyorsa engel sayilmaz.
+		if (bKat || (bUzun &amp;&amp; (bInce || !B.IsInside(Hedef))))
+		{
+			return true;
+		}
+		Q.AddIgnoredComponent(C);
+	}
+	return false;
+}
+
+bool EtkilesimIpucuYardim::HedefErisilebilir(APlayerController* PC, APawn* Pawn, AActor* H, float Menzil)
+{
+	if (!PC || !H || !PC-&gt;GetWorld())
+	{
+		return false;
+	}
+	AActor* Kap = AAnahtarDagitici::AnahtarKabi(H);
+	if (!Kap)
+	{
+		FVector Goz;
+		FRotator Bakis;
+		PC-&gt;GetPlayerViewPoint(Goz, Bakis);
+		const FString Sinif = H-&gt;GetClass()-&gt;GetName().ToLower();
+		// Küçük eşyalar (anahtar, mühür): ince lazer yerine FENER KONİSİ — fenerin ışığı içindeyse etkileşilebilir.
+		const bool bKucuk = Sinif.Contains(TEXT("bm_key")) || Sinif.Contains(TEXT("neckale")) || Sinif.Contains(TEXT("key")) || Sinif.Contains(TEXT("muhur"));
+		const FBox Kutu = H-&gt;GetComponentsBoundingBox(true);
+		if (bKucuk &amp;&amp; Kutu.IsValid)
+		{
+			const FVector Yakin = Kutu.GetClosestPointTo(Goz);
+			const FVector Yon = (Kutu.GetCenter() - Goz);
+			const double Uzak = Yon.Size();
+			if (Uzak &gt; Menzil + 50.0)
+			{
+				return false;
+			}
+			const double Kos = FVector::DotProduct(Bakis.Vector(), Yon.GetSafeNormal());
+			if (Kos &lt; FMath::Cos(FMath::DegreesToRadians(17.0)) &amp;&amp; FVector::DistSquared(Yakin, Goz) &gt; FMath::Square(60.0))
+			{
+				return false;   // fener ışığının dışında
+			}
+			if (ArayaYapiGiriyorMu(PC, Pawn, H, nullptr))
+			{
+				return false;
+			}
+			// 23.12: gorunen gercek geometri (complex). Basit carpisma kutusu sisik mobilyada (yatak: silte 707, kutu 763)
+			// ustundeki esya kutunun icinde kaliyor ve "arada engel var" sayiliyordu.
+			FCollisionQueryParams KQ(SCENE_QUERY_STAT(EtkilesimFenerKoni), true, Pawn);
+			KQ.AddIgnoredActor(H);
+			FHitResult KV;
+			if (PC-&gt;GetWorld()-&gt;LineTraceSingleByChannel(KV, Goz, Kutu.GetCenter(), ECC_Visibility, KQ) &amp;&amp; KV.Distance &lt; Uzak - 40.0 &amp;&amp; !Kutu.ExpandBy(45.0).IsInside(KV.ImpactPoint))
+			{
+				return false;   // arada duvar/mobilya var
+			}
+			return true;
+		}
+		// Kapı, çekmece, dolap vb.: lazer. İç içe geçen komşu eşya ışını yutarsa, vuruş noktası hedefin kutusunun içindeyse yine geçerli.
+		FCollisionQueryParams QP(SCENE_QUERY_STAT(EtkilesimLazerHedef), false, Pawn);
+		FHitResult V;
+		if (!PC-&gt;GetWorld()-&gt;LineTraceSingleByChannel(V, Goz, Goz + Bakis.Vector() * Menzil, ECC_Visibility, QP))
+		{
+			return false;
+		}
+		return AktorEslesir(V.GetActor(), H) || (Kutu.IsValid &amp;&amp; Kutu.ExpandBy(10.0).IsInside(V.ImpactPoint));
+	}
+	// Kabın içindeki anahtar: kap kapalıysa alınamaz.
+	const AMobilyaYoneticisi* M = AMobilyaYoneticisi::Bul(PC);
+	if (!M || !M-&gt;AktorAcikMi(Kap) || ArayaYapiGiriyorMu(PC, Pawn, H, Kap))
+	{
+		return false;
+	}
+	// Kap açık: lazer anahtara, kabın parçalarına ya da anahtarın hemen yakınındaki herhangi bir yüzeye değiyorsa tamam.
+	FVector Goz;
+	FRotator Bakis;
+	PC-&gt;GetPlayerViewPoint(Goz, Bakis);
+	// 01.12: açık çekmecedeki anahtar alınamıyordu (ince lazer çekmece kenarı/komşu parçaya değip 90 cm koşulunu kaçırıyordu).
+	// Masadaki anahtar gibi FENER KONİSİ yeter: koni içinde, menzilde ve arada (kap ve parçaları hariç) engel yoksa.
+	{
+		const FBox KutuK = H-&gt;GetComponentsBoundingBox(true);
+		if (KutuK.IsValid)
+		{
+			const FVector Yon = KutuK.GetCenter() - Goz;
+			const double Uzak = Yon.Size();
+			const double Kos = FVector::DotProduct(Bakis.Vector(), Yon.GetSafeNormal());
+			if (Uzak &lt;= Menzil + 50.0 &amp;&amp; (Kos &gt;= FMath::Cos(FMath::DegreesToRadians(20.0)) || FVector::DistSquared(KutuK.GetClosestPointTo(Goz), Goz) &lt;= FMath::Square(60.0)))
+			{
+				FCollisionQueryParams KQ(SCENE_QUERY_STAT(EtkilesimKapKoni), true, Pawn);
+				KQ.AddIgnoredActor(H);
+				KQ.AddIgnoredActor(Kap);
+				if (const AActor* Ebv = Kap-&gt;GetAttachParentActor()) { KQ.AddIgnoredActor(Ebv); }
+				FHitResult KV;
+				if (!PC-&gt;GetWorld()-&gt;LineTraceSingleByChannel(KV, Goz, KutuK.GetCenter(), ECC_Visibility, KQ) || KV.Distance &gt;= Uzak - 25.0)
+				{
+					return true;
+				}
+			}
+		}
+	}
+	FCollisionQueryParams QP(SCENE_QUERY_STAT(EtkilesimLazerKap), false, Pawn);
+	FHitResult V;
+	if (!PC-&gt;GetWorld()-&gt;LineTraceSingleByChannel(V, Goz, Goz + Bakis.Vector() * Menzil, ECC_Visibility, QP))
+	{
+		return false;
+	}
+	const AActor* Vurulan = V.GetActor();
+	return AktorEslesir(Vurulan, H) || Vurulan == Kap || AktorEslesir(Vurulan, Kap)
+		|| FVector::DistSquared(V.ImpactPoint, H-&gt;GetActorLocation()) &lt;= FMath::Square(90.0);
+}
+
+// Tani: mahzen.anahtarkap -&gt; her anahtar icin kap, acik mi, erisilebilir mi (oyuncu bakisina gore) log'a yazar.
+#include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"
+static FAutoConsoleCommandWithWorldAndArgs GKomutAnahtarKap(TEXT("mahzen.anahtarkap"),
+	TEXT("mahzen.anahtarkap: kaba konan anahtarlarin durumunu loga yazar."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray&lt;FString&gt;&amp; A, UWorld* W)
+	{
+		APlayerController* PC = W ? UGameplayStatics::GetPlayerController(W, 0) : nullptr;
+		APawn* P = PC ? PC-&gt;GetPawn() : nullptr;
+		if (!PC || !P)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("anahtarkap: pc/pawn yok"));
+			return;
+		}
+		const AMobilyaYoneticisi* M = AMobilyaYoneticisi::Bul(PC);
+		FVector Goz; FRotator Bakis;
+		PC-&gt;GetPlayerViewPoint(Goz, Bakis);
+		int32 Toplam = 0, Kapli = 0;
+		for (TActorIterator&lt;AActor&gt; It(W); It; ++It)
+		{
+			AActor* K = *It;
+			if (!K || !K-&gt;GetClass()-&gt;GetName().ToLower().Contains(TEXT("bm_key")))
+			{
+				continue;
+			}
+			++Toplam;
+			AActor* Kap = AAnahtarDagitici::AnahtarKabi(K);
+			if (!Kap) { continue; }
+			++Kapli;
+			const double Uzak = FVector::Dist(K-&gt;GetActorLocation(), Goz);
+			UE_LOG(LogTemp, Warning, TEXT("anahtarkap: %s kap=%s acik=%d uzak=%.0f erisilebilir=%d"), *K-&gt;GetName(), *Kap-&gt;GetName(),
+				M ? (int32)M-&gt;AktorAcikMi(Kap) : -1, Uzak, (int32)EtkilesimIpucuYardim::HedefErisilebilir(PC, P, K, 250.f));
+		}
+		UE_LOG(LogTemp, Warning, TEXT("anahtarkap: toplam bm_key=%d kapli=%d yonetici=%d bulunan=%s"), Toplam, Kapli, M ? 1 : 0,
+			*GetNameSafe(EtkilesimIpucuYardim::KapAnahtariBul(PC, P, 250.f)));
+	}));</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="EsyaEsitleyici.h.html">Önceki: EsyaEsitleyici.h</a><a href="EtkilesimIpucuHUD.h.html">Sonraki: EtkilesimIpucuHUD.h</a></div></main></body></html>

@@ -1,0 +1,62 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>TusYonlendirici.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="TusYonlendirici.cpp.html">Önceki: TusYonlendirici.cpp</a><a href="UyariTekil.h.html">Sonraki: UyariTekil.h</a></div><h1>TusYonlendirici.h <small>62 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "InputCoreTypes.h"
+#include "TusYonlendirici.generated.h"
+
+/**
+ * Oyuncunun seçtiği tuşları çalışma anında bağlar.
+ *
+ * Neden gerek var: karakter Blueprint'indeki `InputKey` düğümleri derleme
+ * anında sabit tuşa kilitli, çalışma anında değiştirilemiyor. Bu bileşen
+ * kayıttaki atamaları okuyup sahibin InputComponent'ine bağlar ve tuşa
+ * basıldığında karakterdeki `Eylem_&lt;EylemAdı&gt;` custom event'ini çağırır.
+ * Yani Blueprint'teki mantık aynı kalıyor, sadece tetikleyici veri oluyor.
+ */
+UCLASS(ClassGroup = (Mahzen), meta = (BlueprintSpawnableComponent))
+class MYPROJECT2_API UTusYonlendirici : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UTusYonlendirici();
+
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
+		FActorComponentTickFunction* ThisTickFunction) override;
+
+	/**
+	 * Kayıttaki tuşları sahibin InputComponent'ine (yeniden) bağlar.
+	 * Ayarlar ekranında tuş değiştirilince çağrılır; önce kendi eklediği
+	 * bağlamaları söker, sonra yenilerini kurar.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Mahzen|Tus")
+	void YenidenBagla();
+
+	/** Bağlama kuruldu mu (InputComponent ancak possess sonrası var olur). */
+	UFUNCTION(BlueprintPure, Category = "Mahzen|Tus")
+	bool BagliMi() const { return bBagli; }
+
+public:
+	/** Test/otomasyon: tuşa basılmış gibi eylemi çalıştırır (konsol: mahzen.tus &lt;Eylem&gt;). */
+	void EylemiTetikle(FName Eylem) { EylemiCalistir(Eylem, true); }
+
+private:
+	/** bZorunlu=false ise custom event yoksa uyarı basılmaz (bırakma olayları). */
+	void EylemiCalistir(FName Eylem, bool bZorunlu);
+
+	bool bBagli = false;
+
+	/** G basışı envanterden eşya fırlatmak için tüketildi; bırakma olayı da Blueprint'e gitmesin. */
+	bool bGYutuldu = false;
+
+	/**
+	 * Envanter aç/kapa: envanter açıksa Blueprint'e gitmeden C++ kapatır, kapalıysa Blueprint olayı açar.
+	 * Tuş basılı tutulurken (ya da tekrar eden basışlarda) art arda aç-kapa olmasın diye bırakılana kadar kilitli.
+	 */
+	bool bEnvanterBasili = false;
+	double SonEnvanterZamani = -100.0;
+
+	// Bu bileşenin bağladığı tuşlar; yeniden bağlarken yalnızca bunlar sökülür.
+	TArray&lt;FKey&gt; BagliTuslar;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="TusYonlendirici.cpp.html">Önceki: TusYonlendirici.cpp</a><a href="UyariTekil.h.html">Sonraki: UyariTekil.h</a></div></main></body></html>

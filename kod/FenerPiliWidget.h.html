@@ -1,0 +1,64 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>FenerPiliWidget.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="FenerPiliWidget.cpp.html">Önceki: FenerPiliWidget.cpp</a><a href="FenerProfilHacmi.cpp.html">Sonraki: FenerProfilHacmi.cpp</a></div><h1>FenerPiliWidget.h <small>64 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "FenerPiliWidget.generated.h"
+
+class UImage;
+class UProgressBar;
+class UTextBlock;
+
+/**
+ * Sol altta duran pil göstergesi. Kendi tiki YOK — değer değiştikçe `UFenerPili`
+ * çağırır (tek tik kaynağı, ana menüde de boşa çalışmaz).
+ *
+ * UMG Designer'daki widget adları aşağıdakilerle BİREBİR aynı olmalı.
+ * Sadece `PilCubugu` zorunlu; diğerleri silinse de widget çalışır.
+ */
+UCLASS()
+class MYPROJECT2_API UFenerPiliWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	/** Doluluk (0..1) ve eşiklere göre belirlenen rengi uygular. */
+	UFUNCTION(BlueprintCallable, Category = "Pil", meta = (DisplayName = "Pili Güncelle"))
+	void Guncelle(float Yuzde, FLinearColor Renk);
+
+	/**
+	 * Pil `DusukPilEsigi`'nin altına inince (true) ya da üstüne çıkınca (false) BİR KEZ çağrılır. Yanıp sönme / "!" / "BOŞ" gibi
+	 * biçim ipuçları (renk körlüğü için) UMG animasyonuyla Blueprint'te yapılır. Replikasyon/RPC yok, yalnız yerel görünüm.
+	 */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Pil", meta = (DisplayName = "Düşük Pil"))
+	void DusukPil(bool bDusuk);
+
+	/** Bu doluluğun (0..1) altı "düşük pil" sayılır (varsayılan = kırmızı eşik). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pil", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float DusukPilEsigi = 0.15f;
+
+	/** Pil kutusunun içindeki dolum çubuğu. */
+	UPROPERTY(meta = (BindWidget))
+	UProgressBar* PilCubugu = nullptr;
+
+	/** "%100" yazısı. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* PilYazisi = nullptr;
+
+	/** Pilin sağındaki küçük uç (simge görünümü için). */
+	UPROPERTY(meta = (BindWidgetOptional))
+	UImage* PilBasi = nullptr;
+
+	/** Kamera vizörü: kırmızı REC noktası (yanıp söner) ve "00:00:00" sayaç yazısı. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	UImage* RecNokta = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* RecSure = nullptr;
+
+protected:
+	virtual void NativeTick(const FGeometry&amp; MyGeometry, float InDeltaTime) override;
+
+private:
+	double RecBaslangic = -1.0;
+	bool bSonDusukPil = false;   // `DusukPil` yalnız durum değişince çağrılsın
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="FenerPiliWidget.cpp.html">Önceki: FenerPiliWidget.cpp</a><a href="FenerProfilHacmi.cpp.html">Sonraki: FenerProfilHacmi.cpp</a></div></main></body></html>

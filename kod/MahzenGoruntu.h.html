@@ -1,0 +1,67 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>MahzenGoruntu.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenGoruntu.cpp.html">Önceki: MahzenGoruntu.cpp</a><a href="MahzenHarita.cpp.html">Sonraki: MahzenHarita.cpp</a></div><h1>MahzenGoruntu.h <small>67 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "MahzenGoruntu.generated.h"
+
+class UCameraComponent;
+
+/**
+ * Yerel oyuncunun kamerasına iki görüntü ayarı uygular. Replikasyon yok, yalnız yerel ekran.
+ *
+ * 1) POZLAMA TESTİ  `mahzen.Pozlama`
+ *    0 = mevcut davranış (bu sistem hiçbir şeye dokunmaz)
+ *    1 = sabit pozlama (AEM_Manual + `mahzen.Pozlama.Sabit` EV sapması)
+ *    2 = otomatik ama dar aralık + yavaş adaptasyon (`.Min`, `.Max`, `.Yukari`, `.Asagi`)
+ *    Aynı noktadan üç modu karşılaştırmak için tasarlandı. Karar verilince değerler sabitlenir.
+ *    DİKKAT (doğrulanmalı): Manual modda AutoExposureBias etkisi göz uyumu (EyeAdaptation) açık olmayı
+ *    gerektirebilir (CctvSistemi'nde bu şekilde ölçülmüştü).
+ *
+ * 2) IŞIK KALİTESİ  `mahzen.IsikKalitesi`
+ *    0 = Standart (Lumen GI kapalı, mevcut proje ayarı), 1 = Yüksek (Lumen GI + Lumen yansıma, kamera PP ile).
+ *    Maliyet yüksek: 4 oyunculu co-op'ta FPS ölçülmeli. Ayarlar ekranından seçilir (UMahzenAyar).
+ *
+ * Başka bir sistemin (ör. jumpscare) AutoExposureBias'ı varken bu sistem onu ezmez.
+ */
+UCLASS()
+class MYPROJECT2_API UMahzenGoruntu : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+private:
+	void Uygula(UCameraComponent* Kam);
+	/** Yazdığımız tüm override'ları kaldırır (mod 0'a dönüş ya da kamera değişimi). */
+	void Temizle(UCameraComponent* Kam);
+
+	TWeakObjectPtr&lt;UCameraComponent&gt; SonKamera;
+	bool bPozlamaYazildi = false;
+	bool bBiasBizde = false;
+	float SonBias = 0.f;
+	bool bGIYazildi = false;
+
+	// Görünüm (fener referansı) post-process'i: yazdığımız son değerler ve sahiplik (başka sistem sahiplendiyse dokunma).
+	// 0 bloom, 1 bloom eşiği, 2 vinyet, 3 doygunluk, 4 kontrast, 5 grain, 6 kromatik
+	static constexpr int32 GorunumAlan = 8;   // 7 = motion blur miktari (0)
+	float GSon[GorunumAlan] = {};
+	bool GBizde[GorunumAlan] = {};
+	bool bGorunumYazildi = false;
+	void GorunumUygula(UCameraComponent* Kam);
+	void GorunumTemizle(UCameraComponent* Kam);
+
+	// Gece goruntusu renk-donusumu (MI_PP_GeceGorusu): haritadaki PostProcessVolume'da blendable olarak SUREKLI Blend=1.0
+	// uygulaniyordu. Oyunda volume'un blendable'i bir dinamik ornekle (MID) degistirilir; Blend yalnizca gece gorusu
+	// patlamasi (UFenerPili::GeceGorusuAktif) sirasinda yumusak gecisle 1'e cikar, aksi halde 0 (agirlik 0: gecis hic calismaz).
+	void GeceGorusuPPSur(float DeltaTime);
+	TWeakObjectPtr&lt;class APostProcessVolume&gt; GGVolume;
+	UPROPERTY(Transient)
+	TObjectPtr&lt;class UMaterialInstanceDynamic&gt; GGMid = nullptr;
+	int32 GGIndeks = INDEX_NONE;
+	float GGBlend = 0.f;
+	float GGAramaKalan = 0.f;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenGoruntu.cpp.html">Önceki: MahzenGoruntu.cpp</a><a href="MahzenHarita.cpp.html">Sonraki: MahzenHarita.cpp</a></div></main></body></html>

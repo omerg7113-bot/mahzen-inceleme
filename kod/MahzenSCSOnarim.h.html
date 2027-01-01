@@ -1,0 +1,43 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>MahzenSCSOnarim.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenSCSOnarim.cpp.html">Önceki: MahzenSCSOnarim.cpp</a><a href="MahzenTest.cpp.html">Sonraki: MahzenTest.cpp</a></div><h1>MahzenSCSOnarim.h <small>43 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "MahzenSCSOnarim.generated.h"
+
+class UBlueprint;
+
+/**
+ * Editör aracı: Blueprint bileşen ağacının (SimpleConstructionScript) ham kayıtlarını döker ve bozuk ebeveyn
+ * kaydını onarır. Neden: BP_FirstPersonCharacter'ı editörde açmak SubobjectEditor'ı çökertiyordu (kamera düğümünün
+ * ebeveyn verisi bozuk); Python bu alanlara erişemiyor. Yalnız editörde anlamlı, oyunda hiçbir şey yapmaz.
+ */
+UCLASS()
+class MYPROJECT2_API UMahzenSCSOnarim : public UBlueprintFunctionLibrary
+{
+	GENERATED_BODY()
+
+public:
+	/** Her SCS düğümünün ham kayıtlarını satır satır döndürür. */
+	UFUNCTION(BlueprintCallable, Category = "Mahzen|Editor")
+	static FString SCSDokum(UBlueprint* BP);
+
+	/** Düğümün ebeveyn kaydını yazar (ParentComponentOrVariableName / bIsParentComponentNative / OwnerClassName / AttachToName). */
+	UFUNCTION(BlueprintCallable, Category = "Mahzen|Editor")
+	static FString SCSEbeveynYaz(UBlueprint* BP, FName Dugum, FName Ebeveyn, bool bEbeveynNative, FName SahipSinif, FName SoketAdi);
+
+	/** Düğümün bileşen şablonunu temiz bir kopyayla değiştirir (özellikler kopyalanır, eski şablon yeniden adlandırılıp atılır). */
+	UFUNCTION(BlueprintCallable, Category = "Mahzen|Editor")
+	static FString SCSSablonYenile(UBlueprint* BP, FName Dugum);
+
+	/** Kok dugum listesini indeks sirasiyla dokar (null/yinelenen/ulasilamayan kayitlari isaretler). */
+	UFUNCTION(BlueprintCallable, Category = "Mahzen|Editor")
+	static FString SCSKokDokum(UBlueprint* BP);
+
+	/** Kok listesinden null, yinelenen ve agacta olmayan kayitlari siler. */
+	UFUNCTION(BlueprintCallable, Category = "Mahzen|Editor")
+	static FString SCSKokTemizle(UBlueprint* BP);
+
+	/** TEST: duğümü yalnız bellekte ağaçtan çıkarır (kaydetme!). Çökme avı için. */
+	UFUNCTION(BlueprintCallable, Category = "Mahzen|Editor")
+	static FString SCSDugumCikar(UBlueprint* BP, FName Dugum);
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MahzenSCSOnarim.cpp.html">Önceki: MahzenSCSOnarim.cpp</a><a href="MahzenTest.cpp.html">Sonraki: MahzenTest.cpp</a></div></main></body></html>

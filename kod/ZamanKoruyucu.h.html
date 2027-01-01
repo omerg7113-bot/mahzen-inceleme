@@ -1,0 +1,33 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ZamanKoruyucu.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ZamanKoruyucu.cpp.html">Önceki: ZamanKoruyucu.cpp</a><a href="ZorlukHudGizleyici.cpp.html">Sonraki: ZorlukHudGizleyici.cpp</a></div><h1>ZamanKoruyucu.h <small>33 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "ZamanKoruyucu.generated.h"
+
+/**
+ * Çok oyunculuda dünya zamanının yavaşlamasını (global time dilation) engeller.
+ *
+ * Sorun: envanter ve not okuma ekranları dünya zamanını 1e-4'e düşürüp geri açıyor (BP_EnvanterPC,
+ * BP_Not). Tek oyunculuda bu "duraklatma" gibi çalışıyor, ama co-op'ta zaman dilation'ı herkesi
+ * etkiliyor ve ağa yayılıyor: biri envanteri açınca diğer oyuncu eski konumuna "ışınlanıyor",
+ * oyun donuyor ve hareket düzeltmeleri (rubber-band) yaşanıyor.
+ *
+ * Kural: tek oyunculuda hiçbir şey değişmez. Çok oyunculuda zaman, oyun başlayana kadar (ön salon /
+ * zorluk ekranı: dünya bilerek donuk) serbest; zorluk seçilip zaman ilk kez normale dönünce oyun
+ * "başladı" sayılır ve bundan sonra zaman 1.0'dan düşük kalamaz.
+ */
+UCLASS()
+class MYPROJECT2_API UZamanKoruyucu : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+private:
+	bool bDondu = false;     // başlangıçta zaman en az bir kez donduruldu (ön salon / zorluk ekranı)
+	double NormalBaslangic = TNumericLimits&lt;double&gt;::Max();   // istemci: zaman ne zamandır normal akıyor
+	bool bBasladi = false;   // donuk dönem bitti: oyun akıyor
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ZamanKoruyucu.cpp.html">Önceki: ZamanKoruyucu.cpp</a><a href="ZorlukHudGizleyici.cpp.html">Sonraki: ZorlukHudGizleyici.cpp</a></div></main></body></html>

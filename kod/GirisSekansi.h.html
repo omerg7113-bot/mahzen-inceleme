@@ -1,0 +1,87 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>GirisSekansi.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="GirisSekansi.cpp.html">Önceki: GirisSekansi.cpp</a><a href="GirisSekansi_Ekran.inl.html">Sonraki: GirisSekansi_Ekran.inl</a></div><h1>GirisSekansi.h <small>87 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "Containers/Ticker.h"
+#include "GirisSekansi.generated.h"
+
+class ACameraActor;
+class SGirisEkrani;
+class UAudioComponent;
+class UPointLightComponent;
+class UTexture2D;
+class UUserWidget;
+class FGirisGirdiIsleyici;
+
+/**
+ * Yeni oyunun açılış sekansı (18.11): hikâye + oynanışı anlatan, atlanabilir fragman tarzı giriş.
+ *
+ *  1) Siyah ekranda yer/yıl ve hikâye cümleleri (daktilo/film jenerik düzeni),
+ *  2) Gerçek evin içinden 3 sinematik çekim (letterbox, yavaş ilerleme, altyazı): hol, tapınak, doğu koridoru,
+ *  3) Başlık kartı (MAHZEN) + kapı vuruşu,
+ *  4) "Nasıl oynanır" kartı: tuşlar ayarlardan okunur (kullanıcı değiştirdiyse doğru harf görünür),
+ *  5) Oyuna geçiş + birkaç saniye "Hedef" satırı.
+ *
+ * Yalnızca Ana Menü -&gt; YENİ OYUN / CO-OP KUR ile açılan oyunda bir kez oynar (UMahzenArayuz::OyunuBaslat bayrağı kurar).
+ * "Devam Et" ve "Tekrar Dene" göstermez. Herhangi bir tuş / fare tıklaması atlar. `mahzen.GirisAtla 1` kapatır.
+ *
+ * Dünya zorluk ekranı yüzünden donuk olabileceği için (time dilation 1e-4) her şey çekirdek ticker ile gerçek zamanda sürülür;
+ * kamera hareketini kendi ticker'ımız yapar, oyun HUD'ı sekans boyunca gizlenir.
+ */
+UCLASS()
+class MYPROJECT2_API UGirisSekansi : public UWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void OnWorldBeginPlay(UWorld&amp; InWorld) override;
+	virtual void Deinitialize() override;
+
+	/** Bir sonraki açılan oyun dünyasında sekans gösterilsin (UMahzenArayuz::OyunuBaslat çağırır). */
+	static void SonrakiOyundaGoster();
+
+	/** Sekans şu an oynuyor mu (gerilim sesi / saklanma ipuçları bu sürede kapalı kalır). */
+	bool SekansAktifMi() const { return bBasladi &amp;&amp; !bBitti; }
+
+private:
+	bool Guncelle(float DeltaTime);
+	void Baslat(APlayerController* PC);
+	void Bitir();
+	void KamerayiSur(float T);
+	void HudGizle(bool bYeniTara);
+	void HudGeri();
+	void SesCal(const TCHAR* Yol, float Ses);
+
+	FTSTicker::FDelegateHandle TickerTutamaci;
+	TSharedPtr&lt;SGirisEkrani&gt; Ekran;
+	TSharedPtr&lt;FGirisGirdiIsleyici&gt; Girdi;
+	TWeakObjectPtr&lt;ACameraActor&gt; Kamera;
+	TWeakObjectPtr&lt;APlayerController&gt; Denetleyici;
+	TWeakObjectPtr&lt;UAudioComponent&gt; Uguldu;
+	TWeakObjectPtr&lt;UAudioComponent&gt; Nabiz;
+	TWeakObjectPtr&lt;UPointLightComponent&gt; Isik;
+
+	// Sekansta kullanılan oyun içi varlıklar (GC tutması için UPROPERTY)
+	UPROPERTY() TObjectPtr&lt;UTexture2D&gt; TexMahzen;
+	UPROPERTY() TObjectPtr&lt;UTexture2D&gt; TexRitual;
+	UPROPERTY() TObjectPtr&lt;UTexture2D&gt; TexNotRitual;
+	UPROPERTY() TObjectPtr&lt;UTexture2D&gt; TexNotEv;
+	UPROPERTY() TObjectPtr&lt;UTexture2D&gt; TexKagit;
+	UPROPERTY() TObjectPtr&lt;UObject&gt; FontDaktilo;
+	UPROPERTY() TObjectPtr&lt;UObject&gt; FontEl;
+
+	int32 SayiOda = 0;
+	int32 SayiKasa = 0;
+	int32 SayiAnahtar = 0;
+	TMap&lt;TWeakObjectPtr&lt;UUserWidget&gt;, ESlateVisibility&gt; Gizlenen;
+
+	double BaslamaZamani = 0.0;
+	double SonHudTarama = 0.0;
+	float Sure = 0.f;
+	float AtlaZamani = -1.f;     // atlandıysa atlanma anı
+	bool bBasladi = false;
+	bool bGirdiKapali = false;
+	bool bBitti = false;
+	int32 SonOlayIndeksi = -1;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="GirisSekansi.cpp.html">Önceki: GirisSekansi.cpp</a><a href="GirisSekansi_Ekran.inl.html">Sonraki: GirisSekansi_Ekran.inl</a></div></main></body></html>

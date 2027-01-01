@@ -1,0 +1,390 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>SelimGiris.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="RahatsizBebek.h.html">Önceki: RahatsizBebek.h</a><a href="TestRehberi.cpp.html">Sonraki: TestRehberi.cpp</a></div><h1>SelimGiris.cpp <small>390 satır</small></h1><pre>// Memur Selim (yaka 417): Karakol'un açılışındaki yüz yüze konuşma, sonra masasında çalışması.
+// Her makine kendi kopyasını gösterir; sunucu yalnız oyuncuları masanın karşısına taşır.
+// KATİL OLDUĞU HİÇBİR YERDE BELLİ EDİLMEZ (finale kadar).
+#include "AudioFunctionLibrary.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "EngineUtils.h"
+#include "EtkilesimSunucu.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+
+#include "GirisSekansi.h"
+#include "HAL/IConsoleManager.h"
+#include "KarakolDava.h"
+#include "Kismet/GameplayStatics.h"
+#include "MahzenAyar.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "OyunDurumu.h"
+#include "OyunSonu.h"
+#include "Rendering/DrawElements.h"
+#include "Rendering/SlateRenderer.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
+#include "Styling/CoreStyle.h"
+#include "UObject/StrongObjectPtr.h"
+#include "Widgets/SLeafWidget.h"
+
+static TAutoConsoleVariable&lt;int32&gt; CVarSelimGiris(TEXT("mahzen.SelimGiris"), 1, TEXT("Karakol açılışında Selim'le konuşma: 1 açık, 0 kapalı."));
+static TAutoConsoleVariable&lt;float&gt; CVarSelimIsik(TEXT("mahzen.SelimIsik"), 1.f, TEXT("Konuşma sırasındaki masa ışığının çarpanı."));
+
+namespace SelimNS
+{
+	const FVector GYer(2922.f, 168.f, 648.f);          // sandalyesi; yüzü +Y'ye (masaya) bakar
+	const FVector GKamera(2922.f, 306.f, 781.f), GYuz(2922.f, 176.f, 773.f);
+	const FVector GBaslangic(1350.f, -700.f, 754.f);   // haritadaki PlayerStart
+	constexpr float GYon = 0.f;                        // modelin +Y'ye bakması için gereken dönüş
+	constexpr int32 O_MEMUR = 3;
+
+	struct FCumle { const TCHAR* Yazi; float Bas, Son; };   // Bas-Son: mırıldanma kaydında çalınacak parça (sn)
+	const FCumle GCumle[] = {
+		{ TEXT("Geç kaldınız."), 6.75f, 7.85f },
+		{ TEXT("Dün gece iki kız çocuğu kaçtı buradan."), 27.75f, 30.15f },
+		{ TEXT("Biri daha bebek."), 2.05f, 3.5f },
+		{ TEXT("Büyü var diyorlar üzerlerinde. Lanetliymişler."), 10.2f, 12.5f },
+		{ TEXT("Ben karışmam."), 24.05f, 25.75f },
+		{ TEXT("Arayacaksanız arayın."), 18.35f, 19.35f },
+		{ TEXT("Ama bulduğunuz her şeyi önce bana gösterin."), 19.5f, 21.45f } };
+	constexpr int32 GAdet = UE_ARRAY_COUNT(GCumle);
+	// Kaydın ses şiddeti, saniyede 20 değer (0-9): ağız buna göre açılır.
+	const char* const GZarf = "00101000110113110111100001100100000001011135557776899999868878877566563220000001000000000000000000000000000000699998531100000000000000000000159999867878876421000000100000110000000000000000000001000010210000000000000001999999776567853565357779874566667532233269984695632211000000000000000000000000000000000000000000000000014999961111011113310000000000000000000000000000000899877544544321000000000499986668989974499874312269510000000000011000000000001110001111000102210000000000010100000000000000000000000245699954345666769963233211000000000000000000000000000000000000000599865422465787776766565455775323455643455323210000000000000000000";
+
+	float CumleSuresi(int32 i) { return FMath::Max(GCumle[i].Son - GCumle[i].Bas + .7f, 1.f + .055f * FCString::Strlen(GCumle[i].Yazi)); }
+
+	/** Üstte ve altta siyah şerit, altta söylenen söz. */
+	class SSelimYazi : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SSelimYazi) {} SLATE_END_ARGS()
+		void Construct(const FArguments&amp;) { SetCanTick(false); Font.Reset(LoadObject&lt;UFont&gt;(nullptr, TEXT("/Game/Mahzen/UI/F_Mahzen.F_Mahzen"))); }
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(100, 100); }
+		virtual int32 OnPaint(const FPaintArgs&amp;, const FGeometry&amp; G, const FSlateRect&amp;, FSlateWindowElementList&amp; O, int32 L, const FWidgetStyle&amp;, bool) const override
+		{
+			const FVector2f B = FVector2f(G.GetLocalSize()); const float Ol = B.Y / 1080.f, H = 118 * Ol * Serit;
+			const FSlateBrush* Bz = FCoreStyle::Get().GetBrush("WhiteBrush");
+			auto Dol = [&amp;](FVector2f Y, FVector2f S, FLinearColor C) { FSlateDrawElement::MakeBox(O, ++L, G.ToPaintGeometry(S, FSlateLayoutTransform(Y)), Bz, ESlateDrawEffect::None, C); };
+			if (Karanlik &gt; .003f) { Dol(FVector2f::ZeroVector, B, FLinearColor(0, 0, 0, Karanlik)); }
+			Dol(FVector2f::ZeroVector, FVector2f(B.X, H), FLinearColor::Black); Dol(FVector2f(0, B.Y - H), FVector2f(B.X, H), FLinearColor::Black);
+			const TSharedRef&lt;FSlateFontMeasure&gt; M = FSlateApplication::Get().GetRenderer()-&gt;GetFontMeasureService();
+			auto Yaz = [&amp;](const FString&amp; S, int32 Boy, float Y, FLinearColor C)
+			{
+				const int32 Pt = FMath::Max(8, FMath::RoundToInt(Boy * Ol)); const FSlateFontInfo F = Font ? FSlateFontInfo(Font.Get(), Pt) : FCoreStyle::GetDefaultFontStyle("Regular", Pt);
+				const float X = (B.X - float(M-&gt;Measure(S, F).X)) * .5f; FLinearColor G2(0, 0, 0, C.A * .8f);
+				FSlateDrawElement::MakeText(O, ++L, G.ToPaintGeometry(B, FSlateLayoutTransform(FVector2f(X + 2 * Ol, Y + 2 * Ol))), S, F, ESlateDrawEffect::None, G2);
+				FSlateDrawElement::MakeText(O, ++L, G.ToPaintGeometry(B, FSlateLayoutTransform(FVector2f(X, Y))), S, F, ESlateDrawEffect::None, C);
+			};
+			if (!Metin.IsEmpty()) { Yaz(Metin, 27, B.Y - 92 * Ol, FLinearColor(.86f, .82f, .72f, Parlak)); }
+			if (Serit &gt; .95f) { Yaz(Ipucu, 12, B.Y - 30 * Ol, FLinearColor(.45f, .42f, .36f, .8f)); }
+			return L;
+		}
+		FString Metin, Ipucu; float Parlak = 0, Serit = 0, Karanlik = 1; TStrongObjectPtr&lt;UFont&gt; Font;
+	};
+
+	enum class EDurum : uint8 { Bekle, Konus, Calis, Gitti };
+	struct FSelim
+	{
+		TWeakObjectPtr&lt;AKarakolDava&gt; Dava; TWeakObjectPtr&lt;USkeletalMeshComponent&gt; Govde; TWeakObjectPtr&lt;UBoxComponent&gt; Engel; TWeakObjectPtr&lt;UPointLightComponent&gt; Isik;
+		TWeakObjectPtr&lt;UAudioComponent&gt; Ses; TWeakObjectPtr&lt;ACameraActor&gt; Kamera; TWeakObjectPtr&lt;APlayerController&gt; PC; TSharedPtr&lt;SSelimYazi&gt; Ekran;
+		TArray&lt;TWeakObjectPtr&lt;APawn&gt;&gt; Yerlesen;
+		EDurum Durum = EDurum::Bekle; int32 Cumle = -1; float T = 0, CT = 0, Yas = 0, Kirp = 2, Bak = 0, BakBekle = 0;
+		TMap&lt;FName, float&gt; M;
+	};
+	TArray&lt;TSharedPtr&lt;FSelim&gt;&gt; Hepsi;
+	FSelim* Bul(const AKarakolDava* A) { for (const TSharedPtr&lt;FSelim&gt;&amp; S : Hepsi) { if (S-&gt;Dava.Get() == A) { return S.Get(); } } return nullptr; }
+	FSelim* Bul(const UWorld* W) { for (const TSharedPtr&lt;FSelim&gt;&amp; S : Hepsi) { if (S-&gt;Dava.IsValid() &amp;&amp; S-&gt;Dava-&gt;GetWorld() == W) { return S.Get(); } } return nullptr; }
+
+	void Mimik(FSelim&amp; S, const TCHAR* Ad, float Hedef, float Hiz, float Dt)
+	{
+		float&amp; V = S.M.FindOrAdd(FName(Ad)); V = FMath::FInterpTo(V, Hedef, Dt, Hiz); if (S.Govde.IsValid()) { S.Govde-&gt;SetMorphTarget(FName(Ad), V); }
+	}
+
+	void SahneKapat(FSelim&amp; S)
+	{
+		if (S.Ekran.IsValid() &amp;&amp; GEngine &amp;&amp; GEngine-&gt;GameViewport) { GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(S.Ekran.ToSharedRef()); }
+		S.Ekran.Reset();
+		if (S.Ses.IsValid()) { S.Ses-&gt;FadeOut(.3f, 0.f); }
+		if (S.PC.IsValid())
+		{
+			S.PC-&gt;SetIgnoreMoveInput(false); S.PC-&gt;SetIgnoreLookInput(false);
+			if (S.Kamera.IsValid() &amp;&amp; S.PC-&gt;GetViewTarget() == S.Kamera.Get() &amp;&amp; S.PC-&gt;GetPawn()) { S.PC-&gt;SetViewTargetWithBlend(S.PC-&gt;GetPawn(), .9f, VTBlend_EaseInOut, 2.f); }
+		}
+		if (S.Kamera.IsValid()) { S.Kamera-&gt;SetLifeSpan(1.5f); }
+		S.PC.Reset();
+	}
+
+	void CumleBaslat(FSelim&amp; S, int32 i)
+	{
+		S.Cumle = i; S.CT = 0;
+		if (i &gt;= GAdet) { SahneKapat(S); S.Durum = EDurum::Calis; UE_LOG(LogTemp, Log, TEXT("SelimGiris: konusma bitti (%.1f sn)"), S.T); return; }
+		if (S.Ses.IsValid()) { S.Ses-&gt;SetVolumeMultiplier(.75f); S.Ses-&gt;Play(GCumle[i].Bas); }
+	}
+
+	void SahneBaslat(FSelim&amp; S, APlayerController* PC)
+	{
+		S.Durum = EDurum::Konus; S.T = 0; S.Cumle = -1; S.CT = 0; S.PC = PC;
+		PC-&gt;SetIgnoreMoveInput(true); PC-&gt;SetIgnoreLookInput(true);
+		if (APawn* P = PC-&gt;GetPawn()) { PC-&gt;SetControlRotation((GYuz - (P-&gt;GetActorLocation() + FVector(0, 0, 60))).Rotation()); }
+		FActorSpawnParameters Sp; Sp.ObjectFlags |= RF_Transient; Sp.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (ACameraActor* K = PC-&gt;GetWorld()-&gt;SpawnActor&lt;ACameraActor&gt;(GKamera, (GYuz - GKamera).Rotation(), Sp))
+		{
+			K-&gt;GetCameraComponent()-&gt;SetFieldOfView(48.f); K-&gt;GetCameraComponent()-&gt;bConstrainAspectRatio = false; S.Kamera = K; PC-&gt;SetViewTarget(K);
+		}
+		if (GEngine &amp;&amp; GEngine-&gt;GameViewport)
+		{
+			S.Ekran = SNew(SSelimYazi).Visibility(EVisibility::HitTestInvisible); S.Ekran-&gt;Ipucu = UMahzenAyar::TusHarfi(TEXT("NotKapi")) + TEXT(": geç");
+			GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(S.Ekran.ToSharedRef(), 74);
+		}
+		UE_LOG(LogTemp, Log, TEXT("SelimGiris: konusma basladi"));
+	}
+
+	/** Sunucu: haritanın girişinde doğan oyuncu Selim'in masasının karşısında başlar. */
+	void Yerlestir(FSelim&amp; S)
+	{
+		for (APawn* P : UEtkilesimSunucu::YasayanOyuncular(S.Dava.Get()))
+		{
+			if (!P || S.Yerlesen.Contains(P)) { continue; }
+			const int32 n = S.Yerlesen.Add(P);
+			if (FVector::Dist2D(P-&gt;GetActorLocation(), GBaslangic) &gt; 700) { continue; }   // kayıttan dönen ya da zaten içerideki oyuncu
+			const float Kay[4] = { 0.f, -75.f, 75.f, -150.f };
+			P-&gt;TeleportTo(FVector(GYer.X + Kay[n % 4], 372.f, GYer.Z + 98.f), FRotator(0, -90, 0), false, true);
+			UE_LOG(LogTemp, Log, TEXT("SelimGiris: %s masaya alindi %s"), *P-&gt;GetName(), *P-&gt;GetActorLocation().ToCompactString());
+		}
+	}
+
+	// ------------------------------------------------------------ sigara (yalnız görsel)
+	// Sigaranın yanan ucunun Selim'e göre yeri (cm); memur_oyun.py "UC" satırlarından.
+	const FVector GUcMasa(-26.5f, 46.8f, 88.5f), GUcOrta(-12.1f, 39.7f, 105.9f), GUcAgiz(-.8f, 16.4f, 126.3f), GUcPaket(10.5f, 4.6f, 0.f), GAgiz(0.f, 12.f, 126.5f);
+	constexpr float GNefesBas[3] = { 14.f, 24.f, 34.f }, GSigaraSon = 46.f;
+	struct FPuf { TWeakObjectPtr&lt;UStaticMeshComponent&gt; C; TWeakObjectPtr&lt;UMaterialInstanceDynamic&gt; M; FVector Yer = FVector::ZeroVector, Hiz = FVector::ZeroVector; float Yas = 99, Omur = 1, Boy = 1, Koyu = 0, Don = 0; };
+	struct FSigara
+	{
+		float T = -1, Bekle = 6, Agizda = 0, Uretim = 0, Ufle = 0; int32 Ses = 0; bool bIlk = true;
+		TArray&lt;FPuf&gt; Puf; TWeakObjectPtr&lt;UPointLightComponent&gt; Alev; TWeakObjectPtr&lt;UMaterialInstanceDynamic&gt; Kor; TWeakObjectPtr&lt;AActor&gt; Tek; TMap&lt;FName, bool&gt; Acik;
+	};
+	TMap&lt;const AKarakolDava*, TSharedPtr&lt;FSigara&gt;&gt; GSigara;
+
+	void Bolum(FSelim&amp; S, FSigara&amp; G, const TCHAR* Ad, bool b)
+	{
+		if (const bool* E = G.Acik.Find(FName(Ad))) { if (*E == b) { return; } } G.Acik.Add(FName(Ad), b);
+		const int32 i = S.Govde-&gt;GetMaterialIndex(FName(*(FString(TEXT("M_")) + Ad))); if (i != INDEX_NONE) { S.Govde-&gt;ShowMaterialSection(i, i, b, 0); }
+	}
+
+	void SigaraKur(FSelim&amp; S, AActor* IA)
+	{
+		TSharedPtr&lt;FSigara&gt; G = MakeShared&lt;FSigara&gt;(); GSigara.Add(S.Dava.Get(), G);
+		for (const TCHAR* Ad : { TEXT("Sigara"), TEXT("Kor"), TEXT("Cakmak"), TEXT("Alev") }) { Bolum(S, *G, Ad, false); }
+		const int32 k = S.Govde-&gt;GetMaterialIndex(TEXT("M_Kor")); if (k != INDEX_NONE) { G-&gt;Kor = S.Govde-&gt;CreateDynamicMaterialInstance(k); }
+		const int32 a = S.Govde-&gt;GetMaterialIndex(TEXT("M_Alev")); if (a != INDEX_NONE) { if (UMaterialInstanceDynamic* M = S.Govde-&gt;CreateDynamicMaterialInstance(a)) { M-&gt;SetScalarParameterValue(TEXT("Parlak"), 60000.f); } }
+		UPointLightComponent* I = NewObject&lt;UPointLightComponent&gt;(IA); I-&gt;SetMobility(EComponentMobility::Movable); I-&gt;SetupAttachment(IA-&gt;GetRootComponent()); I-&gt;bUseInverseSquaredFalloff = false; I-&gt;LightFalloffExponent = 2.f; I-&gt;SetAttenuationRadius(95); I-&gt;SetCastShadows(false); I-&gt;SetLightColor(FLinearColor(1.f, .55f, .2f)); I-&gt;SetIntensity(0); I-&gt;RegisterComponent(); G-&gt;Alev = I;
+		UStaticMesh* Dz = LoadObject&lt;UStaticMesh&gt;(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")); UMaterialInterface* Mt = LoadObject&lt;UMaterialInterface&gt;(nullptr, TEXT("/Game/Mahzen/Selim/M_Selim_Duman.M_Selim_Duman"));
+		for (int32 i = 0; i &lt; 46 &amp;&amp; Dz &amp;&amp; Mt; ++i)
+		{
+			UStaticMeshComponent* C = NewObject&lt;UStaticMeshComponent&gt;(IA); C-&gt;SetStaticMesh(Dz); C-&gt;SetMobility(EComponentMobility::Movable); C-&gt;SetUsingAbsoluteLocation(true); C-&gt;SetUsingAbsoluteRotation(true); C-&gt;SetUsingAbsoluteScale(true); C-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision); C-&gt;SetCastShadow(false); C-&gt;SetCanEverAffectNavigation(false); C-&gt;SetVisibility(false); C-&gt;SetupAttachment(IA-&gt;GetRootComponent()); C-&gt;RegisterComponent();
+			FPuf P; P.C = C; P.M = C-&gt;CreateDynamicMaterialInstance(0, Mt); G-&gt;Puf.Add(P);
+		}
+		// Masadaki paket elinin yetişeceği yere gelsin (yalnız bu oyunda, harita değişmez).
+		for (TActorIterator&lt;AStaticMeshActor&gt; It(IA-&gt;GetWorld()); It; ++It)
+		{
+			UStaticMeshComponent* C = It-&gt;GetStaticMeshComponent(); if (!C || !C-&gt;GetStaticMesh() || !C-&gt;GetStaticMesh()-&gt;GetName().StartsWith(TEXT("cigarette_pack")) || FVector::Dist2D(C-&gt;Bounds.Origin, FVector(2907, 260, 0)) &gt; 12) { continue; }
+			C-&gt;SetMobility(EComponentMobility::Movable); It-&gt;AddActorWorldOffset(FVector(-1, -34, 0)); if (C-&gt;GetStaticMesh()-&gt;GetName() == TEXT("cigarette_pack_cigarette")) { G-&gt;Tek = *It; }
+		}
+	}
+
+	void DumanVer(FSigara&amp; G, const FVector&amp; K, const FVector&amp; Hiz, float Omur, float Boy, float Koyu)
+	{
+		for (FPuf&amp; P : G.Puf) { if (P.Yas &gt;= P.Omur) { P.Yas = 0; P.Omur = Omur; P.Yer = K; P.Hiz = Hiz; P.Boy = Boy; P.Koyu = Koyu; P.Don = FMath::FRandRange(0.f, 360.f); return; } }
+	}
+
+	/** Sıradaki sigara anını uygular; dönen değer: sigara ağza ne kadar yakın (0-1). */
+	void SigaraTik(FSelim&amp; S, FSigara&amp; G, float Dt, bool bOlur, const APlayerController* PC)
+	{
+		auto Ara = [](float a, float b, float x) { return FMath::SmoothStep(a, b, x); };
+		if (!bOlur) { if (G.T &gt;= 0) { G.T = -1; G.Bekle = 8; } }
+		else if (G.T &lt; 0) { G.Bekle -= Dt; if (G.Bekle &lt;= 0) { G.T = 0; G.Ses = 0; } }
+		else { G.T += Dt; if (G.T &gt; GSigaraSon) { G.T = -1; G.Bekle = FMath::FRandRange(40.f, 75.f); } }
+		const float T = G.T; const bool bVar = T &gt;= 0;
+		float Pk = 0, Ag = 0, At = 0, Cek = 0; G.Ufle = 0;
+		if (bVar)
+		{
+			Pk = Ara(.1f, 1.f, T) * (1 - Ara(1.3f, 2.2f, T)) + .6f * Ara(43.2f, 44.1f, T) * (1 - Ara(44.7f, 45.8f, T));
+			Ag = Ara(1.4f, 2.8f, T) * (1 - Ara(6.9f, 8.3f, T)); At = Ara(2.5f, 3.8f, T) * (1 - Ara(5.6f, 6.9f, T)); Cek = Ara(4.9f, 5.4f, T) * (1 - Ara(6.5f, 7.f, T)); if (T &gt; 7.9f &amp;&amp; T &lt; 9.9f) { G.Ufle = 1; }
+			for (float B : GNefesBas) { Ag += Ara(B, B + 1.4f, T) * (1 - Ara(B + 3.2f, B + 4.6f, T)); Cek += Ara(B + 1.5f, B + 1.9f, T) * (1 - Ara(B + 2.9f, B + 3.3f, T)); if (T &gt; B + 4.1f &amp;&amp; T &lt; B + 6.2f) { G.Ufle = 1; } }
+		}
+		G.Agizda = Ag;
+		const float AgO = Ag &lt; .5f ? 2 * Ag : 2 - 2 * Ag, AgA = FMath::Max(0.f, 2 * Ag - 1), AtO = At &lt; .5f ? 2 * At : 2 - 2 * At, AtA = FMath::Max(0.f, 2 * At - 1);
+		S.Govde-&gt;SetMorphTarget(TEXT("SigPaket"), Pk); S.Govde-&gt;SetMorphTarget(TEXT("SigOrta"), AgO); S.Govde-&gt;SetMorphTarget(TEXT("SigAgiz"), AgA); S.Govde-&gt;SetMorphTarget(TEXT("AtesOrta"), AtO); S.Govde-&gt;SetMorphTarget(TEXT("AtesAgiz"), AtA);
+		const bool bSig = T &gt; 1.05f &amp;&amp; T &lt; 44.3f, bAlev = T &gt; 4.35f &amp;&amp; T &lt; 5.5f, bKor = T &gt; 4.8f &amp;&amp; T &lt; 44.3f;
+		Bolum(S, G, TEXT("Sigara"), bSig); Bolum(S, G, TEXT("Kor"), bSig); Bolum(S, G, TEXT("Cakmak"), At &gt; .3f); Bolum(S, G, TEXT("Alev"), bAlev);
+		if (G.Kor.IsValid() &amp;&amp; bSig) { G.Kor-&gt;SetScalarParameterValue(TEXT("Parlak"), bKor ? 260.f + 1500.f * Cek + 60.f * FMath::Sin(T * 7.f) : 0.f); }
+		if (bSig &amp;&amp; G.bIlk) { G.bIlk = false; if (G.Tek.IsValid()) { G.Tek-&gt;SetActorHiddenInGame(true); } }   // ilk sigara paketten çıkık duran
+		const FVector Uc = GYer + GUcMasa + GUcPaket * Pk + (GUcOrta - GUcMasa) * AgO + (GUcAgiz - GUcMasa) * AgA;
+		if (G.Alev.IsValid()) { const float H = (bAlev ? 14000.f + 3000.f * FMath::Sin(T * 31.f) * FMath::Sin(T * 17.f)   : bKor ? 2200.f * Cek : 0.f) * CVarSelimIsik.GetValueOnGameThread(); if (G.Alev-&gt;Intensity != H) { G.Alev-&gt;SetIntensity(H); G.Alev-&gt;SetWorldLocation(Uc + FVector(0, 5, 3)); } }
+		auto Cal = [&amp;](int32 n, float An, const TCHAR* Yol, float Sd) { if (T &gt; An &amp;&amp; G.Ses == n) { ++G.Ses; if (USoundBase* X = LoadObject&lt;USoundBase&gt;(nullptr, Yol)) { UGameplayStatics::SpawnSoundAtLocation(S.Dava.Get(), X, Uc, FRotator::ZeroRotator, Sd, 1.f, 0.f, LoadObject&lt;USoundAttenuation&gt;(nullptr, TEXT("/Engine/EngineSounds/DefaultAttenuation.DefaultAttenuation"), nullptr, LOAD_NoWarn | LOAD_Quiet)); } } };
+		if (bVar &amp;&amp; PC &amp;&amp; PC-&gt;GetPawn() &amp;&amp; FVector::Dist(PC-&gt;GetPawn()-&gt;GetActorLocation(), GYer) &lt; 700) { Cal(0, 4.1f, TEXT("/Game/Audio/Eylem/Cakmak_Cak.Cakmak_Cak"), .45f); Cal(1, 4.35f, TEXT("/Game/Audio/Eylem/Cakmak_Yan.Cakmak_Yan"), .4f); }
+
+		G.Uretim -= Dt;
+		if (G.Uretim &lt;= 0 &amp;&amp; bVar)
+		{
+			if (G.Ufle &gt; 0) { G.Uretim = .16f; DumanVer(G, GYer + GAgiz + FVector(0, 3, 0), FVector(FMath::FRandRange(-5.f, 5.f), FMath::FRandRange(24.f, 36.f), FMath::FRandRange(-1.f, 6.f)), FMath::FRandRange(2.4f, 3.6f), 23.f, .46f); }
+			else if (bKor) { G.Uretim = .13f; DumanVer(G, Uc, FVector(FMath::FRandRange(-1.5f, 1.5f), FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(9.f, 13.f)), 2.6f, 5.5f, .36f); }
+		}
+		FVector Kam = GYer + FVector(0, 200, 130); if (PC) { FRotator R; PC-&gt;GetPlayerViewPoint(Kam, R); }
+		// Duman kendi ışımaz: masa ışığı ve üstüne tutulan fener kadar görünür.
+		float Aydin = S.Isik.IsValid() ? 15.f + S.Isik-&gt;Intensity * .12f : 15.f; if (bAlev) { Aydin += 500; }
+		if (const APawn* Oy = PC ? PC-&gt;GetPawn() : nullptr)
+		{
+			TArray&lt;USpotLightComponent*&gt; Fn; Oy-&gt;GetComponents(Fn); const FVector Yon = GYer + GAgiz - Oy-&gt;GetActorLocation() - FVector(0, 0, 40);
+			for (const USpotLightComponent* F : Fn) { if (F-&gt;GetVisibleFlag() &amp;&amp; F-&gt;Intensity &gt; 1000.f) { Aydin += 560.f * FMath::SmoothStep(.80f, .97f, float(F-&gt;GetForwardVector() | Yon.GetSafeNormal())) * FMath::Clamp(1.4f - float(Yon.Size()) / 700.f, 0.f, 1.f); break; } }
+		}
+		for (FPuf&amp; P : G.Puf)
+		{
+			if (!P.C.IsValid()) { continue; } const bool b = P.Yas &lt; P.Omur; if (P.C-&gt;IsVisible() != b) { P.C-&gt;SetVisibility(b); } if (!b) { continue; }
+			P.Yas += Dt; const float a = FMath::Clamp(P.Yas / P.Omur, 0.f, 1.f); P.Hiz *= FMath::Exp(-.9f * Dt); P.Hiz.Z += 3.5f * Dt; P.Yer += P.Hiz * Dt + FVector(FMath::Sin(P.Yas * 2.2f + P.Don) * 1.6f * Dt, 0, 0);
+			P.C-&gt;SetWorldTransform(FTransform(FRotationMatrix::MakeFromZX(Kam - P.Yer, FVector(FMath::Cos(P.Don), 0, FMath::Sin(P.Don))).ToQuat(), P.Yer, FVector(P.Boy * (.3f + 1.5f * a) / 100.f)));
+			if (P.M.IsValid()) { P.M-&gt;SetScalarParameterValue(TEXT("Aydin"), Aydin); P.M-&gt;SetScalarParameterValue(TEXT("Koyu"), P.Koyu * FMath::Min(1.f, a * 7.f) * FMath::Square(1 - a)); }
+		}
+	}
+
+	bool Hazir(const UWorld* W)
+	{
+		const UGirisSekansi* G = W-&gt;GetSubsystem&lt;UGirisSekansi&gt;();
+		return UOyunDurumu::Mod() == EOyunModu::Oynanis &amp;&amp; !UOyunDurumu::BeklemedeMi() &amp;&amp; !UOyunSonu::Aktif() &amp;&amp; !W-&gt;IsPaused() &amp;&amp; UGameplayStatics::GetGlobalTimeDilation(W) &gt; .5f &amp;&amp; !(G &amp;&amp; G-&gt;SekansAktifMi());
+	}
+}
+
+/** Karakol kurulunca (her makinede) Selim'i sandalyesine oturtur. */
+void SelimKur(AKarakolDava* A)
+{
+	using namespace SelimNS;
+	if (!A || Bul(A)) { return; }
+	USkeletalMesh* Sk = LoadObject&lt;USkeletalMesh&gt;(nullptr, TEXT("/Game/Mahzen/Selim/SK_MemurSelim2.SK_MemurSelim2"));
+	if (!Sk) { UE_LOG(LogTemp, Error, TEXT("SelimGiris: model yok")); return; }
+	TSharedPtr&lt;FSelim&gt; S = MakeShared&lt;FSelim&gt;(); S-&gt;Dava = A;
+	auto Hazirla = [A](USceneComponent* C, const FVector&amp; K, const FRotator&amp; R) { C-&gt;SetUsingAbsoluteLocation(true); C-&gt;SetUsingAbsoluteRotation(true); C-&gt;SetUsingAbsoluteScale(true); C-&gt;SetMobility(EComponentMobility::Movable); C-&gt;SetupAttachment(A-&gt;GetRootComponent()); C-&gt;RegisterComponent(); C-&gt;SetWorldLocationAndRotation(K, R); };
+	USkeletalMeshComponent* G = NewObject&lt;USkeletalMeshComponent&gt;(A); G-&gt;SetSkeletalMesh(Sk); G-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision); G-&gt;SetCanEverAffectNavigation(false); G-&gt;SetBoundsScale(1.3f); Hazirla(G, GYer, FRotator(0, GYon, 0)); S-&gt;Govde = G;
+	UBoxComponent* E = NewObject&lt;UBoxComponent&gt;(A); E-&gt;SetBoxExtent(FVector(34, 34, 75)); E-&gt;SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); E-&gt;SetCollisionResponseToAllChannels(ECR_Ignore); E-&gt;SetCollisionResponseToChannel(ECC_Pawn, ECR_Block); E-&gt;SetCanEverAffectNavigation(false); Hazirla(E, GYer + FVector(0, -6, 75), FRotator::ZeroRotator); S-&gt;Engel = E;
+	// Işık ayrı ve bağlı bir aktörde: IsikButcesi kendi başına duran aktörlerin ışığını ilk gördüğü değere (0) sabitliyor.
+	FActorSpawnParameters Sp; Sp.ObjectFlags |= RF_Transient; Sp.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AActor* IA = A-&gt;GetWorld()-&gt;SpawnActor&lt;AActor&gt;(AActor::StaticClass(), FTransform::Identity, Sp))
+	{
+		UPointLightComponent* I = NewObject&lt;UPointLightComponent&gt;(IA); I-&gt;SetMobility(EComponentMobility::Movable); IA-&gt;SetRootComponent(I); I-&gt;bUseInverseSquaredFalloff = false; I-&gt;LightFalloffExponent = 2.5f;
+		I-&gt;SetAttenuationRadius(260); I-&gt;SetCastShadows(false); I-&gt;SetLightColor(FLinearColor(1.f, .78f, .52f)); I-&gt;SetIntensity(0); I-&gt;RegisterComponent();
+		IA-&gt;AttachToActor(A, FAttachmentTransformRules::KeepWorldTransform); IA-&gt;SetActorLocation(GYer + FVector(-48, 112, 152)); S-&gt;Isik = I; SigaraKur(*S, IA);
+	}
+	if (USoundBase* Ss = UAudioFunctionLibrary::HaritaSesi(TEXT("Kar_SelimMiril"))) { UAudioComponent* C = NewObject&lt;UAudioComponent&gt;(A); C-&gt;bAutoActivate = false; C-&gt;bAutoDestroy = false; C-&gt;bIsUISound = false; C-&gt;SetSound(Ss); C-&gt;bAllowSpatialization = false; Hazirla(C, GYuz, FRotator::ZeroRotator); S-&gt;Ses = C; }
+	else { UE_LOG(LogTemp, Warning, TEXT("SelimGiris: mirildanma sesi yok, sessiz surer")); }
+	// Sandalye haritada yan dönük: sırtlığı Selim'in arkasına gelsin (yalnız bu oyunda, harita değişmez).
+	for (TActorIterator&lt;AStaticMeshActor&gt; It(A-&gt;GetWorld()); It; ++It)
+	{
+		UStaticMeshComponent* C = It-&gt;GetStaticMeshComponent(); if (!C || !C-&gt;GetStaticMesh() || C-&gt;GetStaticMesh()-&gt;GetName() != TEXT("office_chair") || FVector::Dist2D(C-&gt;Bounds.Origin, GYer) &gt; 45) { continue; }
+		C-&gt;SetMobility(EComponentMobility::Movable); const FVector O = C-&gt;Bounds.Origin; It-&gt;AddActorWorldRotation(FRotator(0, 90, 0)); It-&gt;AddActorWorldOffset(FVector(GYer.X - C-&gt;Bounds.Origin.X, GYer.Y - 16 - C-&gt;Bounds.Origin.Y, O.Z - C-&gt;Bounds.Origin.Z)); break;
+	}
+	Hepsi.RemoveAll([](const TSharedPtr&lt;FSelim&gt;&amp; X) { return !X-&gt;Dava.IsValid(); }); Hepsi.Add(S);
+}
+
+void SelimTik(AKarakolDava* A, float Dt)
+{
+	using namespace SelimNS;
+	FSelim* S = Bul(A); if (!S || !S-&gt;Govde.IsValid()) { return; }
+	UWorld* W = A-&gt;GetWorld(); S-&gt;Yas += Dt;
+	if (A-&gt;HasAuthority() &amp;&amp; S-&gt;Yas &gt; .3f) { Yerlestir(*S); }
+	APlayerController* PC = W-&gt;GetFirstPlayerController(); APawn* P = PC &amp;&amp; PC-&gt;IsLocalController() ? PC-&gt;GetPawn() : nullptr;
+	const double U = P ? FVector::Dist2D(P-&gt;GetActorLocation(), GYer) : 1e9;
+
+	if (S-&gt;Durum == EDurum::Bekle)
+	{
+		bool bIs = false; for (int32 i = 0; i &lt; A-&gt;Dagitim().N.Num(); ++i) { bIs |= A-&gt;Alindi(i); }
+		if (CVarSelimGiris.GetValueOnGameThread() == 0 || bIs) { S-&gt;Durum = EDurum::Calis; }   // oyun çoktan başlamış: konuşma yok
+		else if (P &amp;&amp; U &lt; 420 &amp;&amp; S-&gt;Yas &gt; .6f &amp;&amp; Hazir(W)) { SahneBaslat(*S, PC); }
+		else if (P &amp;&amp; S-&gt;Yas &gt; 20.f &amp;&amp; U &gt;= 420 &amp;&amp; Hazir(W)) { S-&gt;Durum = EDurum::Calis; }
+	}
+	float Agiz = 0, Kas = 0; bool bSahne = S-&gt;Durum == EDurum::Konus;
+	if (bSahne)
+	{
+		if (!S-&gt;PC.IsValid() || !P || UOyunSonu::Aktif()) { SahneKapat(*S); S-&gt;Durum = EDurum::Calis; return; }
+		S-&gt;T += Dt; S-&gt;CT += Dt;
+		if (S-&gt;Cumle &lt; 0) { if (S-&gt;CT &gt; 1.5f) { CumleBaslat(*S, 0); } }
+		else if (S-&gt;CT &gt; CumleSuresi(S-&gt;Cumle)) { CumleBaslat(*S, S-&gt;Cumle + 1); }
+		bSahne = S-&gt;Durum == EDurum::Konus;
+		if (bSahne &amp;&amp; S-&gt;Cumle &gt;= 0)
+		{
+			const FCumle&amp; C = GCumle[S-&gt;Cumle]; const float Z = C.Bas + S-&gt;CT;
+			if (Z &lt; C.Son) { const float f = Z * 20.f; const int32 i = FMath::Clamp(FMath::FloorToInt(f), 0, 630); Agiz = FMath::Lerp(float(GZarf[i] - '0'), float(GZarf[i + 1] - '0'), f - i) / 9.f; Kas = Agiz * .45f; }
+			else if (S-&gt;Ses.IsValid() &amp;&amp; S-&gt;Ses-&gt;IsPlaying() &amp;&amp; S-&gt;Ses-&gt;VolumeMultiplier &gt; .5f) { S-&gt;Ses-&gt;SetVolumeMultiplier(.49f); S-&gt;Ses-&gt;FadeOut(.15f, 0.f); }
+		}
+		if (bSahne &amp;&amp; S-&gt;Ekran.IsValid())
+		{
+			SSelimYazi&amp; E = *S-&gt;Ekran; E.Serit = FMath::InterpEaseOut(0.f, 1.f, FMath::Clamp(S-&gt;T / .8f, 0.f, 1.f), 2.f); E.Karanlik = 1.f - FMath::Clamp((S-&gt;T - .15f) / 1.1f, 0.f, 1.f);
+			E.Metin = S-&gt;Cumle &gt;= 0 ? FString(GCumle[S-&gt;Cumle].Yazi) : FString(); E.Parlak = S-&gt;Cumle &gt;= 0 ? FMath::Clamp(FMath::Min(S-&gt;CT / .2f, (CumleSuresi(S-&gt;Cumle) - S-&gt;CT) / .2f), 0.f, 1.f) : 0.f; E.Invalidate(EInvalidateWidgetReason::Paint);
+		}
+		if (S-&gt;Kamera.IsValid()) { S-&gt;Kamera-&gt;SetActorLocation(GKamera + (GYuz - GKamera) * FMath::Min(.13f, S-&gt;T * .006f) + FVector(FMath::Sin(S-&gt;T * .7f) * .35f, 0, FMath::Sin(S-&gt;T * 1.1f) * .25f)); }
+	}
+	if (S-&gt;Isik.IsValid()) { const float H = (bSahne ? 3000.f : S-&gt;Durum == EDurum::Gitti ? 0.f : 450.f) * CVarSelimIsik.GetValueOnGameThread(); if (!FMath::IsNearlyEqual(S-&gt;Isik-&gt;Intensity, H, 1.f)) { S-&gt;Isik-&gt;SetIntensity(FMath::FInterpTo(S-&gt;Isik-&gt;Intensity, H, Dt, 2.5f)); } }
+
+	// Beş not bulununca kimse bakmazken kalkar: sandalye boş, masada araba anahtarı.
+	if (S-&gt;Durum == EDurum::Calis &amp;&amp; A-&gt;Sayi(EKarTur::Not) == 5)
+	{
+		FVector Goz(0); FRotator R(0); if (PC) { PC-&gt;GetPlayerViewPoint(Goz, R); }
+		const bool bOda = P &amp;&amp; FKarDagitim::OdaNo(P-&gt;GetActorLocation()) == O_MEMUR, bBakiyor = (R.Vector() | (GYuz - Goz).GetSafeNormal()) &gt; .35;
+		if (!bOda || !bBakiyor) { S-&gt;Durum = EDurum::Gitti; S-&gt;Govde-&gt;SetVisibility(false); if (S-&gt;Engel.IsValid()) { S-&gt;Engel-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision); } UE_LOG(LogTemp, Log, TEXT("SelimGiris: Selim masasindan kalkti")); }
+	}
+	FSigara* Sg = nullptr; if (const TSharedPtr&lt;FSigara&gt;* X = GSigara.Find(A)) { Sg = X-&gt;Get(); }
+	if (Sg) { SigaraTik(*S, *Sg, Dt, S-&gt;Durum == EDurum::Calis &amp;&amp; U &lt; 1500, PC); }   // gidince dumanı da dağılsın
+	if (S-&gt;Durum == EDurum::Gitti || U &gt; 1500) { return; }
+	const float Ag = Sg ? Sg-&gt;Agizda : 0.f; const bool bSigara = Sg &amp;&amp; Sg-&gt;T &gt;= 0, bUfle = Sg &amp;&amp; Sg-&gt;Ufle &gt; 0;
+
+	// Masasında başı önde çalışır; yaklaşana bir an bakıp işine döner.
+	const float Yas = S-&gt;Yas; S-&gt;BakBekle -= Dt; S-&gt;Bak -= Dt;
+	if (S-&gt;Durum == EDurum::Calis &amp;&amp; U &lt; 260 &amp;&amp; S-&gt;BakBekle &lt;= 0) { S-&gt;Bak = 2.6f; S-&gt;BakBekle = FMath::FRandRange(14.f, 24.f); }
+	const bool bBak = S-&gt;Bak &gt; 0 &amp;&amp; P &amp;&amp; Ag &lt; .05f, bIsBasinda = S-&gt;Durum == EDurum::Calis &amp;&amp; !bBak;
+	float Yan = 0; if (bBak) { const FVector D = P-&gt;GetActorLocation() - GYer; Yan = FMath::Clamp(static_cast&lt;float&gt;(FMath::Atan2(D.X, D.Y)) / .30f, -1.f, 1.f); }
+	else if (bSahne) { Yan = FMath::Sin(Yas * .55f) * .10f; }
+	S-&gt;Kirp -= Dt; if (S-&gt;Kirp &lt; -.13f) { S-&gt;Kirp = FMath::FRandRange(2.2f, 5.5f); }
+	Mimik(*S, TEXT("Agiz"), Agiz * .75f, 22, Dt); Mimik(*S, TEXT("Dudak"), bUfle || Ag &gt; .8f ? .8f : Agiz &gt; .1f ? .25f + .25f * FMath::Sin(Yas * 9.f) : 0.f, 12, Dt); Mimik(*S, TEXT("Kas"), Kas, 7, Dt);
+	Mimik(*S, TEXT("Goz"), S-&gt;Kirp &lt; 0 ? 1.f : Ag &gt; .9f ? .35f : bIsBasinda ? .28f : .08f, 30, Dt); Mimik(*S, TEXT("BakAsagi"), bIsBasinda ? 1.f : 0.f, 6, Dt);
+	Mimik(*S, TEXT("Egil"), Ag &gt; .02f || bUfle ? .0f : bIsBasinda ? .9f + .05f * FMath::Sin(Yas * .4f) : bBak ? .12f : .05f + Agiz * .10f, Ag &gt; .02f ? 5.f : bIsBasinda ? 2.2f : 4.5f, Dt);
+	Mimik(*S, TEXT("Sol"), FMath::Max(0.f, Yan), 4, Dt); Mimik(*S, TEXT("Sag"), FMath::Max(0.f, -Yan), 4, Dt);
+	Mimik(*S, TEXT("Yaz"), bIsBasinda &amp;&amp; !bSigara ? .5f + .5f * FMath::Sin(Yas * 5.3f) * FMath::Sin(Yas * 1.3f) : 0.f, 8, Dt); Mimik(*S, TEXT("Nefes"), .5f + .5f * FMath::Sin(Yas * 1.5f), 10, Dt);
+}
+
+void SelimBitir(AKarakolDava* A) { using namespace SelimNS; GSigara.Remove(A); if (FSelim* S = Bul(A)) { if (S-&gt;Durum == EDurum::Konus) { SahneKapat(*S); } if (S-&gt;Isik.IsValid() &amp;&amp; S-&gt;Isik-&gt;GetOwner()) { S-&gt;Isik-&gt;GetOwner()-&gt;Destroy(); } } Hepsi.RemoveAll([A](const TSharedPtr&lt;FSelim&gt;&amp; X) { return !X-&gt;Dava.IsValid() || X-&gt;Dava.Get() == A; }); }
+
+/** Konuşma sürüyor mu: bu sırada eşya yazısı, oda tarama ve benzeri kapalı kalır. */
+bool SelimSahnesi(const UWorld* W) { using namespace SelimNS; const FSelim* S = Bul(W); return S &amp;&amp; S-&gt;Durum == EDurum::Konus; }
+
+/** F: söylenen sözü geçer. Konuşma sürerken tuşu hep yutar. */
+bool SelimTusla(const UWorld* W)
+{
+	using namespace SelimNS;
+	FSelim* S = Bul(W); if (!S || S-&gt;Durum != EDurum::Konus) { return false; }
+	if (S-&gt;Cumle &gt;= 0 &amp;&amp; S-&gt;CT &gt; .25f) { CumleBaslat(*S, S-&gt;Cumle + 1); }
+	return true;
+}
+
+static FAutoConsoleCommandWithWorld GSelimBaslat(TEXT("mahzen.SelimBaslat"), TEXT("Selim'in konusmasini bastan oynatir."), FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+{
+	using namespace SelimNS;
+	FSelim* S = SelimNS::Bul(W); APlayerController* PC = W ? W-&gt;GetFirstPlayerController() : nullptr; if (!S || !PC || !PC-&gt;GetPawn()) { UE_LOG(LogTemp, Warning, TEXT("SelimBaslat: once Karakolda oyunu baslat")); return; }
+	if (S-&gt;Durum == EDurum::Konus) { SahneKapat(*S); } if (S-&gt;Govde.IsValid()) { S-&gt;Govde-&gt;SetVisibility(true); }
+	PC-&gt;GetPawn()-&gt;TeleportTo(FVector(GYer.X, 372.f, GYer.Z + 98.f), FRotator(0, -90, 0), false, true); SahneBaslat(*S, PC);
+}));
+
+static FAutoConsoleCommandWithWorld GSelimSigara(TEXT("mahzen.SelimSigara"), TEXT("Selim hemen bir sigara yakar."), FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+{
+	using namespace SelimNS;
+	FSelim* S = SelimNS::Bul(W); const TSharedPtr&lt;FSigara&gt;* G = S ? GSigara.Find(S-&gt;Dava.Get()) : nullptr; if (G) { (*G)-&gt;T = -1; (*G)-&gt;Bekle = 0; }
+}));</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="RahatsizBebek.h.html">Önceki: RahatsizBebek.h</a><a href="TestRehberi.cpp.html">Sonraki: TestRehberi.cpp</a></div></main></body></html>

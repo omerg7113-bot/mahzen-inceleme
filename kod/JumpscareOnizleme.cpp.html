@@ -1,0 +1,398 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>JumpscareOnizleme.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="IsikButcesi.h.html">Önceki: IsikButcesi.h</a><a href="JumpscareOnizleme.h.html">Sonraki: JumpscareOnizleme.h</a></div><h1>JumpscareOnizleme.cpp <small>398 satır</small></h1><pre>#include "JumpscareOnizleme.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Curves/CurveFloat.h"
+#include "Curves/CurveVector.h"
+#include "Engine/SkeletalMesh.h"
+#include "MahzenJumpscareAyar.h"
+#include "KizAnimInstance.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimInstance.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+	// Hemşire baş kemiği (head) yerel uzayında yüz ölçüleri: MyCharacter.h'deki FlasYuzYerel* ile aynı.
+	const FVector GYuzKonum(6.183, 9.624, 0.0);
+	const FVector GYuzIleri(0.0639, 0.998, 0.0);
+	const FVector GYuzYukari(0.998, -0.0639, 0.0);
+}
+
+AJumpscareOnizleme::AJumpscareOnizleme()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = true;
+
+	Kok = CreateDefaultSubobject&lt;USceneComponent&gt;(TEXT("Kok"));
+	SetRootComponent(Kok);
+
+	OyuncuKamerasi = CreateDefaultSubobject&lt;UCameraComponent&gt;(TEXT("OyuncuKamerasi"));
+	OyuncuKamerasi-&gt;SetupAttachment(Kok);
+	OyuncuKamerasi-&gt;SetRelativeLocation(FVector::ZeroVector);
+	OyuncuKamerasi-&gt;bUsePawnControlRotation = false;
+
+	YuzIsigi = CreateDefaultSubobject&lt;UDirectionalLightComponent&gt;(TEXT("YuzIsigi"));
+	YuzIsigi-&gt;SetupAttachment(OyuncuKamerasi);
+	YuzIsigi-&gt;SetMobility(EComponentMobility::Movable);
+	YuzIsigi-&gt;LightingChannels.bChannel0 = false;
+	YuzIsigi-&gt;LightingChannels.bChannel1 = true;
+	YuzIsigi-&gt;LightingChannels.bChannel2 = false;
+	YuzIsigi-&gt;SetAtmosphereSunLight(false);
+
+	{
+		static ConstructorHelpers::FObjectFinder&lt;UStaticMesh&gt; IrisMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		static ConstructorHelpers::FObjectFinder&lt;UMaterialInterface&gt; IrisMat(TEXT("/Game/Jumpscare/M_JumpscareIris.M_JumpscareIris"));
+		IrisSol = CreateDefaultSubobject&lt;UStaticMeshComponent&gt;(TEXT("IrisSol"));
+		IrisSag = CreateDefaultSubobject&lt;UStaticMeshComponent&gt;(TEXT("IrisSag"));
+		for (UStaticMeshComponent* S : {IrisSol.Get(), IrisSag.Get()})
+		{
+			S-&gt;SetupAttachment(Kok);
+			S-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			S-&gt;SetCastShadow(false);
+			if (IrisMesh.Succeeded()) { S-&gt;SetStaticMesh(IrisMesh.Object); }
+			if (IrisMat.Succeeded()) { S-&gt;SetMaterial(0, IrisMat.Object); }
+		}
+	}
+	KaranlikKure = CreateDefaultSubobject&lt;UStaticMeshComponent&gt;(TEXT("KaranlikKure"));
+	KaranlikKure-&gt;SetupAttachment(Kok);
+	KaranlikKure-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	KaranlikKure-&gt;SetCastShadow(false);
+	static ConstructorHelpers::FObjectFinder&lt;UStaticMesh&gt; KureMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (KureMesh.Succeeded()) { KaranlikKure-&gt;SetStaticMesh(KureMesh.Object); }
+	static ConstructorHelpers::FObjectFinder&lt;UMaterialInterface&gt; KureMat(TEXT("/Game/Jumpscare/M_JumpscareKaranlik.M_JumpscareKaranlik"));   // opak + unlit + iki yüzlü siyah
+	if (KureMat.Succeeded()) { KaranlikKure-&gt;SetMaterial(0, KureMat.Object); }
+
+	Kiz = CreateDefaultSubobject&lt;USkeletalMeshComponent&gt;(TEXT("Kiz"));
+	Kiz-&gt;SetupAttachment(Kok);
+	Kiz-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Kiz-&gt;SetRelativeScale3D(FVector(0.9f));
+	// Oyundaki kızın animasyon sistemi: kafa/boyun dönüşü (gövde sabit) önizlemede de aynı çalışsın.
+	Kiz-&gt;SetAnimationMode(EAnimationMode::AnimationBlueprint);
+	Kiz-&gt;SetAnimInstanceClass(UKizAnimInstance::StaticClass());
+#if WITH_EDITOR
+	Kiz-&gt;SetUpdateAnimationInEditor(true);
+#endif
+	Kiz-&gt;VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	static ConstructorHelpers::FObjectFinder&lt;USkeletalMesh&gt; Mesh(TEXT("/Game/ZombieFemale/Asset/Meshes/ZombieFemale_NurseOutfit.ZombieFemale_NurseOutfit"));
+	if (Mesh.Succeeded())
+	{
+		Kiz-&gt;SetSkeletalMesh(Mesh.Object);
+	}
+}
+
+void AJumpscareOnizleme::EgrileriAyardanYukle()
+{
+	const UMahzenJumpscareAyar* C = UMahzenJumpscareAyar::Al();
+	if (!DonusEgrisi) { DonusEgrisi = C-&gt;DonusEgrisi.LoadSynchronous(); }
+	if (!KonumEgrisi) { KonumEgrisi = C-&gt;KonumEgrisi.LoadSynchronous(); }
+	if (!CeneEgrisi) { CeneEgrisi = C-&gt;CeneEgrisi.LoadSynchronous(); }
+}
+
+void AJumpscareOnizleme::VarsayilanAnahtarlariYaz()
+{
+	EgrileriAyardanYukle();
+	const UMahzenJumpscareAyar* C = UMahzenJumpscareAyar::Al();
+	const float Sure = FMath::Max(0.3f, C-&gt;SupurmeSn);
+	const float Yarim = C-&gt;SupurmeAciDerece * 0.5f;
+
+	auto Anahtar = [](FRichCurve&amp; Egri, float T0, float V0, float T1, float V1)
+	{
+		Egri.Reset();
+		const FKeyHandle A = Egri.AddKey(T0, V0);
+		const FKeyHandle B = Egri.AddKey(T1, V1);
+		Egri.SetKeyInterpMode(A, RCIM_Cubic);
+		Egri.SetKeyInterpMode(B, RCIM_Cubic);
+		Egri.SetKeyTangentMode(A, RCTM_Auto);
+		Egri.SetKeyTangentMode(B, RCTM_Auto);
+		Egri.AutoSetTangents();
+	};
+
+	if (DonusEgrisi)
+	{
+		Anahtar(DonusEgrisi-&gt;FloatCurves[0], 0.0f, -Yarim, Sure, Yarim);   // yaw: -75 -&gt; +75
+		Anahtar(DonusEgrisi-&gt;FloatCurves[1], 0.0f, 0.0f, Sure, 0.0f);      // roll
+		Anahtar(DonusEgrisi-&gt;FloatCurves[2], 0.0f, 0.0f, Sure, 0.0f);      // pitch
+		DonusEgrisi-&gt;MarkPackageDirty();
+	}
+	if (KonumEgrisi)
+	{
+		Anahtar(KonumEgrisi-&gt;FloatCurves[0], 0.0f, 0.0f, Sure, 0.0f);      // yan (cm)
+		Anahtar(KonumEgrisi-&gt;FloatCurves[1], 0.0f, 0.0f, Sure, 0.0f);      // dikey (cm)
+		Anahtar(KonumEgrisi-&gt;FloatCurves[2], 0.0f, 0.0f, Sure, 0.0f);      // mesafe oranı
+		KonumEgrisi-&gt;MarkPackageDirty();
+	}
+	if (CeneEgrisi)
+	{
+		Anahtar(CeneEgrisi-&gt;FloatCurve, 0.0f, 0.95f, Sure, 0.95f);
+		CeneEgrisi-&gt;MarkPackageDirty();
+	}
+}
+
+namespace
+{
+	void AnahtarYaz(FRichCurve&amp; Egri, float T, float V)
+	{
+		Egri.UpdateOrAddKey(T, V);
+		const FKeyHandle H = Egri.FindKey(T, 0.001f);
+		if (Egri.IsKeyHandleValid(H))
+		{
+			Egri.SetKeyInterpMode(H, RCIM_Cubic);
+			Egri.SetKeyTangentMode(H, RCTM_Auto);
+		}
+		Egri.AutoSetTangents();
+	}
+}
+
+void AJumpscareOnizleme::PozuAnahtarOlarakEkle()
+{
+	EgrileriAyardanYukle();
+	const float Ts = FMath::Max(0.0f, OnizlemeZamani - FMath::Max(0.05f, UMahzenJumpscareAyar::Al()-&gt;GelisSn));
+	if (DonusEgrisi)
+	{
+		AnahtarYaz(DonusEgrisi-&gt;FloatCurves[0], Ts, ElleYaw);
+		AnahtarYaz(DonusEgrisi-&gt;FloatCurves[1], Ts, ElleRoll);
+		AnahtarYaz(DonusEgrisi-&gt;FloatCurves[2], Ts, EllePitch);
+		DonusEgrisi-&gt;MarkPackageDirty();
+	}
+	if (KonumEgrisi)
+	{
+		AnahtarYaz(KonumEgrisi-&gt;FloatCurves[0], Ts, ElleYan);
+		AnahtarYaz(KonumEgrisi-&gt;FloatCurves[1], Ts, ElleDikey);
+		AnahtarYaz(KonumEgrisi-&gt;FloatCurves[2], Ts, ElleMesafe);
+		KonumEgrisi-&gt;MarkPackageDirty();
+	}
+	if (CeneEgrisi)
+	{
+		AnahtarYaz(CeneEgrisi-&gt;FloatCurve, Ts, ElleCene);
+		CeneEgrisi-&gt;MarkPackageDirty();
+	}
+	UE_LOG(LogTemp, Display, TEXT("JumpscareOnizleme: anahtar eklendi t=%.2f (kiz kameraya vardiktan sonraki sn)"), Ts);
+}
+
+void AJumpscareOnizleme::AnahtariSil()
+{
+	EgrileriAyardanYukle();
+	const float Ts = FMath::Max(0.0f, OnizlemeZamani - FMath::Max(0.05f, UMahzenJumpscareAyar::Al()-&gt;GelisSn));
+	auto Sil = [Ts](FRichCurve&amp; Egri)
+	{
+		const FKeyHandle H = Egri.FindKey(Ts, 0.05f);
+		if (Egri.IsKeyHandleValid(H)) { Egri.DeleteKey(H); Egri.AutoSetTangents(); }
+	};
+	if (DonusEgrisi) { for (int32 i = 0; i &lt; 3; ++i) { Sil(DonusEgrisi-&gt;FloatCurves[i]); } DonusEgrisi-&gt;MarkPackageDirty(); }
+	if (KonumEgrisi) { for (int32 i = 0; i &lt; 3; ++i) { Sil(KonumEgrisi-&gt;FloatCurves[i]); } KonumEgrisi-&gt;MarkPackageDirty(); }
+	if (CeneEgrisi) { Sil(CeneEgrisi-&gt;FloatCurve); CeneEgrisi-&gt;MarkPackageDirty(); }
+}
+
+void AJumpscareOnizleme::EgridenPozuOku()
+{
+	EgrileriAyardanYukle();
+	const float Ts = FMath::Max(0.0f, OnizlemeZamani - FMath::Max(0.05f, UMahzenJumpscareAyar::Al()-&gt;GelisSn));
+	if (DonusEgrisi) { const FVector D = DonusEgrisi-&gt;GetVectorValue(Ts); ElleYaw = D.X; ElleRoll = D.Y; EllePitch = D.Z; }
+	if (KonumEgrisi) { const FVector K = KonumEgrisi-&gt;GetVectorValue(Ts); ElleYan = K.X; ElleDikey = K.Y; ElleMesafe = K.Z; }
+	if (CeneEgrisi) { ElleCene = CeneEgrisi-&gt;GetFloatValue(Ts); }
+}
+
+void AJumpscareOnizleme::OnConstruction(const FTransform&amp; Transform)
+{
+	Super::OnConstruction(Transform);
+	if (bEgrileriAyardanYukle)
+	{
+		EgrileriAyardanYukle();
+	}
+	PozuUygula(OnizlemeZamani);
+}
+
+#if WITH_EDITOR
+void AJumpscareOnizleme::PostEditChangeProperty(FPropertyChangedEvent&amp; Olay)
+{
+	Super::PostEditChangeProperty(Olay);
+	PozuUygula(OnizlemeZamani);
+}
+#endif
+
+void AJumpscareOnizleme::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (bOynat)
+	{
+		const UMahzenJumpscareAyar* C = UMahzenJumpscareAyar::Al();
+		const float Toplam = FMath::Max(0.3f, C-&gt;GelisSn) + FMath::Max(0.3f, C-&gt;SupurmeSn) + 0.3f;
+		OnizlemeZamani = FMath::Fmod(OnizlemeZamani + DeltaSeconds, Toplam);
+	}
+	PozuUygula(OnizlemeZamani);   // eğriler editörde elle değiştirilirken de anında güncellenir
+}
+
+// Oyundaki AMyCharacter::YsYuzKilitle ile aynı hesap (mesafe, ekran konumu, kamera ekseninde dönüş), eğrilerden beslenir.
+void AJumpscareOnizleme::PozuUygula(float Zaman)
+{
+	if (!Kiz || !OyuncuKamerasi || !Kiz-&gt;GetSkeletalMeshAsset())
+	{
+		return;
+	}
+	const UMahzenJumpscareAyar* C = UMahzenJumpscareAyar::Al();
+	OyuncuKamerasi-&gt;SetFieldOfView(C-&gt;SahneFov);
+
+	// Kameradaki (oyundaki) görünüm: siyah küre + yüz ışığı + vinyet/renk kayması.
+	{
+		const bool bG = bOyunGorunumu;
+		if (KaranlikKure)
+		{
+			KaranlikKure-&gt;SetVisibility(bG &amp;&amp; C-&gt;bKaranlikKure);   // yarıçap aşağıda (Mesafe hesaplandıktan sonra) kızın mesafesine göre ayarlanır
+		}
+		if (YuzIsigi)
+		{
+			YuzIsigi-&gt;SetVisibility(bG);
+			YuzIsigi-&gt;SetIntensity(C-&gt;YuzIsikSiddeti * C-&gt;YuzIsikCarpani);
+			YuzIsigi-&gt;SetLightColor(C-&gt;YuzIsikRengi);
+			YuzIsigi-&gt;SetCastShadows(C-&gt;bYuzIsikGolge);
+			YuzIsigi-&gt;SetRelativeRotation(FRotator(C-&gt;YuzIsikEgim, 0.0f, 0.0f));
+		}
+		if (Kiz)
+		{
+			Kiz-&gt;SetLightingChannels(!bG, true, false);   // oyunda kız yalnız kanal 1'de aydınlanır
+		}
+		FPostProcessSettings&amp; PP = OyuncuKamerasi-&gt;PostProcessSettings;
+		PP.bOverride_VignetteIntensity = bG;
+		PP.VignetteIntensity = C-&gt;Vinyet;
+		PP.bOverride_SceneFringeIntensity = bG;
+		PP.SceneFringeIntensity = C-&gt;RenkKaymasi;
+		OyuncuKamerasi-&gt;PostProcessBlendWeight = 1.0f;
+	}
+
+	const float Gelis = FMath::Max(0.05f, C-&gt;GelisSn);
+	const float Ilerleme = FMath::Clamp(Zaman / Gelis, 0.0f, 1.0f);
+	const float Egri = FMath::Pow(Ilerleme, FMath::Max(1.0f, C-&gt;GelisEgrisi));
+	const float Ts = FMath::Max(0.0f, Zaman - Gelis);
+
+	FVector Donus = FVector::ZeroVector;   // X yaw, Y roll, Z pitch
+	FVector Konum = FVector::ZeroVector;   // X yan cm, Y dikey cm, Z mesafe oranı
+	float Cene = 0.95f;
+	if (bElleModu)
+	{
+		Donus = FVector(ElleYaw, ElleRoll, EllePitch);
+		Konum = FVector(ElleYan, ElleDikey, ElleMesafe);
+		Cene = ElleCene;
+	}
+	else if (C-&gt;KafaAnahtarlari.Num() &gt; 0)
+	{
+		const FJumpscareAnahtar K = UMahzenJumpscareAyar::TabloDegeri(C-&gt;KafaAnahtarlari, Ts);
+		Donus = FVector(K.Yaw, K.Roll, K.Pitch);
+		Konum = FVector(K.Yan, K.Dikey, K.Mesafe);
+		Cene = K.Cene;
+	}
+	else
+	{
+		if (DonusEgrisi) { Donus = DonusEgrisi-&gt;GetVectorValue(Ts); }
+		if (KonumEgrisi) { Konum = KonumEgrisi-&gt;GetVectorValue(Ts); }
+		if (CeneEgrisi) { Cene = CeneEgrisi-&gt;GetFloatValue(Ts); }
+	}
+
+	const float En = 9.0f / 16.0f;
+	const float Th = FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(OyuncuKamerasi-&gt;FieldOfView, 20.0f, 150.0f) * 0.5f));
+	const float SonMesafeTaban = (C-&gt;MesafeCm &gt; 0.5f) ? C-&gt;MesafeCm : C-&gt;YuzGenislikCm / (2.0f * Th * FMath::Max(0.3f, C-&gt;YuzGenislikOrani));
+	const float SonMesafe = FMath::Max(1.0f, SonMesafeTaban) * FMath::Max(0.3f, 1.0f + Konum.Z);
+	const float Mesafe = FMath::Lerp(FMath::Max(SonMesafe, C-&gt;GelisMesafeCm), SonMesafe, Egri);
+	const float EkranY = 2.0f * Th * Mesafe * En;
+	{
+		FPostProcessSettings&amp; DP = OyuncuKamerasi-&gt;PostProcessSettings;
+		const bool bB = bOyunGorunumu &amp;&amp; C-&gt;bArkaPlanBulanik;
+		DP.bOverride_DepthOfFieldFocalDistance = bB;
+		DP.bOverride_DepthOfFieldFstop = bB;
+		DP.bOverride_DepthOfFieldSensorWidth = bB;
+		DP.DepthOfFieldFocalDistance = FMath::Max(Mesafe, 5.0f);
+		DP.DepthOfFieldFstop = C-&gt;ArkaPlanFStop;
+		DP.DepthOfFieldSensorWidth = C-&gt;ArkaPlanSensorMm;
+	}
+	if (KaranlikKure)
+	{
+		KaranlikKure-&gt;SetWorldScale3D(FVector(FMath::Max(40.0f, Mesafe + C-&gt;KaranlikKureYaricapCm) / 50.0f));
+		KaranlikKure-&gt;SetWorldLocation(OyuncuKamerasi-&gt;GetComponentLocation());
+	}
+
+	const FVector KamKonum = OyuncuKamerasi-&gt;GetComponentLocation();
+	const FQuat KamQ = OyuncuKamerasi-&gt;GetComponentQuat();
+	const FVector Ileri = KamQ.GetForwardVector();
+	const FVector Sag = KamQ.GetRightVector();
+	const FVector Yukari = KamQ.GetUpVector();
+	const FVector YuzHedef = KamKonum + Ileri * Mesafe + Sag * (Konum.X * Egri)
+		+ Yukari * ((0.5f - C-&gt;GozYuksekligiOrani) * EkranY + Konum.Y * Egri);
+
+	const bool bKafaSadece = C-&gt;bKafaSadece;
+	bool bAnimOynuyor = false;
+	if (bKafaSadece)
+	{
+		// Gövde sabit: kız bileşeni kameraya bakar (mesh ileri = +Y), poz yalnız boyun/baş kemiklerine verilir.
+		Kiz-&gt;SetWorldRotation(FRotationMatrix::MakeFromYZ(-Ileri, Yukari).ToQuat());
+		if (C-&gt;bKafaAnimKullan &amp;&amp; C-&gt;KafaAnimasyonu.IsValid())
+		{
+			// Kafa animasyonunu doğrudan oynat (tek düğüm): önizleme = oyunda oynayacak animasyon.
+			if (UAnimSequence* Seq = Cast&lt;UAnimSequence&gt;(C-&gt;KafaAnimasyonu.TryLoad()))
+			{
+				if (Kiz-&gt;GetAnimationMode() != EAnimationMode::AnimationSingleNode || Kiz-&gt;AnimationData.AnimToPlay != Seq)
+				{
+					Kiz-&gt;SetAnimationMode(EAnimationMode::AnimationSingleNode);
+					Kiz-&gt;SetAnimation(Seq);
+				}
+				Kiz-&gt;SetPosition(FMath::Clamp(Ts, 0.0f, Seq-&gt;GetPlayLength()), false);
+				Kiz-&gt;TickAnimation(0.0f, false);
+				Kiz-&gt;RefreshBoneTransforms();
+				bAnimOynuyor = true;
+			}
+		}
+	}
+	const FTransform BT = Kiz-&gt;GetSocketTransform(TEXT("head"), RTS_World);
+	const FQuat BQ = BT.GetRotation();
+	const FVector YuzMerkez = BT.TransformPosition(GYuzKonum);
+	const FVector YuzIleri = BQ.RotateVector(GYuzIleri.GetSafeNormal());
+	const FVector YuzYukari = BQ.RotateVector(GYuzYukari.GetSafeNormal());
+	const FQuat Su = FRotationMatrix::MakeFromXZ(YuzIleri, YuzYukari).ToQuat();
+	const FQuat Taban = FRotationMatrix::MakeFromXZ(-Ileri, Yukari).ToQuat();
+	const FQuat Sal = FRotator(Donus.Z * Egri, Donus.X * Egri, Donus.Y * Egri).Quaternion();
+	const FQuat Hedefq = (KamQ * Sal * KamQ.Inverse() * Taban).GetNormalized();
+	const FQuat Delta = (Hedefq * Su.Inverse()).GetNormalized();
+
+	if (bKafaSadece)
+	{
+		if (!bAnimOynuyor)
+		if (UKizAnimInstance* Inst = Cast&lt;UKizAnimInstance&gt;(Kiz-&gt;GetAnimInstance()))
+		{
+			Inst-&gt;JsBasAyarla(true, Donus.X * Egri * C-&gt;KafaYawIsaret, Donus.Z * Egri * C-&gt;KafaPitchIsaret, Donus.Y * Egri * C-&gt;KafaRollIsaret);
+		}
+		Kiz-&gt;SetWorldLocation(Kiz-&gt;GetComponentLocation() + (YuzHedef - YuzMerkez));
+	}
+	else
+	{
+		const FVector BilesenKonum = Kiz-&gt;GetComponentLocation();
+		const FQuat BilesenQ = Kiz-&gt;GetComponentQuat();
+		const FVector YeniKonum = YuzMerkez + Delta.RotateVector(BilesenKonum - YuzMerkez) + (YuzHedef - YuzMerkez);
+		Kiz-&gt;SetWorldLocationAndRotation(YeniKonum, (Delta * BilesenQ).GetNormalized());
+	}
+
+	// Kırmızı iris: göz merkezi (baş kemiği yerel) + kameraya doğru kayma; oyundaki hesapla aynı.
+	{
+		const FTransform BasT = Kiz-&gt;GetSocketTransform(TEXT("head"), RTS_World);
+		const FVector Yan = FVector::CrossProduct(GYuzYukari.GetSafeNormal(), GYuzIleri.GetSafeNormal()).GetSafeNormal();
+		for (int32 I = 0; I &lt; 2; ++I)
+		{
+			UStaticMeshComponent* S = (I == 0) ? IrisSol.Get() : IrisSag.Get();
+			if (!S) { continue; }
+			S-&gt;SetVisibility(bOyunGorunumu &amp;&amp; C-&gt;bIrisKirmizi);
+			const float Isaret = (I == 0) ? -1.0f : 1.0f;
+			const FVector Yerel = GYuzKonum + Yan * (Isaret * 0.5f * C-&gt;GozAraligiCm) - GYuzIleri.GetSafeNormal() * C-&gt;GozYaricapCm;
+			const FVector Goz = BasT.TransformPosition(Yerel);
+			const FVector Yon = (KamKonum - Goz).GetSafeNormal();
+			S-&gt;SetWorldLocation(Goz + Yon * (C-&gt;GozYaricapCm + C-&gt;IrisYaricapCm * 0.35f));
+			S-&gt;SetWorldScale3D(FVector(FMath::Max(0.05f, C-&gt;IrisYaricapCm * 2.0f) / 100.0f));
+		}
+	}
+
+	// Çene: oyundakiyle aynı eşleme (CeneKapanmaMin ile CeneAcik arası).
+	Kiz-&gt;SetMorphTarget(TEXT("JawOpen"), FMath::Clamp(FMath::Lerp(C-&gt;CeneKapanmaMin, C-&gt;CeneAcik, bAnimOynuyor ? 1.0f : Cene), 0.0f, FMath::Max(1.0f, C-&gt;CeneAcik)));
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="IsikButcesi.h.html">Önceki: IsikButcesi.h</a><a href="JumpscareOnizleme.h.html">Sonraki: JumpscareOnizleme.h</a></div></main></body></html>

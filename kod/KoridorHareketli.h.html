@@ -1,0 +1,88 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KoridorHareketli.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KoridorHareketli.cpp.html">Önceki: KoridorHareketli.cpp</a><a href="KorkuIsikSistemi.cpp.html">Sonraki: KorkuIsikSistemi.cpp</a></div><h1>KoridorHareketli.h <small>88 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "KoridorHareketli.generated.h"
+
+class UStaticMeshComponent;
+
+UENUM(BlueprintType)
+enum class EKorHareketTuru : uint8
+{
+	/** Tavandan/duvardan asili sey: pivotu etrafinda sarkac gibi sallanir (zincir, saat, asili bebek, kandil). */
+	Sarkac,
+	/** Zeminden sallanan sey: one-arkaya sallanir (sallanan sandalye, oyuncak at). */
+	Salincak,
+	/** Sadece OYUNCU BAKMIYORKEN hareket eder: yavasca oyuncuya doner ve birkac cm yaklasir (bebek, sandalye). Bakinca donar. */
+	GozdenKacan
+};
+
+/**
+ * Koridor ambiyans hareketi: kendi basina hareket eden esyalar (kozmetik, yalnizca yerel gorunum; kopyalama/RPC yok).
+ * Oyun dunyasinda (PIE/oyun) calisir, editorde sahne degismez. Carpisma ve navmesh etkisi yok.
+ * Yerlestirme: Tools/Koridor/koridor_hareket.py
+ */
+UCLASS()
+class MYPROJECT2_API AKoridorHareketli : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AKoridorHareketli();
+	virtual void Tick(float DeltaTime) override;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Hareket")
+	TObjectPtr&lt;USceneComponent&gt; Pivot;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Hareket")
+	TObjectPtr&lt;UStaticMeshComponent&gt; Mesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hareket")
+	EKorHareketTuru Tur = EKorHareketTuru::Sarkac;
+
+	/** Salinim genligi (derece). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hareket|Salinim")
+	float Genlik = 8.0f;
+
+	/** Salinim frekansi (Hz). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hareket|Salinim")
+	float Frekans = 0.25f;
+
+	/** Faz (rad); negatifse BeginPlay'de rastgele. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hareket|Salinim")
+	float Faz = -1.0f;
+
+	/** GozdenKacan: oyuncu bu mesafeden uzaktaysa hareket etmez (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hareket|GozdenKacan")
+	float MenzilMax = 1800.0f;
+
+	/** GozdenKacan: oyuncuya bundan fazla yaklasmaz (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hareket|GozdenKacan")
+	float MenzilMin = 160.0f;
+
+	/** GozdenKacan: yaklasma hizi (cm/sn). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hareket|GozdenKacan")
+	float KaymaHizi = 14.0f;
+
+	/** GozdenKacan: baslangic noktasindan en fazla bu kadar uzaklasir (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hareket|GozdenKacan")
+	float MaksKayma = 90.0f;
+
+	/** GozdenKacan: oyuncuya donme hizi (derece/sn). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hareket|GozdenKacan")
+	float DonmeHizi = 30.0f;
+
+	/** GozdenKacan: gorus konisi esigi (nokta carpimi; 0.45 ~ 63 derece). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hareket|GozdenKacan")
+	float GorusEsigi = 0.45f;
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	FVector BaslangicKonum = FVector::ZeroVector;
+	FQuat BaslangicDonus = FQuat::Identity;
+	float KontrolKalan = 0.0f;
+	bool bGoruluyor = false;
+	float Zaman = 0.0f;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KoridorHareketli.cpp.html">Önceki: KoridorHareketli.cpp</a><a href="KorkuIsikSistemi.cpp.html">Sonraki: KorkuIsikSistemi.cpp</a></div></main></body></html>

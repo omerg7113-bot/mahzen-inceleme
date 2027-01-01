@@ -1,0 +1,122 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KizAnimInstance.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KizAnimInstance.cpp.html">Önceki: KizAnimInstance.cpp</a><a href="KizHedefSecici.cpp.html">Sonraki: KizHedefSecici.cpp</a></div><h1>KizAnimInstance.h <small>122 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Animation/AnimInstance.h"
+#include "KizAnimInstance.generated.h"
+
+class UAnimSequence;
+class AMyCharacter;
+struct FKizAnimProxy;
+struct FKizAnimKare;
+
+/**
+ * Kızın animasyon sistemi (tek düğümlü döngü yerine): hiçbir AnimBP grafiği gerekmez, her şey kodda.
+ *
+ * KATMANLAR
+ *  1) Hareket: bekleme / yürüme / koşma; ağırlıklar hıza göre yumuşakça karışır. Yürüme-koşma oynatma hızı gerçek
+ *     hıza bağlıdır (ayak yerde kaymaz): faz = gidilen yol / döngünün gerçek yol uzunluğu.
+ *  2) Olay animasyonları (eğilip alma, fırlatma, kapıya vurma...): `OlayAyarla` ile istenir, iki slotla
+ *     çapraz geçişlidir (şak diye geçmez).
+ *  3) Bakış: boyun/baş, hareket yönüne önceden döner (köşeyi dönmeden önce yeni yöne bakar), yanından/yakınından geçen
+ *     ya da beliren oyuncuya döner, sonra yumuşakça normale döner.
+ *
+ * Kurulum: `kızyurume` mesh'inin AnimMode'u AnimBlueprint, AnimClass = KizAnimInstance (Python ile ayarlanır).
+ */
+UCLASS(Transient)
+class MYPROJECT2_API UKizAnimInstance : public UAnimInstance
+{
+	GENERATED_BODY()
+
+public:
+	virtual void NativeInitializeAnimation() override;
+	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
+	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
+	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
+
+	/** Olay animasyonu iste: Anim = null -&gt; olay biter (çapraz geçişle hareket animasyonuna dönülür). Zaman: dizi içi saniye. */
+	void OlayAyarla(UAnimSequence* Anim, float Zaman);
+
+	/** Bakışı zorla (test). bAktif=false -&gt; normal. Derece: Yaw + = kızın sağı, Pitch + = yukarı. */
+	void BakisiZorla(bool bAktif, float Yaw, float Pitch);
+
+	/** Jumpscare (29.11): YALNIZ omurga üstü/boyun/baş doğrudan döner (gövde sabit). Derece, mesh uzayında: Yaw + = yüz kızın sağına (izleyicinin soluna) döner, Roll + = saat yönü, Pitch + = yüz aşağı. Aktifken bakış sistemi bastırılır. */
+	void JsBasAyarla(bool bAktif, float Yaw, float Pitch, float Roll);
+
+	/** Jumpscare (29.11): verilen animasyondan omurga üstü/boyun/baş kemik dönüşlerini okur (Seq = null: kapalı). Zaman saniye. */
+	void JsAnimAyarla(const class UAnimSequence* Seq, float Zaman);
+
+	/** Olay katmanı şu an ne kadar baskın (0..1). */
+	float OlayAgirligi() const { return FMath::Max(OlayAg[0], OlayAg[1]); }
+
+	/** Debug. */
+	float HizDegeri() const { return HizPuruzsuz; }
+	float BakisYawDegeri() const { return BakisYaw; }
+	float BakisPitchDegeri() const { return BakisPitch; }
+	FString DurumOzeti() const;
+
+	/** Olay animasyonuna giriş / çıkış çapraz geçiş süresi (sn). */
+	UPROPERTY(EditAnywhere, Category = "Kiz")
+	float OlayGirisSn = 0.22f;
+	UPROPERTY(EditAnywhere, Category = "Kiz")
+	float OlayCikisSn = 0.30f;
+
+	/** Bakış açısı sınırları (derece). */
+	UPROPERTY(EditAnywhere, Category = "Kiz|Bakis")
+	float MaksBakisYaw = 80.f;
+	UPROPERTY(EditAnywhere, Category = "Kiz|Bakis")
+	float MaksBakisPitch = 35.f;
+
+	/** Oyuncuya bu mesafeden yakınken kafa onu izler (cm). */
+	UPROPERTY(EditAnywhere, Category = "Kiz|Bakis")
+	float OyuncuBakisMesafesi = 900.f;
+
+	/** Dönülecek köşeye bu mesafeye yaklaşınca baş yeni yöne döner (cm). */
+	UPROPERTY(EditAnywhere, Category = "Kiz|Bakis")
+	float KoseOnBakisMesafesi = 350.f;
+
+private:
+	friend struct FKizAnimProxy;
+	void KareyiHazirla(FKizAnimKare&amp; Out) const;
+	void BakisiGuncelle(float Dt, const FVector&amp; Konum, float Hiz);
+	void OlaylariIsle(float Dt);
+
+	UPROPERTY()
+	TObjectPtr&lt;UAnimSequence&gt; BekleAnim;
+	UPROPERTY()
+	TObjectPtr&lt;UAnimSequence&gt; YuruAnim;
+	UPROPERTY()
+	TObjectPtr&lt;UAnimSequence&gt; KosAnim;
+	UPROPERTY()
+	TObjectPtr&lt;UAnimSequence&gt; OlayAnimlar[2];
+
+	// Hareket
+	bool bIlkKare = true;
+	FVector OncekiKonum = FVector::ZeroVector;
+	float HizPuruzsuz = 0.f;
+	float Faz = 0.f;
+	float BekleZaman = 0.f;
+	float BekleAg = 1.f, YuruAg = 0.f, KosAg = 0.f;
+
+	// Olay katmanı
+	float OlayZaman[2] = {0.f, 0.f};
+	float OlayAg[2] = {0.f, 0.f};
+	float OlayHedef[2] = {0.f, 0.f};
+	int32 AktifSlot = 0;
+
+	// Bakış
+	float BakisYaw = 0.f, BakisPitch = 0.f;
+	float HedefYaw = 0.f, HedefPitch = 0.f;
+	float BakisHizi = 6.f;
+	double GlanceSon = -100.0;
+	float GlanceYaw = 0.f, GlancePitch = 0.f;
+	bool bGlanceYakin = false;
+	double SonOyuncuTarama = -100.0;
+	TMap&lt;TWeakObjectPtr&lt;APawn&gt;, float&gt; OncekiMesafe;
+	bool bBakisZorla = false;
+	bool bJsBas = false;
+	TWeakObjectPtr&lt;const class UAnimSequence&gt; JsSeq;
+	float JsSeqZaman = 0.f;
+	float JsBasYaw = 0.f, JsBasPitch = 0.f, JsBasRoll = 0.f;
+	float ZorlaYaw = 0.f, ZorlaPitch = 0.f;
+	float ToplamZaman = 0.f;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KizAnimInstance.cpp.html">Önceki: KizAnimInstance.cpp</a><a href="KizHedefSecici.cpp.html">Sonraki: KizHedefSecici.cpp</a></div></main></body></html>

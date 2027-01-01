@@ -1,0 +1,53 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>OyunSonu.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="OyunSonu.cpp.html">Önceki: OyunSonu.cpp</a><a href="Radyo.cpp.html">Sonraki: Radyo.cpp</a></div><h1>OyunSonu.h <small>53 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "OyunSonu.generated.h"
+
+/**
+ * Oyunun bitebileceği dört yol. Hepsi aynı ekranı kullanır: önce siyah perde,
+ * sonra 1.5 saniyede beliren "GAME OVER", o sönünce türe özel ikinci başlık ve
+ * (varsa) oyuncunun neden kaybettiğini anlatan açıklama.
+ */
+UENUM(BlueprintType)
+enum class EOyunSonuTuru : uint8
+{
+	/** Kız yakaladı: GAME OVER -&gt; YOU DIED */
+	Jumpscare         UMETA(DisplayName = "Kıza yakalandı"),
+
+	/** Bütün odalar mühürlendi: GAME OVER -&gt; YOU WIN */
+	Zafer             UMETA(DisplayName = "Bütün odalar mühürlendi"),
+
+	/** Oyuncu bulunduğu odanın bütün çıkışlarını mühürledi ve anahtarı yok. */
+	KendiniKilitledi  UMETA(DisplayName = "Odada kilitli kaldı"),
+
+	/** Gereken bir anahtar/mühür ulaşılamaz oldu: oyun artık bitirilemez. */
+	Cikmaz            UMETA(DisplayName = "Oyun bitirilemez (soft lock)"),
+
+	/** Karakol: dava çözüldü, herkes arabayla kaçtı. */
+	Kacis             UMETA(DisplayName = "Kaçış")
+};
+
+UCLASS()
+class MYPROJECT2_API UOyunSonu : public UBlueprintFunctionLibrary
+{
+	GENERATED_BODY()
+
+public:
+	/**
+	 * Oyunu bitirir: girdiyi kapatır, oyunu duraklatır ve oyun sonu ekranını açar.
+	 * `Sebep` boş bırakılabilir; doluysa ikinci başlığın altında satır satır yazılır.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Mahzen|OyunSonu", meta = (WorldContext = "DunyaBaglami"))
+	static void Goster(const UObject* DunyaBaglami, EOyunSonuTuru Tur, const FString&amp; Sebep);
+
+	/** Ekran zaten açıksa true; ikinci bir bitiş çağrısı yoksayılır. */
+	UFUNCTION(BlueprintPure, Category = "Mahzen|OyunSonu")
+	static bool Aktif();
+
+	/** Yeni dünya açıldı: önceki dünyadan kalan bitiş ekranını kaldırır ve girdiyi oyuna verir (sunucuyla taşınan istemci). */
+	static void EskisiniTemizle(UWorld* YeniDunya);
+
+	/** Seviye değişiminde/çıkışta ekranı temizler. */
+	static void Kapat();
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="OyunSonu.cpp.html">Önceki: OyunSonu.cpp</a><a href="Radyo.cpp.html">Sonraki: Radyo.cpp</a></div></main></body></html>

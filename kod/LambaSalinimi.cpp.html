@@ -1,0 +1,50 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>LambaSalinimi.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KullanmaAnim.cpp.html">Önceki: KullanmaAnim.cpp</a><a href="LambaSalinimi.h.html">Sonraki: LambaSalinimi.h</a></div><h1>LambaSalinimi.cpp <small>50 satır</small></h1><pre>#include "LambaSalinimi.h"
+#include "Components/LightComponent.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+
+ALambaSalinimi::ALambaSalinimi()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject&lt;USceneComponent&gt;(TEXT("Kok"));
+}
+
+void ALambaSalinimi::BeginPlay()
+{
+	Super::BeginPlay();
+	for (TActorIterator&lt;AActor&gt; It(GetWorld()); It; ++It)
+	{
+		TArray&lt;ULightComponent*&gt; Bilesenler;
+		It-&gt;GetComponents&lt;ULightComponent&gt;(Bilesenler);
+		for (ULightComponent* L : Bilesenler)
+		{
+			if (!L || L-&gt;Mobility == EComponentMobility::Static) continue;
+			if (bSadeceGolgeAtanlar &amp;&amp; !L-&gt;CastShadows) continue;
+			// Sabit mobility ise yalnizca hareketli yapilabilirse sallanir; fener (karakter) haric.
+			if (It-&gt;IsA&lt;APawn&gt;()) continue;
+			FSalinen S;
+			S.Isik = L;
+			S.Baslangic = L-&gt;GetRelativeLocation();
+			S.Faz = FMath::FRandRange(0.0f, UE_TWO_PI);
+			S.Hiz = FMath::FRandRange(0.75f, 1.35f);
+			S.Yon = FMath::FRandRange(0.0f, UE_TWO_PI);
+			Isiklar.Add(S);
+		}
+	}
+}
+
+void ALambaSalinimi::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	Zaman += DeltaTime;
+	for (FSalinen&amp; S : Isiklar)
+	{
+		ULightComponent* L = S.Isik.Get();
+		if (!L) continue;
+		const float A = Zaman * Frekans * S.Hiz * UE_TWO_PI + S.Faz;
+		const float D = FMath::Sin(A) * Genlik;
+		const float D2 = FMath::Sin(A * 0.63f + 1.7f) * Genlik * 0.5f;
+		const FVector Ofset(FMath::Cos(S.Yon) * D + FMath::Sin(S.Yon) * D2, FMath::Sin(S.Yon) * D - FMath::Cos(S.Yon) * D2, 0.0f);
+		L-&gt;SetRelativeLocation(S.Baslangic + Ofset);
+	}
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="KullanmaAnim.cpp.html">Önceki: KullanmaAnim.cpp</a><a href="LambaSalinimi.h.html">Sonraki: LambaSalinimi.h</a></div></main></body></html>

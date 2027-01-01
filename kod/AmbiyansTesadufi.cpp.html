@@ -1,0 +1,238 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>AmbiyansTesadufi.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="AktorEtiket.h.html">Önceki: AktorEtiket.h</a><a href="AmbiyansTesadufi.h.html">Sonraki: AmbiyansTesadufi.h</a></div><h1>AmbiyansTesadufi.cpp <small>238 satır</small></h1><pre>#include "AmbiyansTesadufi.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "KizSesSistemi.h"
+#include "MyCharacter.h"
+#include "UObject/UnrealType.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "NavigationSystem.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
+#include "TimerManager.h"
+
+namespace
+{
+	TAutoConsoleVariable&lt;int32&gt; CVarAmbiyansTesadufi(
+		TEXT("mahzen.AmbiyansTesadufi"), 1,
+		TEXT("1: tesadufi tek seferlik ambiyans sesleri acik, 0: kapali."));
+	TAutoConsoleVariable&lt;float&gt; CVarAmbiyansSeviye(
+		TEXT("mahzen.AmbiyansSeviye"), 1.0f,
+		TEXT("Tesadufi ambiyans seslerinin genel seviye carpani (0-1)."));
+}
+
+AAmbiyansTesadufi::AAmbiyansTesadufi()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	bReplicates = false;   // yalnız yerel ses; ağ trafiği yok
+	SetReplicatingMovement(false);
+	SetCanBeDamaged(false);
+}
+
+void AAmbiyansTesadufi::BeginPlay()
+{
+	Super::BeginPlay();
+	const UWorld* W = GetWorld();
+	if (!W || W-&gt;GetNetMode() == NM_DedicatedServer)
+	{
+		return;   // dedicated sunucuda ses yok
+	}
+	Zamanla();
+}
+
+void AAmbiyansTesadufi::EndPlay(const EEndPlayReason::Type Neden)
+{
+	GetWorldTimerManager().ClearTimer(Zamanlayici);
+	Super::EndPlay(Neden);
+}
+
+void AAmbiyansTesadufi::Zamanla()
+{
+	const float En = FMath::Max(1.0f, MinAralik);
+	const float Ek = FMath::Max(En, MaxAralik);
+	GetWorldTimerManager().SetTimer(Zamanlayici, this, &amp;AAmbiyansTesadufi::Tetiklendi, FMath::FRandRange(En, Ek), false);
+}
+
+void AAmbiyansTesadufi::Tetiklendi()
+{
+	if (CalmaIzniVar())
+	{
+		HemenCal();   // başarısız olsa da bir sonrakini zamanla
+	}
+	Zamanla();
+}
+
+bool AAmbiyansTesadufi::CalmaIzniVar() const
+{
+	const UWorld* W = GetWorld();
+	APlayerController* PC = W ? W-&gt;GetFirstPlayerController() : nullptr;
+	const APawn* Oyuncu = PC ? PC-&gt;GetPawn() : nullptr;
+	if (!Oyuncu)
+	{
+		return false;
+	}
+	const AMyCharacter* Kiz = nullptr;
+	float EnYakin = TNumericLimits&lt;float&gt;::Max();
+	for (TActorIterator&lt;AMyCharacter&gt; It(W); It; ++It)
+	{
+		const float D = FVector::DistSquared(It-&gt;GetActorLocation(), Oyuncu-&gt;GetActorLocation());
+		if (D &lt; EnYakin)
+		{
+			EnYakin = D;
+			Kiz = *It;
+		}
+	}
+	// 31.12: kızsız haritada (Mezbaha, Okul, Otel) hiç çalmıyordu; kızlıda da ses başına 2 dk'dan uzun sürüyordu. Damla gibi sık seslere dokunma.
+	static TAutoConsoleVariable&lt;float&gt; CVarOlasilik(TEXT("mahzen.AmbiyansOlasilik"), 0.75f, TEXT("Seyrek ortam seslerinin calma olasiligi (0-1)."));
+	const float Olasilik = MinAralik &gt;= 15.f ? FMath::Max(TakipciOlasilik, CVarOlasilik.GetValueOnGameThread()) : TakipciOlasilik;
+	if (!Kiz)
+	{
+		ModSeviyeCarpani = 1.0f;
+		return FMath::FRand() &lt; Olasilik;
+	}
+	FString Mod;
+	if (const FStrProperty* P = FindFProperty&lt;FStrProperty&gt;(Kiz-&gt;GetClass(), TEXT("GuncelModAdi")))
+	{
+		Mod = P-&gt;GetPropertyValue_InContainer(Kiz);
+	}
+	if (Mod.Equals(TEXT("Hayalet"), ESearchCase::IgnoreCase))
+	{
+		// Hayalet: ambiyans seyrek ve kısık (08.11: eskiden hiç yoktu)
+		ModSeviyeCarpani = 0.6f;
+		return FMath::FRand() &lt; Olasilik * 0.6f &amp;&amp; !Kiz-&gt;JumpscareAktifMi();
+	}
+	ModSeviyeCarpani = 1.0f;
+	if (Kiz-&gt;JumpscareAktifMi())
+	{
+		return false;
+	}
+	if (const UKizSesSistemi* KS = W-&gt;GetSubsystem&lt;UKizSesSistemi&gt;())
+	{
+		if (KS-&gt;KahkahaCaliyorMu())
+		{
+			return false;   // kahkaha sürerken üstüne ses binmesin
+		}
+	}
+	if (FMath::Sqrt(EnYakin) &lt; KizYakinSessizYaricap)
+	{
+		return false;   // kız yakınken sahne onun: ambiyans araya girmez
+	}
+	if (Mod.Equals(TEXT("Agresif"), ESearchCase::IgnoreCase))
+	{
+		return true;
+	}
+	return FMath::FRand() &lt; Olasilik;   // Takipçi (ve bilinmeyen mod): kısmen
+}
+
+bool AAmbiyansTesadufi::KonumSec(const FVector&amp; Merkez, FVector&amp; Cikti) const
+{
+	const float En = FMath::Max(100.0f, MinMesafe);
+	const float Ek = FMath::Max(En + 50.0f, MaxMesafe);
+	UNavigationSystemV1* Nav = bNavmeshUzerinde ? FNavigationSystem::GetCurrent&lt;UNavigationSystemV1&gt;(GetWorld()) : nullptr;
+
+	for (int32 Deneme = 0; Deneme &lt; 8; ++Deneme)
+	{
+		const float Aci = FMath::FRandRange(0.0f, 2.0f * PI);
+		const float Mesafe = FMath::FRandRange(En, Ek);
+		const FVector Aday = Merkez + FVector(FMath::Cos(Aci) * Mesafe, FMath::Sin(Aci) * Mesafe, 0.0f);
+		if (Nav)
+		{
+			FNavLocation Proje;
+			if (Nav-&gt;ProjectPointToNavigation(Aday, Proje, FVector(200.0f, 200.0f, 250.0f)))
+			{
+				if (FVector::Dist2D(Proje.Location, Merkez) &gt;= En * 0.8f)   // oyuncunun yanına düşmesin
+				{
+					Cikti = Proje.Location + FVector(0.0f, 0.0f, 120.0f);   // göğüs/baş hizası
+					return true;
+				}
+			}
+		}
+		else
+		{
+			Cikti = Aday;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool AAmbiyansTesadufi::HemenCal()
+{
+	if (CVarAmbiyansTesadufi.GetValueOnGameThread() &lt;= 0 || Sesler.Num() == 0)
+	{
+		return false;
+	}
+	UWorld* W = GetWorld();
+	if (!W || W-&gt;GetNetMode() == NM_DedicatedServer)
+	{
+		return false;
+	}
+	APlayerController* PC = W-&gt;GetFirstPlayerController();
+	APawn* Pawn = PC ? PC-&gt;GetPawn() : nullptr;
+	if (!Pawn)
+	{
+		return false;
+	}
+
+	// Geçerli sesler arasından art arda aynı olmayanı seç.
+	TArray&lt;int32&gt; Gecerli;
+	for (int32 I = 0; I &lt; Sesler.Num(); ++I)
+	{
+		if (Sesler[I])
+		{
+			Gecerli.Add(I);
+		}
+	}
+	if (Gecerli.Num() == 0)
+	{
+		return false;
+	}
+	int32 Sec = Gecerli[FMath::RandRange(0, Gecerli.Num() - 1)];
+	if (Gecerli.Num() &gt; 1 &amp;&amp; Sec == SonSes)
+	{
+		Sec = Gecerli[(Gecerli.IndexOfByKey(Sec) + 1) % Gecerli.Num()];
+	}
+
+	FVector Konum;
+	if (!KonumSec(Pawn-&gt;GetActorLocation(), Konum))
+	{
+		return false;
+	}
+
+	SonSes = Sec;
+	const float Perde = FMath::FRandRange(FMath::Min(PerdeMin, PerdeMax), FMath::Max(PerdeMin, PerdeMax));
+	const float Genel = FMath::Clamp(CVarAmbiyansSeviye.GetValueOnGameThread(), 0.0f, 1.0f);
+	UGameplayStatics::PlaySoundAtLocation(this, Sesler[Sec], Konum, FRotator::ZeroRotator, Seviye * Genel * ModSeviyeCarpani, Perde, 0.0f, Sonum);
+	if (bLogla)
+	{
+		UE_LOG(LogTemp, Display, TEXT("AmbiyansTesadufi: %s konum=(%.0f,%.0f,%.0f) mesafe=%.0f seviye=%.2f perde=%.2f"),
+			*Sesler[Sec]-&gt;GetName(), Konum.X, Konum.Y, Konum.Z, FVector::Dist(Konum, Pawn-&gt;GetActorLocation()), Seviye * Genel, Perde);
+	}
+	return true;
+}
+
+#if !UE_BUILD_SHIPPING
+// TEST KOMUTU: dünyadaki AAmbiyansTesadufi aktörlerinde hemen bir ses çalar (PIE'de). Yalnız non-shipping.
+static FAutoConsoleCommandWithWorld GAmbiyansTetikleKomutu(
+	TEXT("mahzen.AmbiyansTetikle"),
+	TEXT("Tesadufi ambiyans aktorunde hemen bir ses calar (PIE'de)."),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		int32 Adet = 0;
+		int32 Calan = 0;
+		if (W)
+		{
+			for (TActorIterator&lt;AAmbiyansTesadufi&gt; It(W); It; ++It)
+			{
+				++Adet;
+				if (It-&gt;HemenCal())
+				{
+					++Calan;
+				}
+			}
+		}
+		UE_LOG(LogTemp, Display, TEXT("mahzen.AmbiyansTetikle: %d aktor, %d ses calindi (aktor yoksa haritaya AmbiyansTesadufi yerlestir; ses yoksa 'Sesler' dizisini doldur)"), Adet, Calan);
+	}));
+#endif</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="AktorEtiket.h.html">Önceki: AktorEtiket.h</a><a href="AmbiyansTesadufi.h.html">Sonraki: AmbiyansTesadufi.h</a></div></main></body></html>

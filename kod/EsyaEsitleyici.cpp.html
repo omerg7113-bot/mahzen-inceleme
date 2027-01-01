@@ -1,0 +1,290 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>EsyaEsitleyici.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="EnvanterEkrani.h.html">Önceki: EnvanterEkrani.h</a><a href="EsyaEsitleyici.h.html">Sonraki: EsyaEsitleyici.h</a></div><h1>EsyaEsitleyici.cpp <small>290 satır</small></h1><pre>#include "EsyaEsitleyici.h"
+#include "OyunDurumu.h"
+#include "Containers/Ticker.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Net/UnrealNetwork.h"
+#include "UObject/UnrealType.h"
+
+namespace
+{
+	/** Gerçek zamanlı tik: dünya zamanı zorluk/ön salon ekranında donuyor. */
+	constexpr float TikAraligi = 0.5f;
+	constexpr float KonumToleransi = 8.0f;   // cm: bundan yakınsa dokunma (sarsıntı olmasın)
+
+	bool EsyaSinifiMi(const AActor* A)
+	{
+		if (!A)
+		{
+			return false;
+		}
+		const FString Ad = A-&gt;GetClass()-&gt;GetName();
+		return Ad.StartsWith(TEXT("bm_key")) || Ad.StartsWith(TEXT("neckale")) || Ad.StartsWith(TEXT("kasaanahtar"))
+			|| Ad.StartsWith(TEXT("Bp_Kasa"));
+	}
+}
+
+AEsyaEsitleyici::AEsyaEsitleyici()
+{
+	bReplicates = true;
+	bAlwaysRelevant = true;
+	SetNetUpdateFrequency(2.f);
+	PrimaryActorTick.bCanEverTick = false;
+}
+
+void AEsyaEsitleyici::GetLifetimeReplicatedProps(TArray&lt;FLifetimeProperty&gt;&amp; OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AEsyaEsitleyici, Esyalar);
+	DOREPLIFETIME(AEsyaEsitleyici, Isimler);
+	DOREPLIFETIME(AEsyaEsitleyici, AsiliKapilar);
+}
+
+AEsyaEsitleyici* AEsyaEsitleyici::Bul(const UWorld* Dunya)
+{
+	if (!Dunya) { return nullptr; }
+	for (TActorIterator&lt;AEsyaEsitleyici&gt; It(Dunya); It; ++It) { return *It; }
+	return nullptr;
+}
+
+void AEsyaEsitleyici::AskiYaz(AActor* Kapi, bool bAsili)
+{
+	if (!HasAuthority() || !Kapi) { return; }
+	if (bAsili) { AsiliKapilar.AddUnique(Kapi); }
+	else if (AsiliKapilar.Remove(Kapi) == 0) { return; }
+	ForceNetUpdate();
+}
+
+void AEsyaEsitleyici::SunucuIsimler()
+{
+	// Sınıf başına gezinme: bütün dünyayı taramaz.
+	static TWeakObjectPtr&lt;UClass&gt; Siniflar[2];
+	static const TCHAR* Yollar[2] = { TEXT("/Game/bm_key.bm_key_C"), TEXT("/Game/blueprint/neckale.neckale_C") };
+	TSet&lt;const AActor*&gt; Bilinen;
+	for (const TWeakObjectPtr&lt;AActor&gt;&amp; Z : Izlenenler) { if (Z.IsValid()) { Bilinen.Add(Z.Get()); } }
+
+	TArray&lt;FEsyaIsim&gt; Yeni;
+	for (int32 i = 0; i &lt; 2; ++i)
+	{
+		if (!Siniflar[i].IsValid()) { Siniflar[i] = LoadClass&lt;AActor&gt;(nullptr, Yollar[i]); }
+		UClass* S = Siniflar[i].Get();
+		const FStrProperty* P = S ? FindFProperty&lt;FStrProperty&gt;(S, TEXT("anahtarısmı")) : nullptr;
+		if (!P) { continue; }
+		for (TActorIterator&lt;AActor&gt; It(GetWorld(), S); It; ++It)
+		{
+			if (Bilinen.Contains(*It) || It-&gt;IsActorBeingDestroyed()) { continue; }
+			FEsyaIsim E;
+			E.Aktor = *It;
+			E.Isim = P-&gt;GetPropertyValue_InContainer(*It);
+			Yeni.Add(E);
+		}
+	}
+	bool bDegisti = Yeni.Num() != Isimler.Num();
+	for (int32 i = 0; !bDegisti &amp;&amp; i &lt; Yeni.Num(); ++i)
+	{
+		bDegisti = Yeni[i].Aktor != Isimler[i].Aktor || Yeni[i].Isim != Isimler[i].Isim;
+	}
+	if (bDegisti)
+	{
+		Isimler = MoveTemp(Yeni);
+		ForceNetUpdate();
+	}
+}
+
+void AEsyaEsitleyici::OnRep_Isimler()
+{
+	for (const FEsyaIsim&amp; E : Isimler)
+	{
+		AActor* A = E.Aktor;
+		const FStrProperty* P = A ? FindFProperty&lt;FStrProperty&gt;(A-&gt;GetClass(), TEXT("anahtarısmı")) : nullptr;
+		if (P &amp;&amp; P-&gt;GetPropertyValue_InContainer(A) != E.Isim) { P-&gt;SetPropertyValue_InContainer(A, E.Isim); }
+	}
+}
+
+void AEsyaEsitleyici::Baslat(UWorld* Dunya)
+{
+	if (!Dunya || !Dunya-&gt;IsGameWorld() || Dunya-&gt;GetNetMode() != NM_ListenServer)
+	{
+		return;
+	}
+	if (UOyunDurumu::Mod() != EOyunModu::Oynanis)
+	{
+		return;
+	}
+	for (TActorIterator&lt;AEsyaEsitleyici&gt; It(Dunya); It; ++It)
+	{
+		return;   // zaten var
+	}
+	FActorSpawnParameters Par;
+	Par.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Dunya-&gt;SpawnActor&lt;AEsyaEsitleyici&gt;(FVector::ZeroVector, FRotator::ZeroRotator, Par);
+}
+
+void AEsyaEsitleyici::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (HasAuthority())
+	{
+		// Başlangıçtaki eşyaları bir kez topla (sonradan doğanlar kendi replikasyonuyla gelir).
+		if (UWorld* W = GetWorld())
+		{
+			for (TActorIterator&lt;AActor&gt; It(W); It; ++It)
+			{
+				if (EsyaSinifiMi(*It))
+				{
+					Izlenenler.Add(*It);
+				}
+			}
+		}
+		UE_LOG(LogTemp, Log, TEXT("EsyaEsitleyici: sunucuda %d esya izleniyor"), Izlenenler.Num());
+		SunucuGuncelle();
+	}
+
+	TikTutamaci = FTSTicker::GetCoreTicker().AddTicker(
+		FTickerDelegate::CreateUObject(this, &amp;AEsyaEsitleyici::Tikla), TikAraligi);
+}
+
+void AEsyaEsitleyici::EndPlay(const EEndPlayReason::Type Neden)
+{
+	FTSTicker::GetCoreTicker().RemoveTicker(TikTutamaci);
+	Super::EndPlay(Neden);
+}
+
+bool AEsyaEsitleyici::Tikla(float DeltaTime)
+{
+	if (!IsValid(this) || !GetWorld())
+	{
+		return false;
+	}
+	if (HasAuthority())
+	{
+		SunucuGuncelle();
+		SunucuIsimler();
+	}
+	else
+	{
+		OnRep_Isimler();   // aktörü listeden sonra gelen eşya
+		IstemciUygula();   // eşya sonradan oluştuysa / bulunamadıysa yeniden dene
+	}
+	return true;
+}
+
+void AEsyaEsitleyici::SunucuGuncelle()
+{
+	TArray&lt;FEsyaDurumu&gt; Yeni;
+	Yeni.Reserve(Izlenenler.Num());
+	for (int32 i = 0; i &lt; Izlenenler.Num(); ++i)
+	{
+		// Yok olan aktörün adı/konumu eski listeden alınır (toplandı).
+		FEsyaDurumu D;
+		const AActor* A = Izlenenler[i].Get();
+		if (A)
+		{
+			D.Ad = A-&gt;GetFName();
+			D.Konum = A-&gt;GetActorLocation();
+			D.bVar = true;
+		}
+		else if (Esyalar.IsValidIndex(i))
+		{
+			D = Esyalar[i];
+			D.bVar = false;
+		}
+		else
+		{
+			continue;
+		}
+		Yeni.Add(D);
+	}
+
+	// Değişiklik yoksa ağa yazma.
+	bool bDegisti = (Yeni.Num() != Esyalar.Num());
+	for (int32 i = 0; !bDegisti &amp;&amp; i &lt; Yeni.Num(); ++i)
+	{
+		bDegisti = Yeni[i].Ad != Esyalar[i].Ad || Yeni[i].bVar != Esyalar[i].bVar
+			|| FVector::Dist(FVector(Yeni[i].Konum), FVector(Esyalar[i].Konum)) &gt; 1.0f;
+	}
+	if (bDegisti)
+	{
+		Esyalar = MoveTemp(Yeni);
+		ForceNetUpdate();
+	}
+}
+
+void AEsyaEsitleyici::OnRep_Esyalar()
+{
+	IstemciUygula();
+}
+
+void AEsyaEsitleyici::IstemciUygula()
+{
+	UWorld* W = GetWorld();
+	if (!W || Esyalar.Num() == 0)
+	{
+		return;
+	}
+
+	// Yerel kopyaları ada göre bul (bulunamayan varsa en çok 3 sn'de bir tara).
+	bool bEksikVar = false;
+	for (const FEsyaDurumu&amp; D : Esyalar)
+	{
+		const TWeakObjectPtr&lt;AActor&gt;* Var = YerelKopyalar.Find(D.Ad);
+		if (!Var || !Var-&gt;IsValid())
+		{
+			if (D.bVar)
+			{
+				bEksikVar = true;
+			}
+		}
+	}
+	if (bEksikVar &amp;&amp; (FPlatformTime::Seconds() - SonYerelAramaZamani) &gt; 3.0)
+	{
+		SonYerelAramaZamani = FPlatformTime::Seconds();
+		for (TActorIterator&lt;AActor&gt; It(W); It; ++It)
+		{
+			if (EsyaSinifiMi(*It))
+			{
+				YerelKopyalar.Add(It-&gt;GetFName(), *It);
+			}
+		}
+	}
+
+	for (const FEsyaDurumu&amp; D : Esyalar)
+	{
+		AActor* A = nullptr;
+		if (const TWeakObjectPtr&lt;AActor&gt;* Var = YerelKopyalar.Find(D.Ad))
+		{
+			A = Var-&gt;Get();
+		}
+		if (!A)
+		{
+			continue;
+		}
+
+		if (D.bVar)
+		{
+			if (A-&gt;GetClass()-&gt;GetName().StartsWith(TEXT("Bp_Kasa")) &amp;&amp; A-&gt;IsHidden())
+			{
+				A-&gt;SetActorHiddenInGame(false);   // kasa bu makinede gizlenmişse geri göster
+			}
+			const FVector Hedef(D.Konum);
+			if (FVector::Dist(A-&gt;GetActorLocation(), Hedef) &gt; KonumToleransi)
+			{
+				A-&gt;SetActorLocation(Hedef, false, nullptr, ETeleportType::TeleportPhysics);
+			}
+		}
+		else if (!A-&gt;IsActorBeingDestroyed())
+		{
+			// Sunucuda toplanmış; bu makinede hâlâ görünüyorsa kaldır.
+			if (A-&gt;GetIsReplicated())
+			{
+				A-&gt;SetActorHiddenInGame(true);
+				A-&gt;SetActorEnableCollision(false);
+			}
+			else
+			{
+				A-&gt;Destroy();
+			}
+		}
+	}
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="EnvanterEkrani.h.html">Önceki: EnvanterEkrani.h</a><a href="EsyaEsitleyici.h.html">Sonraki: EsyaEsitleyici.h</a></div></main></body></html>

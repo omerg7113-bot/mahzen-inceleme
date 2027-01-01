@@ -1,0 +1,81 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>EtkilesimIpucuHUD.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="EtkilesimIpucuHUD.cpp.html">Önceki: EtkilesimIpucuHUD.cpp</a><a href="EtkilesimSunucu.cpp.html">Sonraki: EtkilesimSunucu.cpp</a></div><h1>EtkilesimIpucuHUD.h <small>81 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Widgets/SLeafWidget.h"
+#include "Styling/SlateBrush.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+
+class UPrimitiveComponent;
+class AActor;
+class APawn;
+class APlayerController;
+
+/**
+ * Etkileşim ipucu (17.11, AA/AAA düzeni): ekran ortasında nişan halkası+noktası, sağında eşya adı (siyah kenarlı beyaz) ve
+ * [tuş] eylem satırı; hedefin ekran izdüşümüne oturan ince köşe çerçevesi. Yumuşak belirme/kaybolma.
+ * Tek HUD: hem mobilya (AMobilyaYoneticisi) hem eski Blueprint etkileşim hedefleri bunu kullanır.
+ */
+class SEtkilesimIpucu : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SEtkilesimIpucu) {}
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments&amp; Args);
+
+	/** Her karede çağrılır. Hedef yoksa bHedef=false (Alfa söner). PikselKutu: viewport pikseli. */
+	void Ayarla(bool bHedef, bool bKutuVar, const FBox2D&amp; PikselKutu, const FVector2D&amp; ViewportPiksel, const FString&amp; Isim, const FString&amp; Eylem, const FString&amp; Tus, float DeltaSn, float Mesafe = 0.f);
+
+	/** Tamamen sönmüş mü (widget kaldırılabilir). */
+	bool Sonmus() const { return Alfa &lt;= 0.001f &amp;&amp; !bHedef; }
+
+	virtual int32 OnPaint(const FPaintArgs&amp; Args, const FGeometry&amp; AllottedGeometry, const FSlateRect&amp; MyCullingRect,
+		FSlateWindowElementList&amp; OutDrawElements, int32 LayerId, const FWidgetStyle&amp; InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(100.0, 100.0); }
+
+private:
+	bool bHedef = false;
+	bool bKutuVar = false;
+	bool bGosterVar = false;
+	FString KutuKimlik;
+	float Alfa = 0.f;
+	FBox2D Kutu = FBox2D(ForceInit);
+	FVector2D Viewport = FVector2D(1920.0, 1080.0);
+	FString Isim, Eylem, Tus;
+	FSlateRoundedBoxBrush ZeminFirca = FSlateRoundedBoxBrush(FLinearColor(0.f, 0.f, 0.f, 0.60f), 9.0f);
+	FSlateRoundedBoxBrush TusFirca = FSlateRoundedBoxBrush(FLinearColor(0.02f, 0.02f, 0.02f, 0.85f), 5.0f, FLinearColor::White, 2.0f);
+};
+
+namespace EtkilesimIpucuYardim
+{
+	/** Envanter, H haritasi ya da duraklatma menusu acik mi: oyun ici yazilar o sirada gizlenir. */
+	bool MenuAcik(const UWorld* W);
+
+	/** Bileşenin (yerel kutu köşeleri dönüşümlü) viewport piksel dikdörtgeni; görünür nokta yoksa false. */
+	bool BilesenKutusu(APlayerController* PC, UPrimitiveComponent* Bilesen, FBox2D&amp; Kutu);
+
+	/** Aktörün görünür statik/iskelet mesh bileşenlerinin birleşik piksel dikdörtgeni. */
+	bool AktorKutusu(APlayerController* PC, AActor* Aktor, FBox2D&amp; Kutu);
+
+	/** LAZER: kamera ortasından (oyuncu bakışı) Visibility kanalında ince ışın; ilk çarpan aktör (yoksa null). */
+	AActor* LazerAktoru(APlayerController* PC, APawn* Pawn, float Menzil);
+
+	/** İki aktör aynı nesne mi (aynı aktör, ata/çocuk ya da sahip ilişkisi). */
+	bool AktorEslesir(const AActor* A, const AActor* B);
+
+	/**
+	 * Blueprint hedefi (H) şu an alınabilir/kullanılabilir mi. Normalde lazerin değdiği eşya H ile eşleşmeli.
+	 * Çekmece / dolap kapağı içine konmuş anahtarlarda: kap KAPALIYSA false; AÇIKSA lazerin kabın herhangi bir yerine
+	 * (gövde, iç duvar, çekmece) değmesi yeter (anahtarın küçük çarpışması yüzünden alınamama sorununu önler).
+	 */
+	bool HedefErisilebilir(APlayerController* PC, APawn* Pawn, AActor* H, float Menzil);
+
+	/** Eski Blueprint etkileşim bileşeninin (BPC_EtkilesimVurgu) kendi seçtiği hedef ve metinleri. */
+	bool BPHedefOku(APawn* Pawn, AActor*&amp; Hedef, FString&amp; Eylem, FString&amp; Tus, bool&amp; bGorunur);
+
+	/** AÇIK çekmece/dolap içinde, oyuncunun bakışında alınabilir en iyi anahtar (yoksa null). */
+	AActor* KapAnahtariBul(APlayerController* PC, APawn* Pawn, float Menzil);
+
+	/** Tuşa basıldığında: Blueprint hedefi lazerin değdiği eşyayla aynı DEĞİLSE true (etkileşim engellenir). */
+	bool BPHedefiLazerleUyusmuyor(APawn* Pawn, float Menzil);
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="EtkilesimIpucuHUD.cpp.html">Önceki: EtkilesimIpucuHUD.cpp</a><a href="EtkilesimSunucu.cpp.html">Sonraki: EtkilesimSunucu.cpp</a></div></main></body></html>

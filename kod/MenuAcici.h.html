@@ -1,0 +1,223 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>MenuAcici.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MenuAcici.cpp.html">Önceki: MenuAcici.cpp</a><a href="MenuWidget.cpp.html">Sonraki: MenuWidget.cpp</a></div><h1>MenuAcici.h <small>223 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Blueprint/UserWidget.h"
+#include "MenuAcici.generated.h"
+
+class UAudioComponent;
+class USoundBase;
+
+/**
+ * Ana menü haritasının yöneticisi.
+ *  - menü widget'ını ekrana basar, girdiyi arayüze alır, imleci açar
+ *  - menü kamerasını yavaşça salındırır (sahne "canlı" dursun)
+ *  - seçilen ışıkları kırpıştırır (koridordaki bozuk lamba hissi)
+ *  - ambiyans sesini başlatır
+ *  - "Oyna" basıldığında karartma + geçiş sesiyle oyun haritasını açar
+ */
+UCLASS()
+class MYPROJECT2_API AMenuAcici : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AMenuAcici();
+
+	virtual void Tick(float DeltaTime) override;
+
+	// --- MENÜ ---
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu")
+	TSubclassOf&lt;UUserWidget&gt; MenuWidget;
+
+	// İlk açılışta gösterilen katman (uyarı → kulaklık → gamma).
+	// Boşsa doğrudan ana menü açılır.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu")
+	TSubclassOf&lt;UUserWidget&gt; KalibrasyonWidget;
+
+	// Ayarlar ekranı. Menüdeki AYARLAR düğmesi bunu açar.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu")
+	TSubclassOf&lt;UUserWidget&gt; AyarWidget;
+
+	/**
+	 * Ana menü widget'ını gizler/gösterir. Ayarlar ekranı açılırken arkadaki
+	 * DEVAM ET / AYARLAR / ÇIKIŞ düğmeleri görünmesin diye gizlenir, GERİ'ye
+	 * basılınca geri gelir. Menü widget'ı yoksa (oyun içi duraklatma ekranı)
+	 * hiçbir şey yapmaz.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Menu", meta = (WorldContext = "DunyaBaglami"))
+	static void MenuWidgetGoster(UObject* DunyaBaglami, bool bGoster);
+
+	// Menü widget'ından tek düğümle çağrılır (sınıf pini gerektirmez).
+	UFUNCTION(BlueprintCallable, Category = "Menu", meta = (WorldContext = "DunyaBaglami"))
+	static void MenuAyarlariAc(UObject* DunyaBaglami);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu")
+	bool bOyunuDuraklat = false;
+
+	/**
+	 * Menü haritası oyun haritasının birebir kopyası olduğu için içinde
+	 * anahtarlar, kapılar, kolyeler gibi oynanış aktörleri de var. Bunlar
+	 * Event Tick'te Get Player Character çağırıyor; menüde GameModeBase
+	 * kullanıldığından oyuncu karakteri yok ve her karede "Accessed None"
+	 * hatası basılıyordu — dakikada on binlerce satır, bellek tükeniyor,
+	 * editör çöküyordu. Bu bayrak açıkken menüdeki tüm Blueprint aktörlerinin
+	 * tiki kapatılır: sahne saf dekor olur.
+	 *
+	 * Python'dan PrimaryActorTick.bStartWithTickEnabled yazılamadığı için
+	 * (struct kopya dönüyor) bu iş çalışma zamanında burada yapılıyor.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu")
+	bool bOynanisAktorleriniSustur = true;
+
+	/**
+	 * Menü kipinde sahnede GÖRÜNMEMESİ gereken oynanış nesneleri (eşyalar, oyuncu ve feneri):
+	 * gizlenir, çarpışması kapanır. Oyun kipinde dokunulmaz.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu")
+	bool bMenuDekorunuTemizle = true;
+
+	/** Kalp atışı: yalnız menü kipinde çalınır (sahnedeki AmbientSound auto-activate KAPALI olmalı). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Ses")
+	TObjectPtr&lt;AActor&gt; NabizSesi = nullptr;
+
+	// Kalibrasyon ekranı "Onayla"ya basınca bunu çağırır: katmanı kapatır,
+	// ana menüyü açar.
+	UFUNCTION(BlueprintCallable, Category = "Menu")
+	void MenuyuGoster();
+
+	/** Menü arka planında görünmemesi gereken eşya/oyuncu/fener nesnelerini gizler. */
+	void MenuDekorunuTemizle();
+
+	UFUNCTION(BlueprintCallable, Category = "Menu", meta = (WorldContext = "DunyaBaglami"))
+	static void MenuMenuyuGoster(UObject* DunyaBaglami);
+
+	// --- KAMERA SALINIMI ---
+
+	// Menü kamerası (CameraActor). Boşsa salınım yapılmaz.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Kamera")
+	TObjectPtr&lt;AActor&gt; MenuKamera = nullptr;
+
+	// Konum salınımının genliği (birim).
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Kamera")
+	float SalinimGenligi = 6.0f;
+
+	// Açı salınımının genliği (derece).
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Kamera")
+	float SalinimAcisi = 0.8f;
+
+	// Salınım hızı (tur/saniye). Küçük = ağır, huzursuz.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Kamera")
+	float SalinimHizi = 0.08f;
+
+	// --- IŞIK KIRPIŞMASI ---
+
+	// Kırpışacak ışık aktörleri (PointLight/SpotLight).
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Isik")
+	TArray&lt;TObjectPtr&lt;AActor&gt;&gt; KirpisanIsiklar;
+
+	// Kırpışmanın en düşük parlaklık oranı.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Isik")
+	float KirpismaAlt = 0.45f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Isik")
+	float KirpismaHizi = 7.0f;
+
+	// Ara ara tamamen sönüp yanma olasılığı (0 = hiç, 1 = sürekli).
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Isik")
+	float SonmeSikligi = 0.12f;
+
+	// --- SES ---
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Ses")
+	TObjectPtr&lt;USoundBase&gt; AmbiyansSesi = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Ses")
+	float AmbiyansSiddeti = 0.6f;
+
+	// Ambiyans ve bas, menü siyahtan açılırken bu sürede sıfırdan yükselir.
+	// Böylece ilk saniyelerde yalnızca derinden gelen basınç duyulur.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Ses")
+	float SesYukselmeSuresi = 4.0f;
+
+	// Derinden vuran boğuk bas (döngülü).
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Ses")
+	TObjectPtr&lt;USoundBase&gt; BasSesi = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Ses")
+	float BasSiddeti = 0.35f;
+
+	// Ara ara çalan su damlası / ahşap gıcırtısı.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Ses")
+	TObjectPtr&lt;USoundBase&gt; DamlaSesi = nullptr;
+
+	// Doluysa her seferinde bu listeden rastgele biri çalar (DamlaSesi yerine).
+	// Birkaç gıcırtı + bir damla koy, sahne "canlı dekor" gibi dursun.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Ses")
+	TArray&lt;TObjectPtr&lt;USoundBase&gt;&gt; DamlaSesleri;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Ses")
+	float DamlaSiddeti = 0.5f;
+
+	// Damlalar arası en az / en çok bekleme (saniye).
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Ses")
+	float DamlaAraligiAz = 3.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Ses")
+	float DamlaAraligiCok = 11.0f;
+
+	// --- OYUNA GEÇİŞ ---
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Gecis")
+	FName OyunHaritasi = TEXT("FirstPersonMap");
+
+	// Karartma süresi; bu süre dolunca harita açılır.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Gecis")
+	float GecisSuresi = 1.8f;
+
+	// Karartma başlarken çalan ses (nefes / ağır adımlar).
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Menu|Gecis")
+	TObjectPtr&lt;USoundBase&gt; GecisSesi = nullptr;
+
+	// Menüdeki "Oyna" düğmesi bunu çağırır: karartır, ses çalar, haritayı açar.
+	UFUNCTION(BlueprintCallable, Category = "Menu")
+	void OyunaBasla();
+
+	// Widget'tan tek düğümle çağrılabilsin diye statik sarmalayıcı: sahnedeki
+	// MenuAcici'yi kendisi bulur. (Blueprint'te sınıf pinine değer yazmak
+	// Python API'siyle mümkün değil, bu yüzden GetActorOfClass kullanılmıyor.)
+	UFUNCTION(BlueprintCallable, Category = "Menu", meta = (WorldContext = "DunyaBaglami"))
+	static void MenuOyunaBasla(UObject* DunyaBaglami);
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	UPROPERTY()
+	TObjectPtr&lt;UUserWidget&gt; AcikMenu = nullptr;
+
+	UPROPERTY()
+	TObjectPtr&lt;UAudioComponent&gt; AmbiyansBileseni = nullptr;
+
+	UPROPERTY()
+	TObjectPtr&lt;UUserWidget&gt; AcikKalibrasyon = nullptr;
+
+	UPROPERTY()
+	TObjectPtr&lt;UAudioComponent&gt; BasBileseni = nullptr;
+
+	FVector KameraTabanKonum = FVector::ZeroVector;
+	FRotator KameraTabanRot = FRotator::ZeroRotator;
+	TArray&lt;float&gt; IsikTabanSiddet;
+	float Gecen = 0.0f;
+	bool bGecisBasladi = false;
+	FTimerHandle GecisTimer;
+	FTimerHandle DamlaTimer;
+	FTimerHandle GirdiTimer;
+
+	void HaritayiAc();
+	void WidgetiAc(TSubclassOf&lt;UUserWidget&gt; Sinif, TObjectPtr&lt;UUserWidget&gt;&amp; Hedef);
+	void DamlaCal();
+	void GirdiyiArayuzeAl();
+	void OynanisAktorleriniSustur();
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="MenuAcici.cpp.html">Önceki: MenuAcici.cpp</a><a href="MenuWidget.cpp.html">Sonraki: MenuWidget.cpp</a></div></main></body></html>

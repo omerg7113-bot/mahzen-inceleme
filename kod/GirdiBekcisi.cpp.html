@@ -1,0 +1,63 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>GirdiBekcisi.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="FragmanModu.cpp.html">Önceki: FragmanModu.cpp</a><a href="GirdiBekcisi.h.html">Sonraki: GirdiBekcisi.h</a></div><h1>GirdiBekcisi.cpp <small>63 satır</small></h1><pre>#include "GirdiBekcisi.h"
+#include "EnvanterEkrani.h"
+#include "KasetIzleyici.h"
+#include "LobiDurumu.h"
+#include "MahzenArayuz.h"
+#include "OyunDurumu.h"
+#include "OyunSonu.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+
+namespace
+{
+	constexpr float BekleSn = 1.5f;
+}
+
+bool UGirdiBekcisi::ShouldCreateSubsystem(UObject* Outer) const
+{
+	const UWorld* W = Cast&lt;UWorld&gt;(Outer);
+	return W &amp;&amp; W-&gt;IsGameWorld() &amp;&amp; W-&gt;GetNetMode() != NM_DedicatedServer;
+}
+
+TStatId UGirdiBekcisi::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UGirdiBekcisi, STATGROUP_Tickables);
+}
+
+void UGirdiBekcisi::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	UWorld* W = GetWorld();
+	if (!W)
+	{
+		return;
+	}
+
+	const bool bArayuzBekleniyor =
+		UOyunDurumu::Mod() != EOyunModu::Oynanis
+		|| W-&gt;IsPaused()
+		|| UGameplayStatics::GetGlobalTimeDilation(W) &lt; 0.5f   // envanter / not / zorluk ekranı
+		|| UMahzenArayuz::DuraklatmaAcikMi()
+		|| UOyunSonu::Aktif()
+		|| KasetAcikMi()
+		|| UEnvanterEkrani::Aktif()   // envanterde fare kullanılır (co-op'ta zaman akar)
+		|| ALobiDurumu::EkranAcikMi();
+
+	APlayerController* PC = W-&gt;GetFirstPlayerController();
+	if (bArayuzBekleniyor || !PC || !PC-&gt;IsLocalController() || !PC-&gt;bShowMouseCursor)
+	{
+		ImlecSuresi = 0.f;
+		return;
+	}
+
+	ImlecSuresi += DeltaTime;
+	if (ImlecSuresi &gt;= BekleSn)
+	{
+		ImlecSuresi = 0.f;
+		PC-&gt;bShowMouseCursor = false;
+		PC-&gt;SetInputMode(FInputModeGameOnly());
+		UE_LOG(LogTemp, Log, TEXT("GirdiBekcisi: oyun akarken imlec takili kalmisti, girdi oyuna geri verildi"));
+	}
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="FragmanModu.cpp.html">Önceki: FragmanModu.cpp</a><a href="GirdiBekcisi.h.html">Sonraki: GirdiBekcisi.h</a></div></main></body></html>

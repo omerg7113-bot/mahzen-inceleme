@@ -1,0 +1,144 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ModAtmosferi.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ModAtmosferi.cpp.html">Önceki: ModAtmosferi.cpp</a><a href="ModDengesi.cpp.html">Sonraki: ModDengesi.cpp</a></div><h1>ModAtmosferi.h <small>144 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "ModAtmosferi.generated.h"
+
+class ULightComponent;
+class UDirectionalLightComponent;
+class USceneComponent;
+
+/**
+ * Kızın moduna göre sahnenin atmosferini değiştirir. Mod duyurusu widget'ının
+ * yerini alır: oyuncu hangi modda olduğunu yazıdan değil ortamdan anlar.
+ *
+ *   Hayalet : güneş (DirectionalLight) belirgin şekilde parlar, ortalık aydınlanır
+ *   Takipçi : her şey normal (sahnenin kendi değerleri)
+ *   Agresif : bütün kırmızı ışıklar hızlı hızlı yanıp söner + ekranda hafif titreme
+ *
+ * Modu `kızyurume`nin `GuncelModAdi` değişkeninden reflection ile okur, yani
+ * Blueprint tarafında hiçbir bağlantı gerekmez; sahneye bir tane koymak yeter.
+ *
+ * Kırmızı ışıklar renge göre otomatik bulunur (R yüksek, G ve B düşük); istersen
+ * aktöre `KirmiziLamba` etiketi vererek de dahil edebilirsin.
+ */
+UCLASS()
+class MYPROJECT2_API AModAtmosferi : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AModAtmosferi();
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	// --- Mod adları: kızyurume'deki Ad_* değişkenleriyle BİREBİR aynı olmalı ---
+	UPROPERTY(EditAnywhere, Category = "Mod")
+	FString AdHayalet = TEXT("Hayalet");
+
+	UPROPERTY(EditAnywhere, Category = "Mod")
+	FString AdAgresif = TEXT("Agresif");
+
+	/**
+	 * Hayalet modunda güneşin (DirectionalLight) yoğunluğu — ÇARPAN DEĞİL,
+	 * doğrudan Intensity değeri. Takipçi 1, Agresif 0 (bunlar .cpp'de sabit).
+	 */
+	UPROPERTY(EditAnywhere, Category = "Hayalet", meta = (ClampMin = "0.0"))
+	float HayaletGunesYogunlugu = 2.0f;
+
+	/** Hayalet/normal geçişinin yumuşaklığı (saniyede yaklaşma oranı). */
+	UPROPERTY(EditAnywhere, Category = "Hayalet", meta = (ClampMin = "0.1"))
+	float GecisHizi = 2.5f;
+
+	/** Agresif modda kırmızı ışıkların saniyedeki yanıp sönme sayısı. */
+	UPROPERTY(EditAnywhere, Category = "Agresif", meta = (ClampMin = "0.5"))
+	float AgresifFrekans = 9.0f;
+
+	/** Sönük anındaki çarpan (0 = tamamen söner). */
+	UPROPERTY(EditAnywhere, Category = "Agresif", meta = (ClampMin = "0.0"))
+	float AgresifSonukCarpan = 0.05f;
+
+	/** Parlak anındaki çarpan. */
+	UPROPERTY(EditAnywhere, Category = "Agresif", meta = (ClampMin = "1.0"))
+	float AgresifParlakCarpan = 3.0f;
+
+	/** Ekran titremesinin genliği (santimetre). 0 = titreme yok. */
+	UPROPERTY(EditAnywhere, Category = "Agresif", meta = (ClampMin = "0.0"))
+	float TitremeGenligi = 1.6f;
+
+	/** Ekran titremesinin hızı. */
+	UPROPERTY(EditAnywhere, Category = "Agresif", meta = (ClampMin = "0.1"))
+	float TitremeHizi = 26.0f;
+
+	/** Agresif modda el fenerinin parlaklık çarpanı (1 = değişmez). */
+	UPROPERTY(EditAnywhere, Category = "Agresif", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float AgresifFenerParlaklik = 0.75f;
+
+	/** Agresif modda el fenerinin koni açısı çarpanı (1 = değişmez). */
+	UPROPERTY(EditAnywhere, Category = "Agresif", meta = (ClampMin = "0.1", ClampMax = "1.0"))
+	float AgresifFenerKoni = 0.85f;
+
+	/** Bir ışığın "kırmızı" sayılması için gereken en düşük R ve en yüksek G/B. */
+	UPROPERTY(EditAnywhere, Category = "Kırmızı ışıklar")
+	int32 KirmiziEnAzR = 180;
+
+	UPROPERTY(EditAnywhere, Category = "Kırmızı ışıklar")
+	int32 KirmiziEnCokGB = 100;
+
+private:
+	struct FIsikKaydi
+	{
+		TWeakObjectPtr&lt;ULightComponent&gt; Isik;
+		float TabanYogunluk = 0.f;
+	};
+
+	/** Kızın `GuncelModAdi` değerini reflection ile okur; bulunamazsa boş döner. */
+	FString ModuOku() const;
+
+	void KameraOfsetiUygula(const FVector&amp; Ofset);
+
+	TArray&lt;FIsikKaydi&gt; KirmiziIsiklar;
+
+	TWeakObjectPtr&lt;ULightComponent&gt; Gunes;
+	float GunesTabanYogunluk = 0.f;
+	/** Güneşin o anki çarpanı; modlar arası yumuşak geçsin diye tutuluyor. */
+	float GunesCarpaniSuanki = 1.0f;
+
+	TWeakObjectPtr&lt;AActor&gt; Kiz;
+	TWeakObjectPtr&lt;USceneComponent&gt; OyuncuKamera;
+	FVector KameraTabanKonum = FVector::ZeroVector;
+	bool bKameraOynandi = false;
+
+	// Çok oyunculuda yerel oyuncu / kız harita açıldığında henüz yok olabilir; sonradan yeniden aranır.
+	float YenidenAraZamani = 0.f;
+
+	/** El feneri ve oyun başındaki değerleri. */
+	TWeakObjectPtr&lt;class USpotLightComponent&gt; Fener;
+	float FenerTabanYogunluk = 0.f;
+	float FenerTabanIcKoni = 0.f;
+	float FenerTabanDisKoni = 0.f;
+
+	/**
+	 * Agresif modun 0..1 arası şiddeti. Moda girerken 1'e, çıkarken 0'a doğru
+	 * yumuşak gider; kırmızı çakma, fener kısılması ve titreme hep bununla
+	 * ölçeklenir, böylece mod geçişlerinde ani sıçrama olmaz.
+	 */
+	float AgresifSiddet = 0.f;
+
+	float Zaman = 0.f;
+
+	// --- Mod değişince üstte yazan başlık (Slate) ---------------------------
+	/** Başlığın ekranda kalma süresi (sn). */
+	UPROPERTY(EditAnywhere, Category = "Mod")
+	float BaslikSuresi = 3.0f;
+
+	void ModBasligiGoster(const FString&amp; Mod);
+	void ModBasliginiKaldir();
+
+	virtual void EndPlay(const EEndPlayReason::Type Neden) override;
+
+	FString SonModAdi;
+	float BaslikKalan = 0.f;
+	TSharedPtr&lt;class SWidget&gt; BaslikWidget;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ModAtmosferi.cpp.html">Önceki: ModAtmosferi.cpp</a><a href="ModDengesi.cpp.html">Sonraki: ModDengesi.cpp</a></div></main></body></html>

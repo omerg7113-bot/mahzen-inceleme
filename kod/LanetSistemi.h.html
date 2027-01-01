@@ -1,0 +1,99 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>LanetSistemi.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="LanetSistemi.cpp.html">Önceki: LanetSistemi.cpp</a><a href="LanetTasma.cpp.html">Sonraki: LanetTasma.cpp</a></div><h1>LanetSistemi.h <small>99 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "LanetSistemi.generated.h"
+
+class ALocalFogVolume;
+class APointLight;
+class APawn;
+
+/** E tuşu: oyuncunun baktığı kapı askılığıyla etkileşim (buhurdanı as / yak / söndür). true = tuş tüketildi. */
+MYPROJECT2_API bool LanetAskilikEtkilesim(APawn* Pawn);
+
+/** Lanetin hapsedildiği (mühürlenen) bir oda. */
+struct FLanetOda
+{
+	FString Ad;                 // "1. Kat Mutfak"
+	FString MuhurAdi;           // "1. Kat Mutfak mührü"
+	FBox Kutu = FBox(ForceInit);
+	bool bLanetli = false;      // kapısı mühürlendi
+	bool bZorla = false;        // mahzen.LanetTest ile elle açıldı
+	float Oran = 0.f;           // 0 = temiz, 1 = sis tamamen doldu
+	TWeakObjectPtr&lt;ALocalFogVolume&gt; Sis;
+	TWeakObjectPtr&lt;APointLight&gt; Isik;
+
+	// --- 15.12 taşma bölgesi: lanet duvarlardan koridora sızar, değdikçe can azalır ---
+	int32 Kat = 0;                         // oda hangi katta (ızgara kat indeksi)
+	TArray&lt;FIntVector&gt; Hucreler;           // odanın ızgara hücreleri (I, J, K)
+	TArray&lt;FVector&gt; TasmaNokta;            // taşma duman noktaları (koridor hücre merkezi, zemin seviyesi)
+	TArray&lt;float&gt; TasmaAgirlik;            // aynı sırayla şiddet (0..1)
+	float TasmaOran = 0.f;                 // taşmanın yükselme durumu (0 = yok, 1 = tam)
+	float SonTasmaD = -1.f;                // noktalar hangi CVar değerleriyle hesaplandı
+	float SonTasmaPay = -1.f;
+	float SonTasmaPlato = -1.f;
+	TWeakObjectPtr&lt;class ALanetTasmaDumani&gt; TasmaDuman;
+};
+
+/**
+ * Lanet görselleri (11.12 prototipi).
+ *
+ * Bir oda mühürlendiğinde içine hapsedilen lanet görünür hâle gelir:
+ * oda soluk yeşil, yerden yükselen bir sisle dolar ve hafif yeşil bir
+ * dolgu ışığı yanar. Mantık mühür sistemine DOKUNMAZ; yalnız kapıların
+ * `bMuhurlenmis` + `GerekliMuhurAdi` durumunu okur. Odaların sınırları
+ * UMahzenHaritaAltSistemi'nin bölge ızgarasından gelir.
+ *
+ * Ayarlar canlı: mahzen.Lanet.* CVar'ları. Test: mahzen.LanetTest &lt;oda|hepsi|temizle&gt;.
+ */
+UCLASS()
+class MYPROJECT2_API ULanetSistemi : public UWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+	virtual void OnWorldBeginPlay(UWorld&amp; InWorld) override;
+	virtual void Deinitialize() override;
+
+	/** Adında Parca geçen odaları elle lanetler/temizler. "hepsi" / "temizle" özel. Etkilenen oda sayısı. */
+	int32 Zorla(const FString&amp; Parca);
+
+	void Dok() const;
+
+	/**
+	 * Konumun (koridorda) lanet taşma şiddeti: 0 = temiz, 1 = tam. Birden çok lanetli oda toplanır (en çok 1.5):
+	 * koridorun iki yanında da lanetli oda varsa koridor baştan sona kaplanır, tek yanda yarısı.
+	 */
+	float TasmaSiddeti(const FVector&amp; Konum) const;
+
+	/** Tanı: konumun bölgesi, koridor mu, şiddet, lanetli oda sayısı (mahzen.Can.Tani). */
+	FString TasmaTani(const FVector&amp; Konum) const;
+
+private:
+	/** Lanetli odanın koridora taşma noktalarını (duman için) hesaplar; CVar değişince yeniden. */
+	void TasmaNoktalariHesapla(FLanetOda&amp; O);
+	/** Taşma dumanını odanın durumuna göre kurar/besler/kaldırır (yalnız yerel görüntü). */
+	void TasmaGuncelle(FLanetOda&amp; O, float Dt);
+
+	// Izgara kopyası (şiddet sorgusu için; Kur'da doldurulur)
+	float GridAdim = 0.f;
+	FVector2D GridKose = FVector2D::ZeroVector;
+	int32 GridNX = 0;
+	int32 GridNY = 0;
+	TArray&lt;float&gt; GridKatZ;
+	TSet&lt;int32&gt; KoridorBolgeler;
+
+	void Kur();
+	void Adim();
+	void SalinimAdim();
+	void KapilariOku();
+	void Uygula(FLanetOda&amp; O, bool bIlk);
+	void Kaldir(FLanetOda&amp; O);
+
+	bool bKuruldu = false;
+	int32 AdimSayaci = 0;
+	TArray&lt;FLanetOda&gt; Odalar;
+	TArray&lt;TWeakObjectPtr&lt;AActor&gt;&gt; Kapilar;
+	FTimerHandle Zamanlayici;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="LanetSistemi.cpp.html">Önceki: LanetSistemi.cpp</a><a href="LanetTasma.cpp.html">Sonraki: LanetTasma.cpp</a></div></main></body></html>

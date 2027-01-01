@@ -1,0 +1,656 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>GirisSekansi.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="GirdiBekcisi.h.html">Önceki: GirdiBekcisi.h</a><a href="GirisSekansi.h.html">Sonraki: GirisSekansi.h</a></div><h1>GirisSekansi.cpp <small>656 satır</small></h1><pre>#include "GirisSekansi.h"
+
+#include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Brushes/SlateColorBrush.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/AudioComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/IInputProcessor.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "MahzenAyar.h"
+#include "MahzenHarita.h"
+#include "OyunDurumu.h"
+#include "Rendering/DrawElements.h"
+#include "Sound/SoundBase.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/SLeafWidget.h"
+
+// GEÇİCİ (25.11, zaman tasarrufu): varsayılan 1 = açılış sekansı atlanır. Geri getirmek için 0 yap.
+static TAutoConsoleVariable&lt;int32&gt; CVarGirisAtla(TEXT("mahzen.GirisAtla"), 1,
+	TEXT("1: yeni oyun açılış sekansı hiç gösterilmez."), ECVF_Default);
+static TAutoConsoleVariable&lt;float&gt; CVarGirisPozlama(TEXT("mahzen.GirisPozlama"), 0.3f, TEXT("Giriş çekimlerinin pozlama kayması (EV)."), ECVF_Default);
+static TAutoConsoleVariable&lt;float&gt; CVarGirisIsik(TEXT("mahzen.GirisIsik"), 160.f, TEXT("Giriş kamerasına bağlı ışığın şiddeti (cd)."), ECVF_Default);
+
+static FAutoConsoleCommand CmdGirisGoster(TEXT("mahzen.GirisGoster"),
+	TEXT("Açılış sekansını bir sonraki oyun dünyasında (PIE'yi yeniden başlatınca) gösterir (test)."),
+	FConsoleCommandDelegate::CreateLambda([]() { UGirisSekansi::SonrakiOyundaGoster(); }));
+
+#include "GirisSekansi_Ekran.inl"
+
+// ====================================================================== alt sistem
+bool UGirisSekansi::ShouldCreateSubsystem(UObject* Outer) const
+{
+	const UWorld* W = Cast&lt;UWorld&gt;(Outer);
+	return W &amp;&amp; W-&gt;IsGameWorld() &amp;&amp; Super::ShouldCreateSubsystem(Outer);
+}
+
+void UGirisSekansi::SonrakiOyundaGoster()
+{
+	GBekliyor = CVarGirisAtla.GetValueOnGameThread() == 0;
+}
+
+void UGirisSekansi::OnWorldBeginPlay(UWorld&amp; InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	if (!GBekliyor || InWorld.GetNetMode() == NM_DedicatedServer || InWorld.GetNetMode() == NM_Client)
+	{
+		return;
+	}
+	if (InWorld.GetMapName().Contains(TEXT("AnaMenu")) || UOyunDurumu::Mod() != EOyunModu::Oynanis)
+	{
+		return;
+	}
+	GBekliyor = false;
+	BaslamaZamani = FPlatformTime::Seconds();
+	TickerTutamaci = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &amp;UGirisSekansi::Guncelle), 0.f);
+}
+
+void UGirisSekansi::Deinitialize()
+{
+	if (!bBitti)
+	{
+		Bitir();
+	}
+	if (TickerTutamaci.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(TickerTutamaci);
+	}
+	Super::Deinitialize();
+}
+
+void UGirisSekansi::SesCal(const TCHAR* Yol, float Ses)
+{
+	if (USoundBase* S = LoadObject&lt;USoundBase&gt;(nullptr, Yol))
+	{
+		if (UAudioComponent* AC = UGameplayStatics::SpawnSound2D(GetWorld(), S, Ses, 1.f, 0.f, nullptr, false, true))
+		{
+			AC-&gt;SetUISound(true);
+		}
+	}
+}
+
+void UGirisSekansi::HudGizle(bool bYeniTara)
+{
+	UWorld* W = GetWorld();
+	if (!W)
+	{
+		return;
+	}
+	const double Simdi = FPlatformTime::Seconds();
+	if (!bYeniTara &amp;&amp; Simdi - SonHudTarama &lt; 0.35)
+	{
+		return;
+	}
+	SonHudTarama = Simdi;
+	TArray&lt;UUserWidget*&gt; Hepsi;
+	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(W, Hepsi, UUserWidget::StaticClass(), false);
+	for (UUserWidget* Wd : Hepsi)
+	{
+		if (!Wd || !Wd-&gt;IsInViewport() || Wd-&gt;GetVisibility() == ESlateVisibility::Collapsed || Wd-&gt;GetVisibility() == ESlateVisibility::Hidden)
+		{
+			continue;
+		}
+		Gizlenen.Add(Wd, Wd-&gt;GetVisibility());
+		Wd-&gt;SetVisibility(ESlateVisibility::Hidden);
+	}
+}
+
+void UGirisSekansi::HudGeri()
+{
+	for (const TPair&lt;TWeakObjectPtr&lt;UUserWidget&gt;, ESlateVisibility&gt;&amp; P : Gizlenen)
+	{
+		if (UUserWidget* Wd = P.Key.Get())
+		{
+			if (Wd-&gt;GetVisibility() == ESlateVisibility::Hidden)
+			{
+				Wd-&gt;SetVisibility(P.Value);
+			}
+		}
+	}
+	Gizlenen.Reset();
+}
+
+void UGirisSekansi::Baslat(APlayerController* PC)
+{
+	UWorld* W = GetWorld();
+	bBasladi = true;
+	Denetleyici = PC;
+	Sure = 0.f;
+	BaslamaZamani = FPlatformTime::Seconds();
+
+	PC-&gt;SetIgnoreMoveInput(true);
+	PC-&gt;SetIgnoreLookInput(true);
+	bGirdiKapali = true;
+
+	// Sayılar: oyunun gerçek içeriğinden
+	SayiOda = UMahzenHarita::ToplamMuhurSayisi(W);
+	for (TActorIterator&lt;AActor&gt; It(W); It; ++It)
+	{
+		const FString Sinif = It-&gt;GetClass()-&gt;GetName();
+		if (Sinif.StartsWith(TEXT("Bp_Kasa"))) { ++SayiKasa; }
+		else if (Sinif.StartsWith(TEXT("bm_key"))) { ++SayiAnahtar; }
+	}
+	UE_LOG(LogTemp, Log, TEXT("GirisSekansi: oda %d, kasa %d, anahtar %d"), SayiOda, SayiKasa, SayiAnahtar);
+
+	// Oyun içi varlıklar: gerçek not sayfaları, kanla yazılmış başlık, daktilo ve el yazısı fontları
+	TexMahzen = LoadObject&lt;UTexture2D&gt;(nullptr, TEXT("/Game/assetler/Kan/Yazilar/KanYazi_Mahzen.KanYazi_Mahzen"));
+	TexRitual = LoadObject&lt;UTexture2D&gt;(nullptr, TEXT("/Game/assetler/Kan/Yazilar/KanYazi_Ritual.KanYazi_Ritual"));
+	TexNotRitual = LoadObject&lt;UTexture2D&gt;(nullptr, TEXT("/Game/assetler/Notlar/Resimler/Not_04_AyinSayfasi.Not_04_AyinSayfasi"));
+	TexNotEv = LoadObject&lt;UTexture2D&gt;(nullptr, TEXT("/Game/assetler/Notlar/Resimler/Not_03_BabaArastirma.Not_03_BabaArastirma"));
+	TexKagit = LoadObject&lt;UTexture2D&gt;(nullptr, TEXT("/Game/assetler/Notlar/T_Not_Kagit.T_Not_Kagit"));
+	// Not: SpecialElite / F_Caveat Slate'te çizilmiyordu (tofu, kare dökümüyle görüldü); projenin çalışan daktilo fontu F_Mahzen.
+	FontDaktilo = LoadObject&lt;UObject&gt;(nullptr, TEXT("/Game/Mahzen/UI/F_Mahzen.F_Mahzen"));
+	FontEl = FontDaktilo;
+	for (UTexture2D* Tx : { TexMahzen.Get(), TexRitual.Get(), TexNotRitual.Get(), TexNotEv.Get(), TexKagit.Get() })
+	{
+		if (Tx) { Tx-&gt;SetForceMipLevelsToBeResident(60.f); Tx-&gt;WaitForStreaming(); }
+	}
+
+	// Kamera
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACameraActor* K = W-&gt;SpawnActor&lt;ACameraActor&gt;(Cekimler[0].A, Cekimler[0].RA, P);
+	if (K)
+	{
+		UCameraComponent* KC = K-&gt;GetCameraComponent();
+		KC-&gt;bConstrainAspectRatio = false;
+		FPostProcessSettings&amp; PP = KC-&gt;PostProcessSettings;
+		KC-&gt;PostProcessBlendWeight = 1.f;
+		// Dünya zorluk ekranı yüzünden donuk: otomatik pozlama uyum sağlayamıyor.
+		PP.bOverride_AutoExposureBias = true;           PP.AutoExposureBias = CVarGirisPozlama.GetValueOnGameThread();
+		PP.bOverride_AutoExposureMinBrightness = true;  PP.AutoExposureMinBrightness = 1.0f;
+		PP.bOverride_AutoExposureMaxBrightness = true;  PP.AutoExposureMaxBrightness = 1.0f;
+		// Film / güvenlik kamerası görünümü
+		PP.bOverride_FilmGrainIntensity = true;         PP.FilmGrainIntensity = 0.55f;
+		PP.bOverride_VignetteIntensity = true;          PP.VignetteIntensity = 0.75f;
+		PP.bOverride_SceneFringeIntensity = true;       PP.SceneFringeIntensity = 1.6f;
+		PP.bOverride_ColorSaturation = true;            PP.ColorSaturation = FVector4(0.55, 0.62, 0.58, 1.0);
+		PP.bOverride_ColorContrast = true;              PP.ColorContrast = FVector4(1.12, 1.12, 1.12, 1.0);
+		PP.bOverride_BloomIntensity = true;             PP.BloomIntensity = 0.6f;
+		// Kameraya bağlı loş sıcak ışık (gölgesiz); montajda yanıp söner.
+		if (UPointLightComponent* I = NewObject&lt;UPointLightComponent&gt;(K, TEXT("GirisIsigi")))
+		{
+			I-&gt;SetupAttachment(K-&gt;GetRootComponent());
+			I-&gt;SetRelativeLocation(FVector(40.f, 0.f, -10.f));
+			I-&gt;SetIntensityUnits(ELightUnits::Candelas);
+			I-&gt;SetIntensity(CVarGirisIsik.GetValueOnGameThread());
+			I-&gt;SetAttenuationRadius(700.f);
+			I-&gt;SetLightColor(FLinearColor(1.f, 0.78f, 0.55f));
+			I-&gt;SetCastShadows(false);
+			I-&gt;RegisterComponent();
+			Isik = I;
+		}
+		Kamera = K;
+	}
+
+	// Ekran
+	if (GEngine &amp;&amp; GEngine-&gt;GameViewport)
+	{
+		GPerde = SNew(SGirisPerde);
+		Ekran = SNew(SGirisEkrani);
+		Ekran-&gt;DaktiloFont = FontDaktilo.Get();
+		Ekran-&gt;ElFont = FontEl.Get();
+		Ekran-&gt;FircaKur(Ekran-&gt;FircaMahzen, TexMahzen.Get());
+		Ekran-&gt;FircaKur(Ekran-&gt;FircaRitual, TexRitual.Get());
+		Ekran-&gt;FircaKur(Ekran-&gt;FircaNotRitual, TexNotRitual.Get());
+		Ekran-&gt;FircaKur(Ekran-&gt;FircaNotEv, TexNotEv.Get());
+		Ekran-&gt;FircaKur(Ekran-&gt;FircaKagit, TexKagit.Get());
+		Ekran-&gt;HedefMetni = TEXT("Çakmak ve lanetleri bul  ·  Kapıya as ve yak  ·  Bütün odaları lanetle");
+		Ekran-&gt;SayiOda = SayiOda;
+		Ekran-&gt;SayiKasa = SayiKasa;
+		Ekran-&gt;SayiAnahtar = SayiAnahtar;
+		Ekran-&gt;FenerTusu = UMahzenAyar::TusHarfi(TEXT("Fener"));
+		Ekran-&gt;EnvanterTusu = UMahzenAyar::TusHarfi(TEXT("Envanter"));
+		Ekran-&gt;NotTusu = UMahzenAyar::TusHarfi(TEXT("NotKapi"));
+		Ekran-&gt;EtkTusu = UMahzenAyar::TusHarfi(TEXT("Etkilesim"));
+		Ekran-&gt;KasaTusu = UMahzenAyar::TusHarfi(TEXT("KasaAc"));
+		Ekran-&gt;MuhurTusu = UMahzenAyar::TusHarfi(TEXT("Muhurle"));
+		GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(GPerde.ToSharedRef(), 900);
+		GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(Ekran.ToSharedRef(), 901);
+	}
+
+	// Herhangi bir tuş / tık atlar (girdi modu ne olursa olsun)
+	Girdi = MakeShared&lt;FGirisGirdiIsleyici&gt;();
+	if (FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().RegisterInputPreProcessor(Girdi);
+	}
+
+	HudGizle(true);
+	if (K)
+	{
+		PC-&gt;SetViewTarget(K);
+	}
+
+	// Ortam sesi
+	if (USoundBase* S = LoadObject&lt;USoundBase&gt;(nullptr, TEXT("/Game/Audio/Uretilen/Halusinasyon_Ugultu.Halusinasyon_Ugultu")))
+	{
+		if (UAudioComponent* AC = UGameplayStatics::SpawnSound2D(W, S, 0.f, 1.f, 0.f, nullptr, false, false))
+		{
+			AC-&gt;SetUISound(true);
+			AC-&gt;FadeIn(3.0f, 0.55f);
+			Uguldu = AC;
+		}
+	}
+}
+
+void UGirisSekansi::KamerayiSur(float T)
+{
+	ACameraActor* K = Kamera.Get();
+	if (!K)
+	{
+		return;
+	}
+	FVector Konum;
+	FRotator R;
+	float Fov = 74.f;
+	bool bBulundu = false;
+
+	// Oda montajı: her oda kısa, yavaş ilerleyen bir kare
+	if (T &gt;= T_M0 - 0.3f &amp;&amp; T &lt;= T_M1 + 0.3f)
+	{
+		const float Yerel = FMath::Clamp(T - T_M0, 0.f, ODA_SAYISI * ODA_SURE - 0.001f);
+		const int32 Idx = FMath::Clamp(FMath::FloorToInt(Yerel / ODA_SURE), 0, ODA_SAYISI - 1);
+		const float U = FMath::Clamp((Yerel - Idx * ODA_SURE) / ODA_SURE, 0.f, 1.f);
+		const FOda&amp; O = Odalar[Idx];
+		const FVector Yon(FMath::Cos(FMath::DegreesToRadians(O.Yaw)), FMath::Sin(FMath::DegreesToRadians(O.Yaw)), 0.f);
+		Konum = O.Konum + Yon * (70.f * U);
+		R = FRotator(-6.f, O.Yaw + (U - 0.5f) * 4.f, 0.f);
+		Fov = 80.f;
+		bBulundu = true;
+	}
+	else
+	{
+		for (const FCekim&amp; C : Cekimler)
+		{
+			if (T &gt;= C.Bas - 0.6f &amp;&amp; T &lt;= C.Bit + 0.6f)
+			{
+				const float A = FMath::Clamp((T - C.Bas) / (C.Bit - C.Bas), 0.f, 1.f);
+				const float E = FMath::InterpEaseInOut(0.f, 1.f, A, 1.6f);
+				Konum = FMath::Lerp(C.A, C.B, E);
+				R = FMath::Lerp(C.RA, C.RB, E);
+				R.Yaw += FMath::Sin(T * 0.7f) * 0.6f;       // hafif el titremesi
+				R.Pitch += FMath::Sin(T * 0.9f + 1.f) * 0.35f;
+				Konum.Z += FMath::Sin(T * 1.3f) * 0.8f;
+				Fov = C.Fov;
+				bBulundu = true;
+				break;
+			}
+		}
+	}
+	if (bBulundu)
+	{
+		K-&gt;SetActorLocationAndRotation(Konum, R);
+		K-&gt;GetCameraComponent()-&gt;SetFieldOfView(Fov);
+	}
+}
+
+void UGirisSekansi::Bitir()
+{
+	bBitti = true;
+	APlayerController* PC = Denetleyici.Get();
+	if (bGirdiKapali &amp;&amp; PC)
+	{
+		PC-&gt;SetIgnoreMoveInput(false);
+		PC-&gt;SetIgnoreLookInput(false);
+	}
+	bGirdiKapali = false;
+	if (PC &amp;&amp; PC-&gt;GetPawn())
+	{
+		PC-&gt;SetViewTarget(PC-&gt;GetPawn());
+	}
+	if (ACameraActor* K = Kamera.Get())
+	{
+		K-&gt;Destroy();
+	}
+	if (UAudioComponent* A = Uguldu.Get())
+	{
+		A-&gt;FadeOut(0.5f, 0.f);
+	}
+	if (UAudioComponent* A = Nabiz.Get())
+	{
+		A-&gt;FadeOut(0.5f, 0.f);
+	}
+	if (Girdi.IsValid() &amp;&amp; FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().UnregisterInputPreProcessor(Girdi);
+	}
+	Girdi.Reset();
+	if (GEngine &amp;&amp; GEngine-&gt;GameViewport)
+	{
+		if (Ekran.IsValid())
+		{
+			GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(Ekran.ToSharedRef());
+		}
+		if (GPerde.IsValid())
+		{
+			GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(GPerde.ToSharedRef());
+		}
+	}
+	Ekran.Reset();
+	GPerde.Reset();
+	HudGeri();
+}
+
+// 17.12: LanetSistemi.cpp'de tanımlı; harita ve eşyalar tamamen yerleşti mi (sunucu tarafı dağıtımı).
+extern bool LanetEsyalarHazirMi(const UWorld* W);
+
+bool UGirisSekansi::Guncelle(float DeltaTime)
+{
+	if (bBitti)
+	{
+		return false;
+	}
+	UWorld* W = GetWorld();
+	if (!W)
+	{
+		return false;
+	}
+	APlayerController* PC = Denetleyici.IsValid() ? Denetleyici.Get() : UGameplayStatics::GetPlayerController(W, 0);
+	if (!bBasladi)
+	{
+		// Oyuncu bedeni oluşana kadar bekle (en fazla 10 sn); yoksa sekans iptal.
+		if (PC &amp;&amp; PC-&gt;GetPawn())
+		{
+			// 17.12: harita ve eşyalar tamamen yerleşene kadar (en fazla 40 sn) oyuncu siyah ekranda bekler; eşyalar sonradan belirmesin.
+			if (!LanetEsyalarHazirMi(W) &amp;&amp; FPlatformTime::Seconds() - BaslamaZamani &lt; 40.0)
+			{
+				PC-&gt;SetIgnoreMoveInput(true);
+				PC-&gt;SetIgnoreLookInput(true);
+				bGirdiKapali = true;
+				if (PC-&gt;PlayerCameraManager) { PC-&gt;PlayerCameraManager-&gt;SetManualCameraFade(1.f, FLinearColor::Black, false); }
+				return true;
+			}
+			if (PC-&gt;PlayerCameraManager) { PC-&gt;PlayerCameraManager-&gt;SetManualCameraFade(0.f, FLinearColor::Black, false); }
+			Baslat(PC);
+		}
+		else if (FPlatformTime::Seconds() - BaslamaZamani &gt; 10.0)
+		{
+			bBitti = true;
+			return false;
+		}
+		return true;
+	}
+
+	const float Dt = FMath::Min(DeltaTime, 1.0f);   // gerçek zaman: düşük FPS'te de sekans süresi sabit kalır
+	Sure += Dt;
+
+	// Atlama: 1.5 sn sonra herhangi bir tuş; kararır, sonra doğrudan oyuna döner.
+	if (Girdi.IsValid() &amp;&amp; Girdi-&gt;bBasildi)
+	{
+		Girdi-&gt;bBasildi = false;
+		if (Sure &gt; 1.5f &amp;&amp; AtlaZamani == -1.f &amp;&amp; Sure &lt; T_OYUNA)
+		{
+			AtlaZamani = Sure;
+		}
+	}
+	const bool bAtlaniyor = AtlaZamani &gt;= 0.f;
+	const bool bNormal = AtlaZamani == -1.f;
+	float Siyah = 1.f;
+	if (bAtlaniyor)
+	{
+		const float Gec = Sure - AtlaZamani;
+		Siyah = Yumusat(Gec / 0.45f);
+		if (Gec &gt;= 0.5f)
+		{
+			Sure = T_OYUNA;
+			AtlaZamani = -2.f;
+		}
+	}
+
+	KamerayiSur(Sure);
+
+	// Siyah perde: çekim sınırlarında yumuşak, montajda yanıp sönen ışık
+	bool bCekimde = false;
+	bool bMontajda = false;
+	bool bIsikKapali = false;
+	float Flas = 0.f;
+	int32 OdaIdx = -1;
+	float OdaU = 0.f;
+	FString KameraAdi;
+	if (bNormal)
+	{
+		for (const FCekim&amp; C : Cekimler)
+		{
+			if (Sure &gt;= C.Bas - 0.5f &amp;&amp; Sure &lt;= C.Bit + 0.5f)
+			{
+				bCekimde = true;
+				KameraAdi = C.Ad;
+				Siyah = 1.f - Pencere(Sure, C.Bas - 0.5f, C.Bit + 0.5f, 0.7f);
+			}
+		}
+		if (Sure &gt;= T_M0 - 0.4f &amp;&amp; Sure &lt;= T_M1 + 0.4f)
+		{
+			bCekimde = true;
+			bMontajda = true;
+			Siyah = 1.f - Pencere(Sure, T_M0 - 0.4f, T_M1 + 0.4f, 0.4f);
+			const float Yerel = Sure - T_M0;
+			if (Yerel &gt;= 0.f &amp;&amp; Yerel &lt; ODA_SAYISI * ODA_SURE)
+			{
+				OdaIdx = FMath::Clamp(FMath::FloorToInt(Yerel / ODA_SURE), 0, ODA_SAYISI - 1);
+				OdaU = (Yerel - OdaIdx * ODA_SURE) / ODA_SURE;
+				KameraAdi = Odalar[OdaIdx].Ad;
+				// Her odanın başında korku filmi gibi ışık titremesi: hızlı kare-dalga, sonra kararlı
+				if (OdaU &lt; 0.42f)
+				{
+					const int32 N = FMath::FloorToInt(Yerel * 17.f);
+					const bool bKapali = ((N * 7919 + OdaIdx * 104729) % 5) &lt; 3;
+					if (bKapali)
+					{
+						bIsikKapali = true;
+						Siyah = FMath::Max(Siyah, 0.9f);
+					}
+				}
+				// Kesme anında kısa beyaz parlama
+				Flas = FMath::Clamp(1.f - OdaU * ODA_SURE / 0.09f, 0.f, 1.f) * 0.55f;
+			}
+		}
+	}
+	if (UPointLightComponent* I = Isik.Get())
+	{
+		const float Taban = CVarGirisIsik.GetValueOnGameThread();
+		I-&gt;SetIntensity(bIsikKapali ? Taban * 0.1f : (bMontajda ? Taban * 1.15f : Taban));
+	}
+
+	if (Sure &gt;= T_OYUNA)
+	{
+		if (SonOlayIndeksi &lt; 1)
+		{
+			SonOlayIndeksi = 1;
+			if (PC &amp;&amp; PC-&gt;GetPawn())
+			{
+				PC-&gt;SetViewTarget(PC-&gt;GetPawn());
+			}
+			if (ACameraActor* K = Kamera.Get())
+			{
+				K-&gt;Destroy();
+			}
+			HudGeri();                       // zorluk ekranı vb. geri gelir
+			if (UAudioComponent* A = Uguldu.Get()) { A-&gt;FadeOut(1.5f, 0.f); }
+			if (UAudioComponent* A = Nabiz.Get()) { A-&gt;FadeOut(1.5f, 0.f); }
+			if (bGirdiKapali &amp;&amp; PC)
+			{
+				PC-&gt;SetIgnoreMoveInput(false);
+				PC-&gt;SetIgnoreLookInput(false);
+				bGirdiKapali = false;
+			}
+		}
+		Siyah = 1.f - Yumusat((Sure - T_OYUNA) / (T_PERDE_ACIK - T_OYUNA));
+	}
+	else
+	{
+		HudGizle(false);   // sonradan yaratılan widget'lar da gizlenir
+	}
+
+	// Sesler
+	if (SonOlayIndeksi &lt; 0 &amp;&amp; Sure &gt;= T_B0)
+	{
+		SonOlayIndeksi = 0;
+		if (USoundBase* S = LoadObject&lt;USoundBase&gt;(nullptr, TEXT("/Game/Audio/Uretilen/AnaMenu_Nabiz.AnaMenu_Nabiz")))
+		{
+			if (UAudioComponent* AC = UGameplayStatics::SpawnSound2D(W, S, 0.f, 1.f, 0.f, nullptr, false, false))
+			{
+				AC-&gt;SetUISound(true);
+				AC-&gt;FadeIn(2.5f, 0.6f);
+				Nabiz = AC;
+			}
+		}
+	}
+	static bool bBaslikSesi = false, bFlasSesi = false, bSayfa1 = false, bSayfa2 = false, bSayfa3 = false;
+	static int32 SonOdaSesi = -1, SonTusSesi = -1;
+	if (Sure &lt; 1.f) { bBaslikSesi = bFlasSesi = bSayfa1 = bSayfa2 = bSayfa3 = false; SonOdaSesi = SonTusSesi = -1; }
+	if (bNormal)
+	{
+		if (bMontajda &amp;&amp; OdaIdx &gt;= 0 &amp;&amp; OdaIdx != SonOdaSesi)
+		{
+			SonOdaSesi = OdaIdx;
+			SesCal(TEXT("/Game/Audio/Jumpscare/JS_Hit.JS_Hit"), 0.35f);   // her kesmede kısa vuruş
+		}
+		if (!bFlasSesi &amp;&amp; Sure &gt;= T_FLAS0)
+		{
+			bFlasSesi = true;
+			SesCal(TEXT("/Game/Audio/Jumpscare/JS_Hit.JS_Hit"), 1.0f);
+			SesCal(TEXT("/Game/Audio/Jumpscare/JS_Sub.JS_Sub"), 0.8f);
+		}
+		if (!bBaslikSesi &amp;&amp; Sure &gt;= T_BASLIK0 - 0.3f)
+		{
+			bBaslikSesi = true;
+			SesCal(TEXT("/Game/Audio/Uretilen/Kapi_Vurma_1.Kapi_Vurma_1"), 1.0f);
+			if (UAudioComponent* A = Nabiz.Get()) { A-&gt;FadeOut(1.0f, 0.f); }
+		}
+		if (!bSayfa1 &amp;&amp; Sure &gt;= T_DOC0) { bSayfa1 = true; SesCal(TEXT("/Game/assetler/Notlar/Sesler/bookFlip1.bookFlip1"), 0.8f); }
+		if (!bSayfa2 &amp;&amp; Sure &gt;= T_BILGI0) { bSayfa2 = true; SesCal(TEXT("/Game/assetler/Notlar/Sesler/bookFlip2.bookFlip2"), 0.8f); }
+		if (!bSayfa3 &amp;&amp; Sure &gt;= T_NASIL0) { bSayfa3 = true; SesCal(TEXT("/Game/assetler/Notlar/Sesler/bookFlip3.bookFlip3"), 0.8f); }
+		// daktilo tıkırtısı: yazı yazılırken iki harfte bir
+		for (int32 i = 0; i &lt; UE_ARRAY_COUNT(Yazilar); ++i)
+		{
+			if (Sure &gt;= Yazilar[i].Bas &amp;&amp; Sure &lt;= Yazilar[i].Bas + 2.6f)
+			{
+				const int32 N = FMath::FloorToInt((Sure - Yazilar[i].Bas) / 0.1f);
+				const int32 Anahtar = i * 1000 + N;
+				if (Anahtar != SonTusSesi &amp;&amp; N &lt; FCString::Strlen(Yazilar[i].Metin) / 2)
+				{
+					SonTusSesi = Anahtar;
+					SesCal(TEXT("/Game/Audio/SFX/metalClick.metalClick"), 0.10f);
+				}
+			}
+		}
+	}
+
+	// Ekranı doldur
+	if (Ekran.IsValid() &amp;&amp; GPerde.IsValid())
+	{
+		GPerde-&gt;Siyah = FMath::Clamp(Siyah, 0.f, 1.f);
+		GPerde-&gt;Flas = Flas;
+		Ekran-&gt;T = Sure;
+		Ekran-&gt;bNormal = bNormal;
+		Ekran-&gt;Cubuk = (bCekimde &amp;&amp; Sure &lt; T_OYUNA) ? 1.f : 0.f;
+		Ekran-&gt;bKameraGorunumu = bCekimde &amp;&amp; Sure &lt; T_OYUNA;
+		Ekran-&gt;KameraAdi = KameraAdi;
+		Ekran-&gt;bGlitch = FMath::Frac(Sure * 1.7f) &gt; 0.86f;
+		Ekran-&gt;HedefA = Pencere(Sure, T_HEDEF0, T_HEDEF1, 1.0f);
+		Ekran-&gt;AtlaA = (Sure &gt; 1.5f &amp;&amp; Sure &lt; T_OYUNA &amp;&amp; bNormal) ? 0.5f * Yumusat((Sure - 1.5f) / 1.0f) : 0.f;
+	}
+
+	if (Sure &gt;= T_BITIS)
+	{
+		Bitir();
+		return false;
+	}
+	return true;
+}
+
+// ====================================================================== geliştirici aracı: tek kare dökümü
+// `mahzen.GirisKare &lt;saniye&gt;`: sekansın o andaki Slate katmanını siyah zemin üstüne Saved/GirisKare.png'ye çizer
+// (PIE'den Slate yakalanamadığı için yerleşimi görmeye yarar; 3D görüntü içermez).
+#include "Slate/WidgetRenderer.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "ImageUtils.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SNullWidget.h"
+#include "HAL/FileManager.h"
+#include "UObject/StrongObjectPtr.h"
+#include "Misc/Paths.h"
+
+static void GirisKareYaz(float T, const FString&amp; FontYolu = FString())
+{
+	static TStrongObjectPtr&lt;UObject&gt; Tut[7];
+	Tut[0].Reset(LoadObject&lt;UTexture2D&gt;(nullptr, TEXT("/Game/assetler/Kan/Yazilar/KanYazi_Mahzen.KanYazi_Mahzen")));
+	Tut[1].Reset(LoadObject&lt;UTexture2D&gt;(nullptr, TEXT("/Game/assetler/Kan/Yazilar/KanYazi_Ritual.KanYazi_Ritual")));
+	Tut[2].Reset(LoadObject&lt;UTexture2D&gt;(nullptr, TEXT("/Game/assetler/Notlar/Resimler/Not_04_AyinSayfasi.Not_04_AyinSayfasi")));
+	Tut[3].Reset(LoadObject&lt;UTexture2D&gt;(nullptr, TEXT("/Game/assetler/Notlar/Resimler/Not_03_BabaArastirma.Not_03_BabaArastirma")));
+	Tut[4].Reset(LoadObject&lt;UTexture2D&gt;(nullptr, TEXT("/Game/assetler/Notlar/T_Not_Kagit.T_Not_Kagit")));
+	Tut[5].Reset(LoadObject&lt;UObject&gt;(nullptr, FontYolu.IsEmpty() ? TEXT("/Game/Mahzen/UI/F_Mahzen.F_Mahzen") : *FontYolu));
+	Tut[6].Reset(LoadObject&lt;UObject&gt;(nullptr, FontYolu.IsEmpty() ? TEXT("/Game/Mahzen/UI/F_Mahzen.F_Mahzen") : *FontYolu));
+
+	TSharedRef&lt;SGirisEkrani&gt; E = SNew(SGirisEkrani);
+	E-&gt;DaktiloFont = Tut[5].Get();
+	E-&gt;ElFont = Tut[6].Get();
+	for (int32 i = 0; i &lt; 5; ++i) { if (UTexture2D* Tx = Cast&lt;UTexture2D&gt;(Tut[i].Get())) { Tx-&gt;SetForceMipLevelsToBeResident(60.f); Tx-&gt;WaitForStreaming(); } }
+	E-&gt;FircaKur(E-&gt;FircaMahzen, Cast&lt;UTexture2D&gt;(Tut[0].Get()));
+	E-&gt;FircaKur(E-&gt;FircaRitual, Cast&lt;UTexture2D&gt;(Tut[1].Get()));
+	E-&gt;FircaKur(E-&gt;FircaNotRitual, Cast&lt;UTexture2D&gt;(Tut[2].Get()));
+	E-&gt;FircaKur(E-&gt;FircaNotEv, Cast&lt;UTexture2D&gt;(Tut[3].Get()));
+	E-&gt;FircaKur(E-&gt;FircaKagit, Cast&lt;UTexture2D&gt;(Tut[4].Get()));
+	E-&gt;T = T;
+	E-&gt;bNormal = true;
+	E-&gt;SayiOda = 22; E-&gt;SayiKasa = 22; E-&gt;SayiAnahtar = 48;
+	E-&gt;HedefMetni = TEXT("Çakmak ve lanetleri bul  ·  Kapıya as ve yak  ·  Bütün odaları lanetle");
+	E-&gt;FenerTusu = TEXT("K"); E-&gt;EnvanterTusu = TEXT("I"); E-&gt;NotTusu = TEXT("F"); E-&gt;EtkTusu = TEXT("Q"); E-&gt;KasaTusu = TEXT("T"); E-&gt;MuhurTusu = TEXT("E");
+	E-&gt;bGlitch = FMath::Frac(T * 1.7f) &gt; 0.86f;
+	E-&gt;HedefA = Pencere(T, T_HEDEF0, T_HEDEF1, 1.0f);
+	E-&gt;AtlaA = 0.4f;
+	const bool bKamera = (T &gt;= T_A0 &amp;&amp; T &lt;= T_A1) || (T &gt;= T_B0 &amp;&amp; T &lt;= T_B1) || (T &gt;= T_M0 &amp;&amp; T &lt;= T_M1);
+	E-&gt;bKameraGorunumu = bKamera;
+	E-&gt;Cubuk = bKamera ? 1.f : 0.f;
+	E-&gt;KameraAdi = (T &gt;= T_M0 &amp;&amp; T &lt;= T_M1) ? Odalar[FMath::Clamp(FMath::FloorToInt((T - T_M0) / ODA_SURE), 0, ODA_SAYISI - 1)].Ad : (T &gt;= T_B0 ? TEXT("CAM 02  ·  TAPINAK") : TEXT("CAM 01  ·  HOL"));
+
+	TSharedRef&lt;SGirisPerde&gt; Perde = SNew(SGirisPerde);
+	Perde-&gt;Siyah = bKamera ? 0.f : 1.f;
+	if (bKamera) { Perde-&gt;Siyah = 0.f; }
+	TSharedRef&lt;SOverlay&gt; Kok = SNew(SOverlay)
+		+ SOverlay::Slot()[ SNew(SBox)[ SNullWidget::NullWidget ] ]
+		+ SOverlay::Slot()[ Perde ]
+		+ SOverlay::Slot()[ E ];
+
+	FWidgetRenderer* WR = new FWidgetRenderer(true);
+	UTextureRenderTarget2D* RT = WR-&gt;DrawWidget(Kok, FVector2D(1920, 1080));
+	if (RT)
+	{
+		const FString Yol = FPaths::ProjectSavedDir() / TEXT("GirisKare.png");
+		if (FArchive* Ar = IFileManager::Get().CreateFileWriter(*Yol))
+		{
+			FImageUtils::ExportRenderTarget2DAsPNG(RT, *Ar);
+			delete Ar;
+			UE_LOG(LogTemp, Log, TEXT("GirisKare: %.1f sn -&gt; %s"), T, *Yol);
+		}
+	}
+	delete WR;
+}
+
+static FAutoConsoleCommand CmdGirisKare(TEXT("mahzen.GirisKare"), TEXT("mahzen.GirisKare &lt;saniye&gt;: sekansın Slate katmanını Saved/GirisKare.png'ye çizer."),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray&lt;FString&gt;&amp; Args) { GirisKareYaz(Args.Num() &gt; 0 ? FCString::Atof(*Args[0]) : 50.f, Args.Num() &gt; 1 ? Args[1] : FString()); }));</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="GirdiBekcisi.h.html">Önceki: GirdiBekcisi.h</a><a href="GirisSekansi.h.html">Sonraki: GirisSekansi.h</a></div></main></body></html>

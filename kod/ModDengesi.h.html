@@ -1,0 +1,55 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ModDengesi.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ModDengesi.cpp.html">Önceki: ModDengesi.cpp</a><a href="ModDuyurusuWidget.cpp.html">Sonraki: ModDuyurusuWidget.cpp</a></div><h1>ModDengesi.h <small>55 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "ModDengesi.generated.h"
+
+class AMyCharacter;
+
+/**
+ * Kizin mod zarina (kizyurume BP: ModHesaplaBP -&gt; GelecekModAdi) kural koyar (04.12).
+ *
+ *  1. Agresif, kapanan muhur sayisiyla orantili gelir: 0 muhurde hic, `mahzen.ModDengesi.MuhurHedef` muhurde BP'nin
+ *     kendi zorluk tablosundaki oran (zar degismez; Agresif cikarsa kabul olasiligi = muhur / hedef).
+ *  2. Agresif'ten sonra iki mod Agresif gelmez.
+ *  3. Bir muhur kapandiktan sonraki ilk zar Agresif gelmez (kisa sakinlik).
+ *  4. Oyuncu sessiz oynadiysa (zar araliginda &lt; EnAzOlay eylem) Agresif kabul olasiligi SessizCarpan ile azalir.
+ *
+ * Reddedilen Agresif, Hayalet/Takipci arasindan rastgele biriyle degistirilir. GelecekModAdi 5 sn once duyuruldugu icin
+ * degisiklik duyurudan ONCE yapilir. Ag: ozellik replike ise yalniz sunucu yazar.
+ */
+UCLASS()
+class MYPROJECT2_API UModDengesi : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+	/** Kapanmis (bMuhurlenmis) kapi sayisi. */
+	int32 MuhurSayisi() const;
+
+	/** Konsol/log icin: sayilar ve son kararlar. */
+	FString Ozet() const;
+
+private:
+	AMyCharacter* KizBul();
+	void AdlariTopla(AMyCharacter* Kiz);
+	bool AgresifMi(const FString&amp; Mod) const;
+
+	TWeakObjectPtr&lt;AMyCharacter&gt; Kiz;
+	FString SonGuncel;
+	FString Onceki;
+	FString SonGelecek;
+	bool bSakinlik = false;
+	int32 SonMuhur = 0;
+	int32 SonOlay = 0;
+	float MuhurSaati = 0.f;
+	float KizAramaSaati = 0.f;
+	TArray&lt;FString&gt; DigerModlar;     // Agresif disindaki mod adlari (BP'den okunur)
+	int32 Reddedilen = 0;
+	int32 Kabul = 0;
+	FString SonKarar;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ModDengesi.cpp.html">Önceki: ModDengesi.cpp</a><a href="ModDuyurusuWidget.cpp.html">Sonraki: ModDuyurusuWidget.cpp</a></div></main></body></html>

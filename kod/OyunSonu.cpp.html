@@ -1,0 +1,478 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>OyunSonu.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="OyunDurumu.h.html">Önceki: OyunDurumu.h</a><a href="OyunSonu.h.html">Sonraki: OyunSonu.h</a></div><h1>OyunSonu.cpp <small>478 satır</small></h1><pre>#include "OyunSonu.h"
+#include "AudioFunctionLibrary.h"
+#include "Sound/SoundBase.h"
+#include "LobiDurumu.h"
+#include "Containers/Ticker.h"
+#include "HAL/PlatformTime.h"
+
+#include "MahzenOturum.h"
+#include "OyunDurumu.h"
+#include "Brushes/SlateColorBrush.h"
+#include "Brushes/SlateNoResource.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
+
+namespace
+{
+	/** Başlıklar için projedeki sıkışık büyük harf fontu (Staatliches). */
+	const TCHAR* GBaslikFontYolu =
+		TEXT("/Game/ResidentHorrorV1/Demo/Fonts/F_Staatliches-Regular_Font.F_Staatliches-Regular_Font");
+
+	/** Ana menü haritası; MahzenArayuz ile aynı ad. */
+	const TCHAR* GAnaMenuHaritasi = TEXT("AnaMenu");
+
+	// --- zaman çizelgesi (saniye, gerçek zaman; oyun duraklatılmış olsa da akar)
+	constexpr float PERDE_SURE      = 0.80f;   // siyah perde
+	constexpr float BASLIK_BAS      = 0.60f;   // "GAME OVER" belirmeye başlar
+	constexpr float BASLIK_SURE     = 1.50f;   // kullanıcı isteği: 0 -&gt; 1 tam 1.5 sn
+	constexpr float BASLIK_SON_BAS  = 3.40f;   // sönmeye başlar
+	constexpr float BASLIK_SON_SURE = 0.90f;
+	constexpr float IKINCI_BAS      = 4.40f;   // YOU DIED / YOU WIN / KİLİTLİ KALDIN
+	constexpr float IKINCI_SURE     = 1.20f;
+	constexpr float SEBEP_BAS       = 5.40f;
+	constexpr float SEBEP_SURE      = 1.00f;
+	constexpr float DUGME_BAS       = 6.30f;
+	constexpr float DUGME_SURE      = 0.80f;
+
+	float Gecis(float Zaman, float Baslangic, float Sure)
+	{
+		return FMath::Clamp((Zaman - Baslangic) / FMath::Max(Sure, 0.01f), 0.0f, 1.0f);
+	}
+
+	bool SadeceAscii(const FString&amp; Metin)
+	{
+		for (const TCHAR C : Metin)
+		{
+			if (C &gt; 126)
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Staatliches yalnızca Latin harfleri taşıyor; Türkçe başlıklar (İ, ı, ü...)
+	 * motorun varsayılan fontuyla çizilir, yoksa kutu görünürdü.
+	 */
+	FSlateFontInfo BaslikFontu(const FString&amp; Metin, float Boyut)
+	{
+		if (SadeceAscii(Metin))
+		{
+			if (UFont* Font = LoadObject&lt;UFont&gt;(nullptr, GBaslikFontYolu))
+			{
+				return FSlateFontInfo(Font, Boyut);
+			}
+		}
+		return FCoreStyle::GetDefaultFontStyle("Bold", Boyut);
+	}
+
+	/** "GAME OVER" -&gt; "G A M E   O V E R": harf arası boşluk gotik duruşu verir. */
+	FString Araliklandir(const FString&amp; Metin)
+	{
+		FString Sonuc;
+		for (int32 i = 0; i &lt; Metin.Len(); ++i)
+		{
+			if (i &gt; 0)
+			{
+				Sonuc.AppendChar(TEXT(' '));
+			}
+			Sonuc.AppendChar(Metin[i]);
+		}
+		return Sonuc;
+	}
+
+	struct FSonuMetni
+	{
+		FString Ikinci;
+		FLinearColor Renk;
+	};
+
+	FSonuMetni SonuMetniOlustur(EOyunSonuTuru Tur)
+	{
+		switch (Tur)
+		{
+		case EOyunSonuTuru::Zafer:
+		case EOyunSonuTuru::Kacis:
+			return { TEXT("KAZANDIN"), FLinearColor(0.78f, 0.70f, 0.42f, 1.0f) };
+		case EOyunSonuTuru::KendiniKilitledi:
+			return { TEXT("KİLİTLİ KALDIN"), FLinearColor(0.72f, 0.54f, 0.22f, 1.0f) };
+		case EOyunSonuTuru::Cikmaz:
+			return { TEXT("ÇIKMAZA GİRDİN"), FLinearColor(0.68f, 0.46f, 0.20f, 1.0f) };
+		case EOyunSonuTuru::Jumpscare:
+		default:
+			return { TEXT("ÖLDÜN"), FLinearColor(0.62f, 0.06f, 0.06f, 1.0f) };
+		}
+	}
+}
+
+/** Oyun sonu ekranı. Slate, oyun duraklatılsa da tik aldığı için animasyon akar. */
+class SOyunSonuEkrani : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SOyunSonuEkrani) {}
+		SLATE_ARGUMENT(EOyunSonuTuru, Tur)
+		SLATE_ARGUMENT(FString, Sebep)
+		SLATE_ARGUMENT(TWeakObjectPtr&lt;UWorld&gt;, Dunya)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments&amp; InArgs);
+
+	virtual void Tick(const FGeometry&amp; AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
+
+private:
+	FReply TekrarDene();
+	FReply AnaMenu();
+	void AyrilVeTemizle();
+
+	TSharedRef&lt;SWidget&gt; DugmeYap(const FString&amp; Etiket, FOnClicked Tiklama);
+
+	EOyunSonuTuru Tur = EOyunSonuTuru::Jumpscare;
+	FString Sebep;
+	TWeakObjectPtr&lt;UWorld&gt; Dunya;
+
+	float Zaman = 0.0f;
+	float APerde = 0.0f;
+	float ABaslik = 0.0f;
+	float AIkinci = 0.0f;
+	float ASebep = 0.0f;
+	float ADugme = 0.0f;
+};
+
+void SOyunSonuEkrani::Construct(const FArguments&amp; InArgs)
+{
+	Tur = InArgs._Tur;
+	Sebep = InArgs._Sebep;
+	Dunya = InArgs._Dunya;
+
+	static FSlateColorBrush DolguFircasi(FLinearColor::White);
+
+	FSonuMetni Metin = SonuMetniOlustur(Tur);
+	const bool bKarakol = Tur == EOyunSonuTuru::Kacis &amp;&amp; Dunya.IsValid() &amp;&amp; Dunya-&gt;GetMapName().EndsWith(TEXT("Karakol"));
+	if (bKarakol) { Metin.Ikinci = TEXT("SIRADA KİMSESİZLER YURDU"); }
+	const FString BirinciMetin = Araliklandir(bKarakol ? TEXT("KARAKOLDAN AYRILDINIZ") : Tur == EOyunSonuTuru::Kacis ? TEXT("KAÇTINIZ") : Tur == EOyunSonuTuru::Zafer ? TEXT("EV SUSTU") : TEXT("OYUN BİTTİ"));
+
+	ChildSlot
+	[
+		SNew(SOverlay)
+
+		// 1) siyah perde
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Fill)
+		.VAlign(VAlign_Fill)
+		[
+			SNew(SImage)
+			.Image(&amp;DolguFircasi)
+			.ColorAndOpacity_Lambda([this]()
+			{
+				return FSlateColor(FLinearColor(0.0f, 0.0f, 0.0f, APerde));
+			})
+		]
+
+		// 2) yazılar
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Center)
+		[
+			SNew(SVerticalBox)
+
+			// GAME OVER
+			+ SVerticalBox::Slot()
+			.AutoHeight()
+			.HAlign(HAlign_Center)
+			.Padding(FMargin(0, 0, 0, 10))
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(BirinciMetin))
+				.Justification(ETextJustify::Center)
+				.Font(BaslikFontu(BirinciMetin, 86))
+				.ColorAndOpacity_Lambda([this]()
+				{
+					return FSlateColor(FLinearColor(0.74f, 0.71f, 0.66f, ABaslik));
+				})
+			]
+
+			// YOU DIED / YOU WIN / KİLİTLİ KALDIN / ÇIKMAZA GİRDİN
+			+ SVerticalBox::Slot()
+			.AutoHeight()
+			.HAlign(HAlign_Center)
+			.Padding(FMargin(0, 0, 0, 26))
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(Araliklandir(Metin.Ikinci)))
+				.Justification(ETextJustify::Center)
+				.Font(BaslikFontu(Metin.Ikinci, 54))
+				.ColorAndOpacity_Lambda([this, Metin]()
+				{
+					FLinearColor R = Metin.Renk;
+					R.A = AIkinci;
+					return FSlateColor(R);
+				})
+			]
+
+			// neden bitti
+			+ SVerticalBox::Slot()
+			.AutoHeight()
+			.HAlign(HAlign_Center)
+			.Padding(FMargin(0, 0, 0, 34))
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(Sebep))
+				.Justification(ETextJustify::Center)
+				.AutoWrapText(true)
+				.WrapTextAt(900.0f)
+				.LineHeightPercentage(1.35f)
+				.Font(FCoreStyle::GetDefaultFontStyle("Regular", 21))
+				.Visibility(Sebep.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
+				.ColorAndOpacity_Lambda([this]()
+				{
+					return FSlateColor(FLinearColor(0.60f, 0.58f, 0.55f, ASebep));
+				})
+			]
+
+			// düğmeler
+			+ SVerticalBox::Slot()
+			.AutoHeight()
+			.HAlign(HAlign_Center)
+			[
+				SNew(SHorizontalBox)
+
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.Padding(FMargin(0, 0, 40, 0))
+				[
+					DugmeYap(TEXT("TEKRAR DENE"), FOnClicked::CreateSP(this, &amp;SOyunSonuEkrani::TekrarDene))
+				]
+
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				[
+					DugmeYap(TEXT("ANA MENÜ"), FOnClicked::CreateSP(this, &amp;SOyunSonuEkrani::AnaMenu))
+				]
+			]
+		]
+	];
+}
+
+TSharedRef&lt;SWidget&gt; SOyunSonuEkrani::DugmeYap(const FString&amp; Etiket, FOnClicked Tiklama)
+{
+	static FButtonStyle Stil = FButtonStyle()
+		.SetNormal(FSlateNoResource())
+		.SetHovered(FSlateNoResource())
+		.SetPressed(FSlateNoResource())
+		.SetDisabled(FSlateNoResource())
+		.SetNormalPadding(FMargin(0))
+		.SetPressedPadding(FMargin(0));
+
+	TSharedRef&lt;SButton&gt; Dugme = SNew(SButton)
+		.ButtonStyle(&amp;Stil)
+		.ContentPadding(FMargin(18, 8))
+		.OnClicked(Tiklama)
+		.Visibility_Lambda([this]()
+		{
+			return ADugme &gt; 0.05f ? EVisibility::Visible : EVisibility::Hidden;
+		});
+
+	TWeakPtr&lt;SButton&gt; Zayif = Dugme;
+
+	Dugme-&gt;SetContent(
+		SNew(STextBlock)
+		.Text(FText::FromString(Etiket))
+		.Font(FCoreStyle::GetDefaultFontStyle("Regular", 22))
+		.ColorAndOpacity_Lambda([this, Zayif]()
+		{
+			const TSharedPtr&lt;SButton&gt; D = Zayif.Pin();
+			const bool bUstunde = D.IsValid() &amp;&amp; D-&gt;IsHovered();
+			const FLinearColor Taban = bUstunde
+				? FLinearColor(0.92f, 0.88f, 0.82f, 1.0f)
+				: FLinearColor(0.48f, 0.46f, 0.43f, 1.0f);
+			return FSlateColor(FLinearColor(Taban.R, Taban.G, Taban.B, ADugme));
+		})
+	);
+
+	return Dugme;
+}
+
+void SOyunSonuEkrani::Tick(const FGeometry&amp; AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
+{
+	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+
+	Zaman += InDeltaTime;
+
+	APerde  = Gecis(Zaman, 0.0f, PERDE_SURE);
+	ABaslik = FMath::Min(Gecis(Zaman, BASLIK_BAS, BASLIK_SURE),
+	                     1.0f - Gecis(Zaman, BASLIK_SON_BAS, BASLIK_SON_SURE));
+	AIkinci = Gecis(Zaman, IKINCI_BAS, IKINCI_SURE);
+	ASebep  = Gecis(Zaman, SEBEP_BAS, SEBEP_SURE);
+	ADugme  = Gecis(Zaman, DUGME_BAS, DUGME_SURE);
+}
+
+void SOyunSonuEkrani::AyrilVeTemizle()
+{
+	UOyunSonu::Kapat();
+}
+
+FReply SOyunSonuEkrani::TekrarDene()
+{
+	UWorld* W = Dunya.Get();
+	if (W &amp;&amp; W-&gt;GetNetMode() == NM_Client)
+	{
+		// İstemci haritayı yeniden başlatamaz (yerel açarsa sunucudan kopar ve tek başına kalır):
+		// ana menüye döner; sunucu yeniden başlatırsa zaten yeni oyuna taşınır.
+		return AnaMenu();
+	}
+
+	const FName Harita = W ? FName(*UWorld::RemovePIEPrefix(W-&gt;GetName())) : NAME_None;
+	AyrilVeTemizle();
+	if (W)
+	{
+		UGameplayStatics::SetGamePaused(W, false);
+		// Sunucu: bağlı oyuncuları ServerTravel ile taşır, `listen` seçeneğini korur.
+		// Tek oyunculuda eski OpenLevel davranışı.
+		UOyunDurumu::HaritayiAc(W, Harita);
+	}
+	return FReply::Handled();
+}
+
+FReply SOyunSonuEkrani::AnaMenu()
+{
+	UWorld* W = Dunya.Get();
+	AyrilVeTemizle();
+	if (W)
+	{
+		UGameplayStatics::SetGamePaused(W, false);
+		UOyunDurumu::ModAyarla(EOyunModu::Menu);
+		if (UMahzenOturum* Oturum = UMahzenOturum::Al(W))
+		{
+			Oturum-&gt;OturumuKapat();
+		}
+		UGameplayStatics::OpenLevel(W, FName(GAnaMenuHaritasi));
+	}
+	return FReply::Handled();
+}
+
+// ===================== kütüphane =====================
+
+namespace
+{
+	TSharedPtr&lt;SOyunSonuEkrani&gt; GEkran;
+	TWeakObjectPtr&lt;UWorld&gt; GEkranDunyasi;
+}
+
+bool UOyunSonu::Aktif()
+{
+	return GEkran.IsValid();
+}
+
+void UOyunSonu::Kapat()
+{
+	if (GEkran.IsValid())
+	{
+		if (GEngine &amp;&amp; GEngine-&gt;GameViewport)
+		{
+			GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(GEkran.ToSharedRef());
+		}
+		GEkran.Reset();
+	}
+	GEkranDunyasi.Reset();
+}
+
+void UOyunSonu::EskisiniTemizle(UWorld* YeniDunya)
+{
+	if (!YeniDunya || !GEkran.IsValid() || GEkranDunyasi.Get() == YeniDunya)
+	{
+		return;
+	}
+	Kapat();
+	UE_LOG(LogTemp, Log, TEXT("OyunSonu: onceki oyundan kalan ekran kapatildi"));
+
+	// Ekran girdiyi arayüze kilitlemişti. Ön salon ekranı açılırsa girdiyi o yönetir.
+	TWeakObjectPtr&lt;UWorld&gt; Z(YeniDunya);
+	double Son = FPlatformTime::Seconds() + 30.0;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Z, Son](float) -&gt; bool
+	{
+		UWorld* W = Z.Get();
+		if (!W || FPlatformTime::Seconds() &gt; Son) { return false; }
+		APlayerController* PC = W-&gt;GetFirstPlayerController();
+		if (!PC || !PC-&gt;GetPawn()) { return true; }
+		if (!ALobiDurumu::EkranAcikMi() &amp;&amp; !UOyunSonu::Aktif())
+		{
+			PC-&gt;bShowMouseCursor = false;
+			PC-&gt;SetInputMode(FInputModeGameOnly());
+		}
+		return false;
+	}), 0.25f);
+}
+
+void UOyunSonu::Goster(const UObject* DunyaBaglami, EOyunSonuTuru Tur, const FString&amp; Sebep)
+{
+	UWorld* Dunya = GEngine
+		? GEngine-&gt;GetWorldFromContextObject(DunyaBaglami, EGetWorldErrorMode::ReturnNull)
+		: nullptr;
+	if (!Dunya)
+	{
+		return;
+	}
+
+	if (!GEkran.IsValid() &amp;&amp; UAudioFunctionLibrary::HaritaNo(Dunya) &gt; 0)
+	{
+		const bool bIyi = Tur == EOyunSonuTuru::Zafer || Tur == EOyunSonuTuru::Kacis;
+		if (USoundBase* Ses = UAudioFunctionLibrary::HaritaSesi(bIyi ? TEXT("Ort_Kazandin") : TEXT("Ort_Kaybettin"))) { UGameplayStatics::PlaySound2D(Dunya, Ses, .8f); }
+	}
+
+	// Kazanılmış oyunun otomatik kaydı kalmasın ("DEVAM ET" bitmiş oyuna götürmesin).
+	if (Tur == EOyunSonuTuru::Zafer || Tur == EOyunSonuTuru::Kacis)
+	{
+		UOyunDurumu::Temizle();
+	}
+
+	// Önceki seviyeden kalan ekran varsa temizle; aynı seviyede ikinci çağrıyı yoksay.
+	if (GEkran.IsValid())
+	{
+		if (GEkranDunyasi.Get() == Dunya)
+		{
+			return;
+		}
+		Kapat();
+	}
+
+	if (!GEngine || !GEngine-&gt;GameViewport)
+	{
+		return;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("OyunSonu: tur=%d sebep=%s"), (int32)Tur, *Sebep.Replace(TEXT("\n"), TEXT(" | ")));
+
+	GEkranDunyasi = Dunya;
+	GEkran = SNew(SOyunSonuEkrani)
+		.Tur(Tur)
+		.Sebep(Sebep)
+		.Dunya(Dunya);
+
+	GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(GEkran.ToSharedRef(), 1000);
+
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(Dunya, 0))
+	{
+		if (APawn* Pawn = PC-&gt;GetPawn())
+		{
+			Pawn-&gt;DisableInput(PC);
+		}
+		PC-&gt;SetIgnoreLookInput(true);
+		PC-&gt;SetIgnoreMoveInput(true);
+		PC-&gt;bShowMouseCursor = true;
+		PC-&gt;SetInputMode(FInputModeUIOnly());
+	}
+
+	UGameplayStatics::SetGamePaused(Dunya, true);
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="OyunDurumu.h.html">Önceki: OyunDurumu.h</a><a href="OyunSonu.h.html">Sonraki: OyunSonu.h</a></div></main></body></html>

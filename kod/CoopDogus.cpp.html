@@ -1,0 +1,88 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>CoopDogus.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="CctvSistemi.h.html">Önceki: CctvSistemi.h</a><a href="CoopDogus.h.html">Sonraki: CoopDogus.h</a></div><h1>CoopDogus.cpp <small>88 satır</small></h1><pre>#include "CoopDogus.h"
+
+#include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerStart.h"
+#include "GameFramework/Pawn.h"
+#include "TimerManager.h"
+
+bool UCoopDogus::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+void UCoopDogus::OnWorldBeginPlay(UWorld&amp; InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	if (InWorld.GetNetMode() != NM_ListenServer &amp;&amp; InWorld.GetNetMode() != NM_DedicatedServer)
+	{
+		return;
+	}
+	Dene();
+	if (Kalan &gt; 0)
+	{
+		// Harita parçaları henüz yüklenmemiş olabilir.
+		InWorld.GetTimerManager().SetTimer(Zamanlayici, FTimerDelegate::CreateUObject(this, &amp;UCoopDogus::Dene), 0.5f, true);
+	}
+}
+
+void UCoopDogus::Dene()
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+
+	const APlayerStart* Asil = nullptr;
+	for (TActorIterator&lt;APlayerStart&gt; It(W); It; ++It)
+	{
+		if (!It-&gt;ActorHasTag(TEXT("CoopEk"))) { Asil = *It; break; }
+	}
+	if (Asil)
+	{
+		const UCapsuleComponent* AK = Asil-&gt;GetCapsuleComponent();
+		const float R = FMath::Max(34.f, AK ? AK-&gt;GetScaledCapsuleRadius() : 0.f);
+		const float H = FMath::Max(88.f, AK ? AK-&gt;GetScaledCapsuleHalfHeight() : 0.f);
+		const FVector Merkez = Asil-&gt;GetActorLocation();
+		const FCollisionShape Kapsul = FCollisionShape::MakeCapsule(R + 4.f, H);
+
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(CoopDogus), false);
+		for (TActorIterator&lt;APawn&gt; It(W); It; ++It) { Q.AddIgnoredActor(*It); }
+		FHitResult V;
+		float TabanZ = Merkez.Z - H;
+		if (W-&gt;LineTraceSingleByChannel(V, Merkez, Merkez - FVector(0, 0, 300), ECC_Pawn, Q)) { TabanZ = V.ImpactPoint.Z; }
+
+		for (float Uzak = 120.f; Uzak &lt;= 420.f &amp;&amp; Kalan &gt; 0; Uzak += 60.f)
+		{
+			for (int32 i = 0; i &lt; 16 &amp;&amp; Kalan &gt; 0; ++i)
+			{
+				const FVector Yon = FRotator(0.f, i * 22.5f, 0.f).Vector();
+				FVector P(Merkez.X + Yon.X * Uzak, Merkez.Y + Yon.Y * Uzak, Merkez.Z);
+				bool bYakin = false;
+				for (const FVector&amp; Y : Yerler) { bYakin |= FVector::Dist2D(Y, P) &lt; 110.f; }
+				if (bYakin) { continue; }
+				// Aynı düzlükte zemin olsun (merdiven boşluğu / çukur değil).
+				if (!W-&gt;LineTraceSingleByChannel(V, P, P - FVector(0, 0, 300), ECC_Pawn, Q) || FMath::Abs(V.ImpactPoint.Z - TabanZ) &gt; 12.f) { continue; }
+				P.Z = V.ImpactPoint.Z + H + 3.f;
+				// Arada duvar/kapı yok ve yer boş.
+				const FVector Bas(Merkez.X, Merkez.Y, P.Z);
+				if (W-&gt;SweepTestByChannel(Bas, P, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(20.f, H - 10.f), Q)) { continue; }
+				if (W-&gt;OverlapBlockingTestByChannel(P, FQuat::Identity, ECC_Pawn, Kapsul, Q)) { continue; }
+
+				FActorSpawnParameters S;
+				S.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				if (APlayerStart* Ek = W-&gt;SpawnActor&lt;APlayerStart&gt;(APlayerStart::StaticClass(), P, Asil-&gt;GetActorRotation(), S))
+				{
+					Ek-&gt;Tags.Add(FName(TEXT("CoopEk")));
+					Yerler.Add(P);
+					--Kalan;
+					UE_LOG(LogTemp, Log, TEXT("CoopDogus: ek dogus noktasi %s"), *P.ToCompactString());
+				}
+			}
+		}
+	}
+	if (Kalan &lt;= 0 || ++Deneme &gt;= 20)
+	{
+		if (Kalan &gt; 0) { UE_LOG(LogTemp, Warning, TEXT("CoopDogus: %d dogus noktasi icin yer bulunamadi"), Kalan); }
+		W-&gt;GetTimerManager().ClearTimer(Zamanlayici);
+	}
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="CctvSistemi.h.html">Önceki: CctvSistemi.h</a><a href="CoopDogus.h.html">Sonraki: CoopDogus.h</a></div></main></body></html>

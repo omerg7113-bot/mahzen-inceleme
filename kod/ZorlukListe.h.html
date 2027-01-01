@@ -1,0 +1,70 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ZorlukListe.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ZorlukListe.cpp.html">Önceki: ZorlukListe.cpp</a></div><h1>ZorlukListe.h <small>70 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "Styling/SlateTypes.h"
+#include "Containers/Ticker.h"
+#include "ZorlukListe.generated.h"
+
+class UButton;
+class UTextBlock;
+class UImage;
+class STextBlock;
+class SBorder;
+
+/**
+ * Karakter + zorluk seçim ekranı (24.11, Devour tarzı): koyu, sakin, düz zeminli; sağda panel —
+ * karakter kartı (◀ ▶), zorluk seçici (◀ Normal ▶), kırmızı "OYUNA BAŞLA".
+ * Görünümün TAMAMI Slate ile bu sınıfta kurulur (RebuildWidget); /Game/blueprint/NewWidgetBlueprint'in tasarımcı ağacı kullanılmaz.
+ * Başlatma: zorluk karaktere yazılır, 1.2 sn kararma, sonra `AMyCharacter::Sayacim()` (eski BP akışının aynısı).
+ * Karakterler henüz YER TUTUCU (4 adet); asıl karakterler belirlenince KarakterAd/KarakterAciklama dizileri doldurulur.
+ */
+UCLASS()
+class MYPROJECT2_API UZorlukListe : public UUserWidget
+{
+	GENERATED_BODY()
+
+protected:
+	virtual void NativeConstruct() override;
+	virtual void NativeTick(const FGeometry&amp; MyGeometry, float InDeltaTime) override;
+	virtual TSharedRef&lt;SWidget&gt; RebuildWidget() override;
+	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
+
+	// Eski tasarımcı ağacından kalanlar (artık kullanılmıyor, geriye uyumluluk için).
+	UPROPERTY(meta = (BindWidgetOptional)) UButton* Btn_easy;
+	UPROPERTY(meta = (BindWidgetOptional)) UButton* Btn_normal;
+	UPROPERTY(meta = (BindWidgetOptional)) UButton* Btn_hard;
+	UPROPERTY(meta = (BindWidgetOptional)) UButton* Btn_expert;
+	UPROPERTY(meta = (BindWidgetOptional)) UTextBlock* Txt_Aciklama;
+	UPROPERTY(meta = (BindWidgetOptional)) UImage* Pip_1;
+	UPROPERTY(meta = (BindWidgetOptional)) UImage* Pip_2;
+	UPROPERTY(meta = (BindWidgetOptional)) UImage* Pip_3;
+	UPROPERTY(meta = (BindWidgetOptional)) UImage* Pip_4;
+
+private:
+	TSharedRef&lt;SWidget&gt; OkDugmesi(const FString&amp; Isaret, TFunction&lt;void()&gt; Islem);
+	void Guncelle();
+	void ZorlukDegistir(int32 Yon);
+	void KarakterDegistir(int32 Yon);
+	void OyunuBaslat();
+	void OyunuGercekteBaslat();
+
+	int32 SeciliZorluk = 4;    // 1 Kolay, 2 Normal, 3 Zor, 4 Uzman
+	int32 SeciliKarakter = 0;   // 0..3
+	bool bBaslatiliyor = false;
+	float KararmaAlfa = 0.f;
+	FTSTicker::FDelegateHandle BaslatTicker;   // gerçek zaman (dünya zamanı zorluk ekranında donuk, ~1e-4: Timer çalışmaz)
+
+	/** Karakter portresi (Remy fotoğrafı): doku GC'den korunur, fırça RebuildWidget'ta kurulur. */
+	UPROPERTY(Transient) TObjectPtr&lt;class UTexture2D&gt; PortreDokusu;
+	FSlateBrush PortreFircasi;
+	UPROPERTY(Transient) TObjectPtr&lt;class UTexture2D&gt; BoyDokusu;   // soldaki tam boy Remy (Devour: "Oyuncu 1 / Sunucu" altındaki karakter)
+	FSlateBrush BoyFircasi;
+
+	FButtonStyle OkStili;
+	FButtonStyle BaslaStili;
+
+	TSharedPtr&lt;STextBlock&gt; TxtZorluk, TxtZorlukAciklama, TxtKarakterAd, TxtKarakterAciklama, TxtPortre;
+	TSharedPtr&lt;SBorder&gt; Karartma;
+	TSharedPtr&lt;SBorder&gt; Noktalar[4];
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="ZorlukListe.cpp.html">Önceki: ZorlukListe.cpp</a></div></main></body></html>

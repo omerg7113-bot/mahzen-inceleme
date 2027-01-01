@@ -1,0 +1,62 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>IsikButcesi.h | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="IsikButcesi.cpp.html">Önceki: IsikButcesi.cpp</a><a href="JumpscareOnizleme.cpp.html">Sonraki: JumpscareOnizleme.cpp</a></div><h1>IsikButcesi.h <small>62 satır</small></h1><pre>#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "IsikButcesi.generated.h"
+
+class ULightComponent;
+
+/**
+ * Işık maliyetini sınırlar (kasma önlemi). İki katman:
+ *
+ * 1) ODA ELEME ("1 adım"): harita bölgelere (odalara) ayrılmış durumda
+ *    (UMahzenHaritaAltSistemi). Oyuncunun bulunduğu bölge ve ona kapı / merdivenle
+ *    bağlı komşu bölgeler dışındaki hareketli ışıklar tamamen KAPATILIR
+ *    (SetVisibility). Komşu odalar açık kaldığı için kapı açılınca oda
+ *    aydınlıktır. Bölge bilinmiyorsa (ızgara hazır değil / oyuncu ızgara dışı)
+ *    eleme yapılmaz.
+ * 2) GÖLGE BÜTÇESİ: açık kalanlar arasında kameraya en yakın `Maks` ışık ve
+ *    `Menzil` içindekiler gölge atmaya devam eder.
+ *
+ * Asla bir ışığı özgün durumundan FAZLA açmaz: yalnız kendi kapattığını geri açar.
+ * Oyuncuya bağlı ışıklar (el feneri) ve statik ışıklar atlanır.
+ *
+ * Konsol: `mahzen.IsikButcesi` (0 = kapalı), `.Maks`, `.Menzil`,
+ * `mahzen.OdaEleme` (0 = oda elemesi kapalı), `mahzen.OdaEleme.Atlama` (kaç kapı ötesi).
+ */
+UCLASS()
+class MYPROJECT2_API UIsikButcesi : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+private:
+	struct FKayit
+	{
+		TWeakObjectPtr&lt;ULightComponent&gt; Isik;
+		bool bOzgunGolge = false;
+		bool bGolgeAcik = false;      // şu an bizim verdiğimiz gölge durumu
+		// Golge acma/kapama gecisi: kisa bir siddet cokmesiyle (dip) golge degisimi maskelenir (pop-in olmasin).
+		bool bFadeSurer = false;
+		bool bFadeHedefGolge = false;
+		bool bFadeGolgeUygulandi = false;
+		float FadeZaman = 0.f;
+		float FadeBaz = 0.f;          // gecis baslarkenki siddet (gecis sonunda aynen geri verilir)
+		float SonDegisim = -100.f;    // son gecisin baslama zamani (dunya saniyesi): en az TutmaSuresi bekler
+		bool bBiziKapattik = false;   // ışığı oda elemesi yüzünden biz kapattık
+		int32 Bolge = INDEX_NONE;     // ışığın bulunduğu oda (bilinmiyorsa INDEX_NONE)
+	};
+
+	void IsiklariTara();
+	void HepsiniEskiHaleGetir();
+	void FadeIsle(float DeltaTime);
+
+	TArray&lt;FKayit&gt; Kayitlar;
+	float TaramaKalan = 0.f;
+	float KararKalan = 0.f;
+};</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="IsikButcesi.cpp.html">Önceki: IsikButcesi.cpp</a><a href="JumpscareOnizleme.cpp.html">Sonraki: JumpscareOnizleme.cpp</a></div></main></body></html>

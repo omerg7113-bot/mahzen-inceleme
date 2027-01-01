@@ -1,0 +1,69 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ZamanKoruyucu.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="YesilSis.h.html">Önceki: YesilSis.h</a><a href="ZamanKoruyucu.h.html">Sonraki: ZamanKoruyucu.h</a></div><h1>ZamanKoruyucu.cpp <small>69 satır</small></h1><pre>#include "ZamanKoruyucu.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "EngineUtils.h"
+#include "LobiDurumu.h"
+#include "HAL/PlatformTime.h"
+
+bool UZamanKoruyucu::ShouldCreateSubsystem(UObject* Outer) const
+{
+	// Ağ modu dünya kurulurken henüz belli olmayabilir (istemci): burada ayırma, Tick'te bak.
+	const UWorld* W = Cast&lt;UWorld&gt;(Outer);
+	return W &amp;&amp; W-&gt;IsGameWorld();
+}
+
+TStatId UZamanKoruyucu::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UZamanKoruyucu, STATGROUP_Tickables);
+}
+
+void UZamanKoruyucu::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	UWorld* W = GetWorld();
+	if (!W || W-&gt;GetNetMode() == NM_Standalone)
+	{
+		return;   // tek oyunculu: envanter zamanı dondurabilir
+	}
+
+	const float Dilation = UGameplayStatics::GetGlobalTimeDilation(W);
+
+	if (!bBasladi)
+	{
+		// Oyun sürerken katılan istemci donuk dönemi hiç görmez; bekçi hiç başlamıyor, ilk envanter açılışı oyunu donduruyordu.
+		// Lobi "başladı" diyorsa (ya da lobisiz, kayıttan süren oyunda zaman 5 sn'dir normal akıyorsa) oyun başlamıştır.
+		bool bLobiVar = false, bLobiBasladi = false;
+		for (TActorIterator&lt;ALobiDurumu&gt; It(W); It; ++It)
+		{
+			bLobiVar = true;
+			bLobiBasladi = It-&gt;OyunBasladiMi();
+			break;
+		}
+		const double Simdi = FPlatformTime::Seconds();
+		if (Dilation &lt; 0.9f || W-&gt;GetNetMode() != NM_Client) { NormalBaslangic = Simdi; }
+		const bool bIstemciHazir = !bLobiVar &amp;&amp; Simdi - NormalBaslangic &gt; 5.0;
+
+		if (Dilation &lt; 0.5f)
+		{
+			bDondu = true;
+		}
+		else if (Dilation &gt;= 0.9f &amp;&amp; (bLobiBasladi || bIstemciHazir))
+		{
+			bBasladi = true;
+			UE_LOG(LogTemp, Log, TEXT("ZamanKoruyucu: oyun zaten suruyor, zaman artik yavaslatilamaz (cok oyunculu)"));
+		}
+		else if (bDondu &amp;&amp; Dilation &gt;= 0.9f)
+		{
+			bBasladi = true;
+			UE_LOG(LogTemp, Log, TEXT("ZamanKoruyucu: oyun basladi, zaman artik yavaslatilamaz (cok oyunculu)"));
+		}
+		return;
+	}
+
+	if (Dilation &lt; 0.99f)
+	{
+		UE_LOG(LogTemp, Log, TEXT("ZamanKoruyucu: zaman %.5f'e dusuruldu (envanter/not?), 1.0'a geri alindi"), Dilation);
+		UGameplayStatics::SetGlobalTimeDilation(W, 1.0f);
+	}
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="YesilSis.h.html">Önceki: YesilSis.h</a><a href="ZamanKoruyucu.h.html">Sonraki: ZamanKoruyucu.h</a></div></main></body></html>

@@ -1,0 +1,109 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KoridorHareketli.cpp | Mahzen</title><style>*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:16px/1.6 Georgia,serif}main{max-width:1280px;margin:auto;padding:20px 16px 80px}h1{font:600 26px/1.3 Consolas,monospace;color:#f0e6d2;margin:14px 0;overflow-wrap:anywhere}a{color:#e0b98a}.l{columns:3 260px;font:14px/1.9 Consolas,monospace}.l a{display:block}small{color:#a89c88}pre{margin:0;padding:14px;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;overflow-x:auto;tab-size:4;border-top:2px solid #7a2a22}.n{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}</style></head><body><main><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="kodlar3.h.html">Önceki: kodlar3.h</a><a href="KoridorHareketli.h.html">Sonraki: KoridorHareketli.h</a></div><h1>KoridorHareketli.cpp <small>109 satır</small></h1><pre>#include "KoridorHareketli.h"
+#include "GameFramework/Pawn.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "CollisionQueryParams.h"
+
+AKoridorHareketli::AKoridorHareketli()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickInterval = 0.0f;
+	Pivot = CreateDefaultSubobject&lt;USceneComponent&gt;(TEXT("Pivot"));
+	RootComponent = Pivot;
+	Pivot-&gt;SetMobility(EComponentMobility::Movable);
+	Mesh = CreateDefaultSubobject&lt;UStaticMeshComponent&gt;(TEXT("Mesh"));
+	Mesh-&gt;SetupAttachment(Pivot);
+	Mesh-&gt;SetMobility(EComponentMobility::Movable);
+	Mesh-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh-&gt;SetCollisionProfileName(TEXT("NoCollision"));
+	Mesh-&gt;SetCanEverAffectNavigation(false);
+}
+
+void AKoridorHareketli::BeginPlay()
+{
+	Super::BeginPlay();
+	BaslangicKonum = GetActorLocation();
+	BaslangicDonus = GetActorQuat();
+	if (Faz &lt; 0.0f) Faz = FMath::FRandRange(0.0f, UE_TWO_PI);
+	KontrolKalan = FMath::FRandRange(0.0f, 0.3f);
+}
+
+void AKoridorHareketli::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	UWorld* W = GetWorld();
+	if (!W || !W-&gt;IsGameWorld()) return;
+	Zaman = W-&gt;GetTimeSeconds();
+
+	if (Tur == EKorHareketTuru::Sarkac || Tur == EKorHareketTuru::Salincak)
+	{
+		const float A = Zaman * Frekans * UE_TWO_PI + Faz;
+		FRotator Ofs = FRotator::ZeroRotator;
+		if (Tur == EKorHareketTuru::Sarkac)
+		{
+			Ofs.Pitch = FMath::Sin(A) * Genlik;
+			Ofs.Roll = FMath::Sin(A * 0.71f + 1.3f) * Genlik * 0.45f;
+		}
+		else
+		{
+			Ofs.Pitch = FMath::Sin(A) * Genlik + FMath::Sin(A * 2.0f) * Genlik * 0.12f;
+		}
+		SetActorRotation(BaslangicDonus * Ofs.Quaternion());
+		return;
+	}
+
+	// GozdenKacan: yalnizca yerel oyuncu bakmiyorken hareket eder
+	APlayerController* PC = W-&gt;GetFirstPlayerController();
+	if (!PC) return;
+	FVector Kam; FRotator KamDon;
+	PC-&gt;GetPlayerViewPoint(Kam, KamDon);
+	const FVector Konum = GetActorLocation();
+	const float Mesafe = FVector::Dist(Kam, Konum);
+
+	KontrolKalan -= DeltaTime;
+	if (KontrolKalan &lt;= 0.0f)
+	{
+		KontrolKalan = 0.2f;
+		bGoruluyor = false;
+		if (Mesafe &lt; MenzilMax * 1.3f)
+		{
+			const float Nokta = FVector::DotProduct(KamDon.Vector(), (Konum - Kam).GetSafeNormal());
+			if (Nokta &gt; GorusEsigi)
+			{
+				FHitResult Vur;
+				FCollisionQueryParams P(SCENE_QUERY_STAT(KorHareketGorus), false, this);
+				if (APawn* Pw = PC-&gt;GetPawn()) P.AddIgnoredActor(Pw);
+				const bool bEngel = W-&gt;LineTraceSingleByChannel(Vur, Kam, Konum + FVector(0, 0, 40.0f), ECC_Visibility, P);
+				bGoruluyor = !bEngel || Vur.GetActor() == this;
+			}
+		}
+	}
+	if (bGoruluyor) return;                                  // bakilirken donar
+
+	if (Mesafe &gt; MenzilMax)
+	{
+		// uzaktayken yavasca basladigi yere doner
+		const FVector Hedef = FMath::VInterpConstantTo(Konum, BaslangicKonum, DeltaTime, KaymaHizi * 0.5f);
+		SetActorLocation(Hedef);
+		return;
+	}
+	// oyuncuya don (yalniz yaw)
+	const FVector Yon = (Kam - Konum);
+	const float HedefYaw = FMath::RadiansToDegrees(FMath::Atan2(Yon.Y, Yon.X));
+	FRotator Don = GetActorRotation();
+	Don.Yaw = FMath::FixedTurn(Don.Yaw, HedefYaw, DonmeHizi * DeltaTime);
+	SetActorRotation(Don);
+	// birkac cm yaklas
+	if (Mesafe &gt; MenzilMin)
+	{
+		const FVector Yeni = Konum + Yon.GetSafeNormal2D() * KaymaHizi * DeltaTime;
+		// 31.12: oyuncu avludayken sandalye duvardan geçip dışarı çıkıyordu; önünde duvar varsa durur.
+		FHitResult Duvar;
+		FCollisionQueryParams DP(SCENE_QUERY_STAT(KorHareketDuvar), false, this);
+		if (APawn* Pw = PC-&gt;GetPawn()) { DP.AddIgnoredActor(Pw); }
+		const FVector Yuk(0, 0, 40.0f);
+		const bool bDuvar = W-&gt;LineTraceSingleByChannel(Duvar, Konum + Yuk, Yeni + Yon.GetSafeNormal2D() * 40.0f + Yuk, ECC_Visibility, DP);
+		if (!bDuvar &amp;&amp; FVector::Dist2D(Yeni, BaslangicKonum) &lt;= MaksKayma) SetActorLocation(Yeni);
+	}
+}</pre><div class="n"><a href="../index.html">Ana sayfa</a><a href="../kodlar.html">Bütün kodlar</a><a href="kodlar3.h.html">Önceki: kodlar3.h</a><a href="KoridorHareketli.h.html">Sonraki: KoridorHareketli.h</a></div></main></body></html>
