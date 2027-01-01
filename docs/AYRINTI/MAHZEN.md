@@ -2,6 +2,49 @@
 
 İki katlı, 22 odalı kilitli bir ev. **Amaç:** 22 odanın hepsini lanetlemek. Sayılar kodun varsayılan ayarlarıdır.
 
+## Mahzen'in kuralları
+
+**Amaç**
+1. Evdeki 22 odanın hepsini lanetle. Hepsi bitince kazanırsın.
+2. Kız yakalarsa kaybedersin. Gereken bir eşya alınamayacak yerde kalırsa oyun bunu fark edip bitirebilir.
+
+**Anahtarlar**
+3. Her oda kilitlidir, kapıları 20 oda anahtarı açar. Anahtar yalnız adı yazan odayı açar.
+4. Anahtarlar her oyunda yeniden dağılır, hiçbiri kendi kapısının arkasında olmaz.
+5. Anahtarlar zincir gibi ilerler: birini bulmak için önce başka bir odayı açman gerekebilir. Zincir her zaman çözülebilir.
+6. Anahtarı **G** ile bırakabilir ya da fırlatabilirsin.
+
+**Lanetleme**
+7. Her oda kendi adını taşıyan lanet eşyasını ister.
+8. Çakmak boş bulunur. Bir çakmak gazı dört yakış verir, her yakış birini harcar.
+9. Lanet, kapının **dışındaki** askıya asılır ve çakmakla yakılır.
+10. Oda o sırada **boş olmalıdır.** İçeride biri varsa lanetlenmez.
+11. Lanetlenen oda sisle dolar ve kilitlenir.
+12. Laneti askıdan geri alırsan duman solar, oda yeniden açılır. Yanlış odaya astıysan böyle geri dönersin.
+
+**Sis ve can**
+13. Sis odanın içini ve kapının önünü kaplar, yaklaşık 2 metre önünü görürsün.
+14. Sisin içinde canın azalır. Panzehir canın yüzde 60'ını verir ve kısa süre korur.
+15. Karşılıklı iki oda lanetlenirse aradaki koridor daralır. Kaçacak yolun kalsın diye sırayı iyi seç.
+
+**Kız**
+16. Seni görerek, duyarak ve gittiğin yönü tahmin ederek bulur.
+17. Üç hali vardır: Hayalet, Takipçi ve Agresif. Değişmeden 5 saniye önce uyarı verilir.
+18. Seni yalnız **ona bakarken**, yakındayken ve arada engel yokken öldürür.
+19. Agresif halde mikrofonunu dinleyebilir. İstersen ayarlardan kapatırsın.
+20. Lanetlenip kilitlenen odaya giremez.
+
+**Bebek, fener ve saklanma**
+21. Bebek öldürmez ama fenerini alıp fırlatır. Bulana kadar karanlıkta kalırsın.
+22. Dolu pil 4 dakika 20 saniye dayanır ve yalnız fener açıkken azalır.
+23. Dolapta en fazla 20 saniye saklanabilirsin. Kız seni görüyorsa saklanamazsın.
+
+**Birlikte oynarken**
+24. En fazla 4 kişi oynanır, herkesin amacı ortaktır. Herkesin kendi canı, feneri ve çakmağı vardır.
+25. Oyuncu sayısı arttıkça pil, çakmak, gaz ve panzehir de artar.
+26. Oyunu kuran çıkarsa oyun biter.
+27. Her lanetlemeden sonra oyun kendiliğinden kaydedilir.
+
 ## Bir odayı lanetlemek
 1. Odanın anahtarını ve lanet eşyasını (buhurdan) bul.
 2. Buhurdanı kapının dışındaki askıya as.

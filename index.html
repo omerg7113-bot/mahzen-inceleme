@@ -1,4 +1,4 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Mahzen: oyunun tamamı</title><style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:17px/1.65 Georgia,"Times New Roman",serif}main{max-width:1000px;margin:auto;padding:28px 18px 80px}h1{font-size:46px;letter-spacing:.14em;margin:30px 0 4px;color:#f0e6d2}h2{font-size:30px;margin:70px 0 14px;padding-top:16px;border-top:2px solid #7a2a22;color:#f0e6d2}h3{font-size:22px;margin:34px 0 8px;color:#e0b98a}h4{font-size:18px;margin:24px 0 6px;color:#cfae87}h5,h6{font-size:16px;margin:18px 0 4px}a{color:#e0b98a}nav{columns:2;margin:20px 0}nav a{display:block}blockquote{margin:10px 0;padding:8px 16px;border-left:3px solid #7a2a22;background:#1b1815}.tk{overflow-x:auto;margin:12px 0}table{border-collapse:collapse;width:100%;font-size:15px}td,th{border:1px solid #3a342c;padding:7px 10px;text-align:left;vertical-align:top}th{background:#221d18}code{background:#221d18;padding:1px 5px;font-size:.88em;overflow-wrap:anywhere}img{width:100%;display:block;background:#000}figure{margin:0;break-inside:avoid}figcaption{font-size:14.5px;line-height:1.45;padding:7px 2px 14px;color:#b9ae9b}.g,.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin:16px 0}.r{color:#e58b6f}@media print{@page{size:A4;margin:11mm}body{font-size:11.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}main{max-width:none;padding:0}.g,.k{grid-template-columns:1fr 1fr}h2{margin-top:30px}h2,h3,h4{break-after:avoid}tr{break-inside:avoid}}.kl{columns:3 230px;font:14px/1.9 Consolas,monospace}.kl a{display:block}.kd{margin:22px 0;scroll-margin-top:8px}.kd h4{margin:0;padding:9px 13px;background:#221d18;border-top:2px solid #7a2a22;font:600 16px/1.4 Consolas,monospace}.kd small{color:#a89c88;font-weight:400}.u{float:right;font-size:13px}.kd pre{margin:0;padding:13px;max-height:560px;overflow:auto;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;tab-size:4}</style></head><body><main><h1>MAHZEN</h1><p>Oyunla ilgili her şey tek sayfada: hikâye, kurallar, kız, bebek, odalar, 21 kaset kaydı, bütün sistemler ve kodların tamamı. <b>Hikâye bölümü finali de anlatır.</b></p><nav><a href="#b1">1. Oyun nedir?</a><a href="#b2">2. Hikâye</a><a href="#b3">3. Kurallar, tuşlar ve eşyalar</a><a href="#b4">4. Kız ve bebek</a><a href="#b5">5. Bütün oda isimleri</a><a href="#b6">6. Mahzen</a><a href="#b7">7. Karakol ve Memur Selim</a><a href="#b8">8. Yurt, mezbaha ve otel</a><a href="#b9">9. Bütün sistemler</a><a href="#b10">10. Teknik ek: her sistem, ayar ve komut</a><a href="#kod">11. Kodlar</a></nav><h2 id="b1">1. Oyun nedir?</h2><p><b>Mahzen</b>, Unreal Engine 5.6 ve C++ ile yapılan, birinci şahıs, 1-4 kişilik co-op korku oyunudur. Beş harita tek bir hikâyeyle bağlanır. Öğrenci projesidir ve geliştirilmeye devam ediyor.</p>
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Mahzen: oyunun tamamı</title><style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#12100e;color:#ddd5c6;font:17px/1.65 Georgia,"Times New Roman",serif}main{max-width:1000px;margin:auto;padding:28px 18px 80px}h1{font-size:46px;letter-spacing:.14em;margin:30px 0 4px;color:#f0e6d2}h2{font-size:30px;margin:70px 0 14px;padding-top:16px;border-top:2px solid #7a2a22;color:#f0e6d2}h3{font-size:22px;margin:34px 0 8px;color:#e0b98a}h4{font-size:18px;margin:24px 0 6px;color:#cfae87}h5,h6{font-size:16px;margin:18px 0 4px}a{color:#e0b98a}nav{columns:2;margin:20px 0}nav a{display:block}blockquote{margin:10px 0;padding:8px 16px;border-left:3px solid #7a2a22;background:#1b1815}.tk{overflow-x:auto;margin:12px 0}table{border-collapse:collapse;width:100%;font-size:15px}td,th{border:1px solid #3a342c;padding:7px 10px;text-align:left;vertical-align:top}th{background:#221d18}code{background:#221d18;padding:1px 5px;font-size:.88em;overflow-wrap:anywhere}img{width:100%;display:block;background:#000}figure{margin:0;break-inside:avoid}figcaption{font-size:14.5px;line-height:1.45;padding:7px 2px 14px;color:#b9ae9b}.g,.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin:16px 0}.r{color:#e58b6f}@media print{@page{size:A4;margin:11mm}body{font-size:11.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}main{max-width:none;padding:0}.g,.k{grid-template-columns:1fr 1fr}h2{margin-top:30px}h2,h3,h4{break-after:avoid}tr{break-inside:avoid}}.kl{columns:3 230px;font:14px/1.9 Consolas,monospace}.kl a{display:block}.kd{margin:22px 0;scroll-margin-top:8px}.kd h4{margin:0;padding:9px 13px;background:#221d18;border-top:2px solid #7a2a22;font:600 16px/1.4 Consolas,monospace}.kd small{color:#a89c88;font-weight:400}.u{float:right;font-size:13px}.kd pre{margin:0;padding:13px;max-height:560px;overflow:auto;background:#0c0b09;color:#d8d3c8;font:13px/1.5 Consolas,monospace;tab-size:4}</style></head><body><main><h1>MAHZEN</h1><p>Oyunla ilgili her şey tek sayfada: hikâye, kurallar, kız, bebek, odalar, 21 kaset kaydı, bütün sistemler ve kodların tamamı. <b>Hikâye bölümü finali de anlatır.</b></p><nav><a href="#b1">1. Oyun nedir?</a><a href="#b2">2. Hikâye</a><a href="#b3">3. Bütün kurallar, tuşlar ve eşyalar</a><a href="#b4">4. Kız ve bebek</a><a href="#b5">5. Bütün oda isimleri</a><a href="#b6">6. Mahzen</a><a href="#b7">7. Karakol ve Memur Selim</a><a href="#b8">8. Yurt, mezbaha ve otel</a><a href="#b9">9. Bütün sistemler</a><a href="#b10">10. Teknik ek: her sistem, ayar ve komut</a><a href="#kod">11. Kodlar</a></nav><h2 id="b1">1. Oyun nedir?</h2><p><b>Mahzen</b>, Unreal Engine 5.6 ve C++ ile yapılan, birinci şahıs, 1-4 kişilik co-op korku oyunudur. Beş harita tek bir hikâyeyle bağlanır. Öğrenci projesidir ve geliştirilmeye devam ediyor.</p>
 <div class="tk"><table><tr><th>Harita</th><th>Oynanışın özü</th><th>Durum</th></tr>
 <tr><td>1. Mahzen (ev)</td><td>Lanet eşyasını bul, as, yak, kızdan kaç</td><td>Oynanıyor</td></tr>
 <tr><td>2. Karakol</td><td>Kayıtları izle, şifreyi bul, eşyaları topla, kaç</td><td>Baştan sona oynanıyor, co-op denenmedi</td></tr>
@@ -84,7 +84,73 @@
 <li>İlk kurguda annenin sevgilisi okuldaki öğretmendi. Artık o kişi Selim; öğretmen hikâyede kalacak mı?</li>
 <li>Mezbaha haritası hikâyenin neresinde?</li>
 <li>Oyunun açılış sahnesi hâlâ eski hikâyeyi (Elif, 1974) anlatıyor, yenisine göre değiştirilmeli.</li>
-</ul><h2 id="b3">3. Kurallar, tuşlar ve eşyalar</h2><h4>Tuşlar</h4>
+</ul><h2 id="b3">3. Bütün kurallar, tuşlar ve eşyalar</h2><h4>Mahzen'in kuralları</h4>
+<p><b>Amaç</b></p>
+<ol>
+<li>Evdeki 22 odanın hepsini lanetle. Hepsi bitince kazanırsın.</li>
+<li>Kız yakalarsa kaybedersin. Gereken bir eşya alınamayacak yerde kalırsa oyun bunu fark edip bitirebilir.</li>
+</ol>
+<p><b>Anahtarlar</b></p>
+<ol>
+<li>Her oda kilitlidir, kapıları 20 oda anahtarı açar. Anahtar yalnız adı yazan odayı açar.</li>
+<li>Anahtarlar her oyunda yeniden dağılır, hiçbiri kendi kapısının arkasında olmaz.</li>
+<li>Anahtarlar zincir gibi ilerler: birini bulmak için önce başka bir odayı açman gerekebilir. Zincir her zaman çözülebilir.</li>
+<li>Anahtarı <b>G</b> ile bırakabilir ya da fırlatabilirsin.</li>
+</ol>
+<p><b>Lanetleme</b></p>
+<ol>
+<li>Her oda kendi adını taşıyan lanet eşyasını ister.</li>
+<li>Çakmak boş bulunur. Bir çakmak gazı dört yakış verir, her yakış birini harcar.</li>
+<li>Lanet, kapının <b>dışındaki</b> askıya asılır ve çakmakla yakılır.</li>
+<li>Oda o sırada <b>boş olmalıdır.</b> İçeride biri varsa lanetlenmez.</li>
+<li>Lanetlenen oda sisle dolar ve kilitlenir.</li>
+<li>Laneti askıdan geri alırsan duman solar, oda yeniden açılır. Yanlış odaya astıysan böyle geri dönersin.</li>
+</ol>
+<p><b>Sis ve can</b></p>
+<ol>
+<li>Sis odanın içini ve kapının önünü kaplar, yaklaşık 2 metre önünü görürsün.</li>
+<li>Sisin içinde canın azalır. Panzehir canın yüzde 60'ını verir ve kısa süre korur.</li>
+<li>Karşılıklı iki oda lanetlenirse aradaki koridor daralır. Kaçacak yolun kalsın diye sırayı iyi seç.</li>
+</ol>
+<p><b>Kız</b></p>
+<ol>
+<li>Seni görerek, duyarak ve gittiğin yönü tahmin ederek bulur.</li>
+<li>Üç hali vardır: Hayalet, Takipçi ve Agresif. Değişmeden 5 saniye önce uyarı verilir.</li>
+<li>Seni yalnız <b>ona bakarken</b>, yakındayken ve arada engel yokken öldürür.</li>
+<li>Agresif halde mikrofonunu dinleyebilir. İstersen ayarlardan kapatırsın.</li>
+<li>Lanetlenip kilitlenen odaya giremez.</li>
+</ol>
+<p><b>Bebek, fener ve saklanma</b></p>
+<ol>
+<li>Bebek öldürmez ama fenerini alıp fırlatır. Bulana kadar karanlıkta kalırsın.</li>
+<li>Dolu pil 4 dakika 20 saniye dayanır ve yalnız fener açıkken azalır.</li>
+<li>Dolapta en fazla 20 saniye saklanabilirsin. Kız seni görüyorsa saklanamazsın.</li>
+</ol>
+<p><b>Birlikte oynarken</b></p>
+<ol>
+<li>En fazla 4 kişi oynanır, herkesin amacı ortaktır. Herkesin kendi canı, feneri ve çakmağı vardır.</li>
+<li>Oyuncu sayısı arttıkça pil, çakmak, gaz ve panzehir de artar.</li>
+<li>Oyunu kuran çıkarsa oyun biter.</li>
+<li>Her lanetlemeden sonra oyun kendiliğinden kaydedilir.</li>
+</ol>
+<h4>Karakol'un kuralları</h4>
+<ol>
+<li>Açık odalarda anahtar, not, pil ve kaset ara.</li>
+<li>Kasetleri Kamera odasındaki televizyonda izle. Kayıttaki saat, o odanın anahtar gözünün şifresidir.</li>
+<li>Üç kez yanlış şifre girersen kıza haber gider.</li>
+<li>Kızın dört eşyasını Giriş'teki bavula koy ve bavulu kapat: garaj anahtarı çıkar.</li>
+<li>Beş notu bul: Selim masasından kalkar, araba anahtarı kalır.</li>
+<li>Yırtık kâğıdın dört parçasını topla.</li>
+<li>Yaşayan herkes arabaya binince bölüm biter.</li>
+<li>Bulunan her şey ekibin ortak malıdır. Yerler ve şifreler her oyunda değişir.</li>
+</ol>
+<h4>Diğer haritaların kuralları</h4>
+<ul>
+<li><b>Yurt / okul:</b> Zil çalınca herkes en hızlı şekilde bir odaya girip kapıyı kapatmalı. (Tasarım aşamasında)</li>
+<li><b>Mezbaha:</b> Çalışan makineler tek tek durdurulur; domuz, makineler durmadıkça durmaz. (Plan)</li>
+<li><b>Otel:</b> Kuralı henüz belirlenmedi.</li>
+</ul>
+<h4>Tuşlar</h4>
 <div class="tk"><table><tr><th>Tuş</th><th>Ne yapar?</th></tr>
 <tr><td>W A S D + fare</td><td>Yürü ve bak</td></tr>
 <tr><td>Q</td><td>Al / kullan</td></tr>
@@ -156,6 +222,7 @@
 <li><b>Zemin kat:</b> Merdiven A, Merdiven B, Restoran, Lobi, Resepsiyon ofisi, Balo salonu, Asansör, Servis geçidi, Mutfak</li>
 <li><b>1. kat:</b> Merdiven A üst, Merdiven B üst, Oda 1, Oda 2, Oda 3, Oda 4, Asansör üst, Kat hizmetleri, Oda 6</li>
 </ul><h2 id="b6">6. Mahzen</h2><div class="g"><figure><img src="gorseller/oda-kutuphane.jpg" alt="Kütüphane"><figcaption>Kütüphane</figcaption></figure><figure><img src="gorseller/oda-salon.jpg" alt="Salon"><figcaption>Salon</figcaption></figure><figure><img src="gorseller/oda-tapinak.jpg" alt="Tapınak"><figcaption>Tapınak</figcaption></figure><figure><img src="gorseller/oda-cocuk.jpg" alt="Çocuk odası"><figcaption>Çocuk odası</figcaption></figure><figure><img src="gorseller/oda-yatak.jpg" alt="Yatak odası"><figcaption>Yatak odası</figcaption></figure><figure><img src="gorseller/oda-ofis.jpg" alt="Ofis"><figcaption>Ofis</figcaption></figure></div><p>İki katlı, 22 odalı kilitli bir ev. <b>Amaç:</b> 22 odanın hepsini lanetlemek. Sayılar kodun varsayılan ayarlarıdır.</p>
+<p><b>Mahzen'in 27 kuralı 3. bölümdedir.</b> Burada sistemlerin ayrıntısı anlatılır.</p>
 <h3>Bir odayı lanetlemek</h3>
 <ol>
 <li>Odanın anahtarını ve lanet eşyasını (buhurdan) bul.</li>
